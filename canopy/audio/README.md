@@ -12,7 +12,7 @@ export HF_HOME="$PWD/models_cache/huggingface"
 .venv-audio/bin/python -m canopy.audio.stage --config configs/proxy_audio.yaml --limit 20
 ```
 
-The first model load downloads the checkpoint and labels. Set `HF_HUB_DISABLE_XET=1` if the Xet transfer fails, or `HF_HUB_OFFLINE=1` once the model is cached. The probe times one model window after model load. Omit `--limit` to process the complete input and use `--force` to rebuild embeddings.
+The first model load downloads the checkpoint and labels. Set `HF_HUB_DISABLE_XET=1` if the Xet transfer fails, or `HF_HUB_OFFLINE=1` once the model is cached. The probe times one model window after model load. Limited runs write to `artifacts/<dataset_id>/audio-preview/<limit>/`. Omit `--limit` to build the full dataset artifacts for fitting, and use `--force` to rebuild embeddings.
 
 The stage uses the shared config loader and reads `dataset_id`, `root`, `device`, `audio.model`, `audio.hop_fraction` and `audio.top_k`. It derives dimensions from Perch 2.0 and batches ONNX inference on CPU for readable recordings in every split. It logs decode failures and reuses windows for unchanged inputs. RMS, clipping and energy-contrast SNR are calculated before model normalization. Quality is heuristic, and pretrained scores are uncalibrated sigmoid values.
 

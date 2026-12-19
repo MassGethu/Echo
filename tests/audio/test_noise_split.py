@@ -4,9 +4,10 @@ from types import SimpleNamespace
 
 import numpy as np
 import pyarrow.parquet as pq
+import pytest
 
 from canopy.audio import fit, stage
-from canopy.common import check_dataset, read_embeddings, read_table, table_path
+from canopy.common import check_dataset, read_embeddings, read_table, table_path, write_embeddings, write_table
 from tests.fixtures.make_artifacts import DIM, make_artifacts, make_config
 
 
@@ -46,6 +47,17 @@ def test_stage_embeds_evaluation_splits(tmp_path, monkeypatch):
 
     monkeypatch.setattr(stage, "_load_model", lambda: (model, "fixture"))
     monkeypatch.setattr(stage, "_prepare", prepare)
+    full_outputs = [
+        table_path(cfg, "audio_windows"),
+        cfg.artifacts / "embeddings/perch.npy",
+        cfg.artifacts / "embeddings/perch.json",
+    ]
+    before = [path.read_bytes() for path in full_outputs]
+    stage._run(cfg, limit=1, force=True)
+    preview = cfg.artifacts / "audio-preview/1"
+    assert pq.read_table(preview / "audio_windows.parquet").num_rows == 1
+    assert [path.read_bytes() for path in full_outputs] == before
+
     stage._run(cfg, limit=None, force=True)
 
     windows = read_table(cfg, "audio_windows")
@@ -72,3 +84,15 @@ def test_fit_receives_only_train_but_scores_every_window(tmp_path, monkeypatch):
     np.testing.assert_array_equal(EstimatorSpy.inference, embeddings)
     assert read_table(cfg, "audio_windows")["noise_prob"].notna().all()
     assert check_dataset(cfg.artifacts) == []
+
+
+def test_fit_rejects_partial_canonical_embeddings(tmp_path):
+    cfg = make_artifacts(make_config(tmp_path, tmp_path / "artifacts"))
+    windows = read_table(cfg, "audio_windows")
+    vectors = read_embeddings(cfg, "perch", normalise=False)
+    keep = windows["obs_id"] != windows["obs_id"].iloc[-1]
+    write_table(cfg, "audio_windows", windows.loc[keep])
+    write_embeddings(cfg, "perch", vectors[keep.to_numpy()], "fixture", "fixture")
+
+    with pytest.raises(ValueError, match="missing 1 readable audio observations"):
+        fit.run(cfg)

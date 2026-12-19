@@ -116,6 +116,10 @@ def _run(config: Config, limit: int | None, force: bool) -> None:
         raise ValueError("audio.hop_fraction must be in (0, 1] and top_k must be positive")
 
     inputs = pq.read_table(
+    if limit is not None:
+        # Quick checks must not replace artifacts consumed by fit and predict.
+        destination = destination / "audio-preview" / str(limit)
+        (destination / "embeddings").mkdir(parents=True, exist_ok=True)
         destination / "observations.parquet",
         columns=["obs_id", "modality", "rel_path", "readable", "read_error"],
         filters=[("modality", "=", "audio")],
@@ -210,6 +214,8 @@ def _run(config: Config, limit: int | None, force: bool) -> None:
         "settings": cache_settings, "revision": revision, "signatures": signatures,
         "order": list(signatures), "n_out": len(windows), "warnings": warnings,
     })
+    if limit is not None:
+        print(f"audio preview: {destination}")
     write_json(log_path, {
         "started": started, "finished": _now(), "seconds": perf_counter() - clock,
         "n_in": len(inputs), "n_out": len(windows), "warnings": warnings,
