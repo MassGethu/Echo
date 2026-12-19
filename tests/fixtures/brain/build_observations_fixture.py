@@ -13,11 +13,11 @@ FIXTURE_PATH = Path(__file__).with_name("observations.parquet")
 def _row(index: int, *, label: str | None, session: str, duplicate_of: str | None = None, noise: bool | None = False, readable: bool = True) -> dict[str, object]:
     """Return a full Contract §7.1 row with intentional nulls preserved."""
     return {
-        "obs_id": f"obs{index:012d}",
+        "obs_id": f"{index:016x}",
         "dataset_id": "brain_fixture_v1",
         "modality": "audio" if index % 2 else "image",
         "rel_path": f"raw/{session}/item-{index}.wav",
-        "file_sha1": f"sha1-{index:08d}",
+        "file_sha1": f"{index:040x}",
         "file_format": "wav",
         "readable": readable,
         "read_error": None if readable else "fixture decode error",
@@ -53,7 +53,7 @@ def build_fixture(path: Path = FIXTURE_PATH) -> Path:
         for group in range(3):
             rows.append(_row(index, label=species, session=f"{species[:3]}-{group}"))
             index += 1
-    rows.append(_row(index, label="Aquila fasciata", session="duplicate-metadata", duplicate_of="obs000000000001"))
+    rows.append(_row(index, label="Aquila fasciata", session="duplicate-metadata", duplicate_of="0000000000000001"))
     index += 1
     for group in range(3):
         rows.append(_row(index, label="environmental_noise", session=f"noise-{group}", noise=True))

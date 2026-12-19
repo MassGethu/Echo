@@ -7,18 +7,20 @@ and makes exact duplicates inherit the canonical observation's group.
 Run:
 
 ```bash
-.venv-core/bin/python -m canopy.split.stage --config configs/smoke.yaml --force
+.venv-core/bin/python -m canopy.split.stage --config configs/proxy_audio.yaml --force
 ```
 
-Config keys: top-level `dataset_id`, `seed`, optional `observations_path` and
-`artifact_dir`; `split.group_priority`, `holdout_min_units`,
-`holdout_species_per_split`, `val_fraction`, `test_fraction`, `ignore_labels`.
+The stage reads the shared `canopy.common.load_config` schema: `labels.ignore_labels`,
+`split.group_priority`, `holdout_val_species`, `holdout_test_species`,
+`holdout_min_units`, `holdout_species_per_set`, and `fractions`. Group-key aliases
+are `site_date` and `source_file` (the observation's relative source path).
 
 Outputs: `artifacts/<dataset_id>/splits.parquet`, `splits_summary.json`, split
 stage log, and committed `configs/splits/<dataset_id>_splits.csv`.  The stage
-does not read embeddings and deliberately rejects `--limit`, because partial
-input can split a group incorrectly.
+reads `artifacts/<dataset_id>/observations.parquet` produced by ingest, does not
+read embeddings, and deliberately rejects `--limit`, because partial input can
+split a group incorrectly.
 
-Known limit: when there are too few eligible species for disjoint validation and
-test holdouts, it records `shared_species_weaker`; this is suitable only as a
-clearly disclosed fallback.
+Known limit: when no non-conflicting disjoint holdout sets exist, it records
+`shared_species_weaker` and splits the shared species' groups between validation
+and test. This is a disclosed fallback, not equivalent to disjoint holdouts.

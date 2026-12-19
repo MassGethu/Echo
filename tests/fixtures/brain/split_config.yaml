@@ -1,11 +1,10 @@
 dataset_id: brain_fixture_v1
+root: tests/fixtures/brain
 seed: 20261219
-observations_path: tests/fixtures/brain/observations.parquet
-artifact_dir: artifacts
 split:
   group_priority: [session_id, site_id_date, rel_path, obs_id]
   holdout_min_units: 3
-  holdout_species_per_split: 2
-  val_fraction: 0.2
-  test_fraction: 0.2
-  ignore_labels: []
+  holdout_val_species: auto
+  holdout_test_species: auto
+  holdout_species_per_set: 2
+  fractions: {train: 0.6, val: 0.2, test: 0.2}
