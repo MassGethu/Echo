@@ -1,0 +1,23 @@
+# Canopy audio
+
+The audio stage reads `artifacts/<dataset_id>/observations.parquet` and writes `audio_windows.parquet`, raw float32 `embeddings/perch.npy`, its JSON sidecar, and `logs/audio.json`.
+
+```sh
+bash scripts/download_esc50.sh
+uv venv --python 3.11 .venv-audio
+uv pip install --python .venv-audio/bin/python -r requirements-audio.txt
+export HF_HOME="$PWD/models_cache/huggingface"
+.venv-audio/bin/python -m canopy.audio.probe \
+  data/raw/proxy_audio/ESC-50-master/audio/1-100032-A-0.wav
+.venv-audio/bin/python -m canopy.audio.stage --config configs/proxy_audio.yaml --limit 20
+```
+
+The first model load downloads the checkpoint and labels. Set `HF_HUB_DISABLE_XET=1` if the Xet transfer fails, or `HF_HUB_OFFLINE=1` once the model is cached. The probe times one model window after model load. Omit `--limit` to process the complete input and use `--force` to rebuild embeddings.
+
+The stage reads `dataset_id`, `root`, `device`, `audio.model`, `audio.hop_fraction` and `audio.top_k`. It derives dimensions from Perch 2.0 and batches ONNX inference on CPU. It logs decode failures and reuses windows for unchanged inputs. Evaluation-only clips are excluded when split assignments exist. RMS, clipping and energy-contrast SNR are calculated before model normalization. The quality score is heuristic, pretrained scores are uncalibrated sigmoid values, and later tasks populate noise and SSL fields.
+
+## Proxy inputs
+
+ESC-50 metadata maps `category` to `label` and `src_file` to `session_id`. While ingestion is unavailable, use `.venv-audio/bin/python tests/audio/make_observations.py --config configs/proxy_audio.yaml`, with `--include-corrupt` to exercise decode failures. See the [worklog](../../canopy-docs/worklogs/audio.md) for the smoke ZIP command. Keep ESC-50 clips local. [ESC-50 by Karol J. Piczak, CC BY-NC 3.0](https://github.com/karolpiczak/ESC-50)
+
+For the regional proxy, set `XENO_CANTO_API_KEY` in the ignored `.env` and run `scripts/download_xeno_canto.py` with the region and scientific names. `--base-config configs/proxy_audio.yaml --output-config data/proxy_audio_xc.yaml` writes a combined config. Pass `--additional-subset` for another local subset. The downloader retains recordist, license, source URL and recording metadata, and caps clips at 60 seconds. The worklog lists the exact selection commands. [Xeno-canto API](https://xeno-canto.org/explore/api)

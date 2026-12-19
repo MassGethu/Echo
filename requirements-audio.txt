@@ -1,0 +1,11 @@
+bioacoustics-model-zoo==0.14.2
+numpy==2.4.6
+onnxruntime==1.24.4
+opensoundscape==0.13.5
+pandas==3.1.2
+pyarrow==23.0.1
+pytest==8.4.2
+requests==2.34.2
+soundfile==0.14.0
+pyyaml==6.0.5
+tqdm==4.70.2
