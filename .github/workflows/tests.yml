@@ -1,0 +1,47 @@
+name: Tests and smoke
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install core dependencies
+        run: |
+          python -m venv .venv-core
+          .venv-core/bin/python -m pip install -r requirements-core.txt
+          echo "$PWD/.venv-core/bin" >> "$GITHUB_PATH"
+      - name: Run tests
+        run: python -m pytest -q --ignore tests/vision
+      - name: Run smoke pipeline without models
+        run: |
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+          import struct
+          import wave
+
+          root = Path("data/smoke")
+          (root / "audio").mkdir(parents=True, exist_ok=True)
+          with (root / "metadata.csv").open("w", newline="") as metadata:
+              writer = csv.writer(metadata)
+              writer.writerow(["filename", "label", "session_id", "site_id", "timestamp"])
+              for index, label in enumerate(["dog", "cow", "frog", "rooster", "rain"] * 3):
+                  clip = f"ci-{index}.wav"
+                  with wave.open(str(root / "audio" / clip), "wb") as audio:
+                      audio.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+                      audio.writeframes(struct.pack("<h", index + 1) * 800)
+                  writer.writerow([clip, label, f"ci-{index}", "", ""])
+          PY
+          python -m canopy.pipeline.run --config configs/smoke.yaml --available
