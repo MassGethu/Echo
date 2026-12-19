@@ -1,6 +1,6 @@
 # CONTRACT.md — Interfaces, Schemas, Layout
 
-**Contract version: 1.3** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+**Contract version: 1.4** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
 
 Everything here is binding. If code and this file disagree, the code is wrong.
 
@@ -63,12 +63,25 @@ Single entry point:
 ```bash
 python -m canopy.pipeline.run --config configs/<name>.yaml \
        --stages ingest,profile,split,ecology,audio,vision,fit,predict,decide,fuse,cluster,evaluate \
-       [--force] [--limit N]
+       [--force] [--limit N] [--available]
 ```
 
 - Every stage is **idempotent**: skips if its outputs exist and are newer than its inputs, unless `--force`.
-- Every stage can also run standalone: `python -m canopy.<module>.stage --config <cfg>`.
-- `--limit N` processes at most N observations per modality (for quick tests).
+- Every stage can also run standalone: `python -m <module> --config <cfg>`. The pipeline looks for exactly these modules:
+
+| Stage | Module | Environment |
+|---|---|---|
+| ingest, profile | `canopy.ingest.stage`, `canopy.ingest.profile` | core |
+| split | `canopy.split.stage` | core |
+| ecology | `canopy.ecology.stage` | core |
+| audio, vision | `canopy.audio.stage`, `canopy.vision.stage` | audio, vision |
+| fit | `canopy.audio.fit`, then `canopy.brain.fit` | audio, core |
+| predict, decide, fuse, cluster | `canopy.brain.predict`, `.decide`, `.fuse`, `.cluster` | core |
+| evaluate | `canopy.evaluation.stage` | core |
+
+- A stage exits with a code other than 0 only for a real failure. Data that gives it nothing to do (no metadata, no noise labels, no unfamiliar units) is a warning and a valid empty or unchanged output.
+- `--available` skips stages whose module or environment does not exist yet.
+- `--limit N` processes at most N observations per modality (for quick tests). The pipeline writes such a run to `artifacts/<dataset_id>_limitN/`, so it never replaces full results.
 - Every stage reads its config with `canopy.common.load_config`, never raw YAML, so defaults and key names are the same everywhere. `.venv-audio`, `.venv-vision` and `.venv-core` all need pandas, pyarrow, numpy and pyyaml for this.
 - `audio`, `vision`, `ecology` and `predict` process **every readable observation in every split**, test and held-out included: producing features and predictions is not fitting. Only `evaluate` may compute results from `test` and `holdout_test` (`EVALUATION.md` §3).
 - Each stage writes `artifacts/<dataset_id>/logs/<stage>.json` with `{started, finished, seconds, n_in, n_out, warnings[]}`.

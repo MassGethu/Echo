@@ -4,6 +4,8 @@ Owns: `canopy/split`, `canopy/brain`, `canopy/evaluation`, `tests/split/`, `test
 
 Review of BRN-01: **returned with fixes, not merged.** The structure, determinism and leakage tests are good and stay. The fixture passed because it used its own config keys; with the real project config it fails as below.
 
+The pipeline is on `main`. Use the module names in CONTRACT §3 (`canopy/brain/fit.py`, `predict.py`, `decide.py`, `fuse.py`, `cluster.py`, `canopy/evaluation/stage.py`) and each stage is picked up automatically. `split` must accept `--limit` and may ignore it.
+
 ## BRN-01b Split fixes (Phase A, do this first, on `brain/split`)
 - READ: EVALUATION §2 (updated), CONTRACT §4 `split` and §7.3.
 - Merge `origin/main` first. `canopy/__init__.py` will conflict: keep the version from `main`.

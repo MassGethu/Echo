@@ -69,3 +69,23 @@ REVIEW FIRST: `linkage.by_site_time`, `tables.FileIndex.find`, `values.timestamp
 CONTRACT: 1.3, two notes clarified in §7.1 (table rows are readable; date-only hours are not real)
 DEPENDENCIES ADDED: soundfile==0.14.0, librosa==0.11.0, pillow==13.0.0, openpyxl==3.1.5
 KNOWN ISSUES / RISKS: `tests/audio/make_observations.py` can be retired by Audio once they switch to this stage.
+
+## INT-03 Pipeline, and review of AUD-03, 20 Dec 2026 00:15 IST
+
+TASK: INT-03; AUD-03 review
+BRANCH: integrator/pipeline
+STATUS: partial. The runner is done; the smoke run waits for DAT-01, and most later stages do not exist yet
+WHAT CHANGED: `canopy/pipeline/` (stages, run), `tests/pipeline/`, `requirements-core.txt`, `.gitignore`; merged `audio/noise-gate`; contract 1.4; D-029, D-030
+HOW TO RUN: see `canopy/pipeline/README.md`
+CHOICES:
+  Trial runs use a derived dataset id: `--limit` in the real folder would have replaced full embeddings.
+  Each step's tables are checked right after it runs, so the stage at fault is named.
+  Missing stages stop a normal run before any work; `--available` skips them.
+RESULTS: in a throwaway copy with `brain/split` added, on 320 generated WAVs in the ESC-50 layout: ingest, profile and split ran, a second run skipped all three, a 20-file trial stayed in its own folder, and missing stages were named with their owner.
+TESTS: `.venv-core/bin/python -m pytest -q --ignore tests/vision`
+NOT TESTED: any stage in `.venv-audio` or `.venv-vision` (not installed on this Mac); Windows; the real smoke set
+AUD-03 REVIEW: merged. Test rows are embedded and only train rows reach `fit`, both proven by tests that pass here. The manager did not run Perch. Returned as AUD-03b: `fit` fails on datasets without noise labels.
+REVIEW FIRST: `run.run`, `run.trial_config`
+CONTRACT: 1.4
+DEPENDENCIES ADDED: scikit-learn==1.9.1, joblib==1.6.0, tqdm==4.70.2 in `.venv-core`
+KNOWN ISSUES / RISKS: `brain/split` still refuses `--limit`; harmless here because only ingest receives it.
