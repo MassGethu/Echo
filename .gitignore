@@ -1,0 +1,28 @@
+# data and outputs
+data/
+artifacts/
+models_cache/
+*.npy
+*.joblib
+*.pt
+*.pth
+*.onnx
+*.tflite
+*.ckpt
+*.safetensors
+
+# environments
+.venv*/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# secrets / local
+.env
+*.key
+.DS_Store
+.streamlit/secrets.toml
+
+# keep committed split assignments
+!configs/splits/*.csv
