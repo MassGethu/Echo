@@ -37,10 +37,9 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Next: DAT-03 linked and field data
 
 ## Audio
-- Done: AUD-01, AUD-02, AUD-03 (merged)
-- Returned: PR 6 (`audio/review-fixes`), one fault to fix; see AUD-03b in `tasks/audio.md`. The split is ready, so real noise-gate numbers are no longer blocked
-- Also: GitHub Actions, under the rules in D-033
-- Next: AUD-04 regional and field audio
+- Done: AUD-01, AUD-02, AUD-03, AUD-03b (merged through PR 6) and GitHub Actions (PR 8). 215 regional recordings published and checked
+- Current: AUD-04 regional and field audio
+- Next: AUD-05
 
 ## Vision
 - Done: 1,200 Caltech images, 240 of them empty
