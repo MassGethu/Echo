@@ -46,13 +46,14 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 ## Vision
 - Done: 1,200 Caltech images, 240 of them empty
 - Partial: VIS-01b and VIS-02 (merged through PR 4 and PR 7). The code and fixture tests are ready; the manager has run the detector on a few smoke photos on a Mac, about 0.15 s each once loaded, not measured as accuracy
-- Current: model weights, being handed over outside Git; then the benchmark, the 20-image look and the `val` counts
+- Current: model weights are in the GitHub Release `vision-weights-v1`; then the benchmark, the 20-image look and the `val` counts
 - Next: VIS-03 embeddings
 
 ## Brain
 - Done: BRN-01 split stage with all fixes (BRN-01c merged). Splits may now be used for training
 - Done: BRN-02 probes and predict (merged through PR 9), tested on fixtures only
-- Current: the temperature follow-up in `tasks/brain.md`, then BRN-03 gates and thresholds
+- Returned: PR 10 (`brain/calibration`), lower the temperature bound to 0.1; see `tasks/brain.md`
+- Current: that fix, then BRN-03 gates and thresholds
 - Next: BRN-04
 
 ## Fog challenge (parked; paste verbatim if it arrives)
