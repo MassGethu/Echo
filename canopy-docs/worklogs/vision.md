@@ -169,3 +169,94 @@ All installed packages are compatible
 **KNOWN ISSUES / RISKS** The download window elapsed without complete weights. PyTorch-Wildlife's RT-DETR constructor also fetches its pretrained backbone when it is absent from the Torch cache. The real artifact validator has no inputs until ingest and stage outputs exist.
 
 **TIME SPENT** Approximately 72 minutes elapsed through the worklog snapshot, including transfers and network waits. The model downloads remained incomplete at the 45-minute cutoff.
+
+## VIS-02, 20 Dec 2026 01:07 IST
+
+**TASK** VIS-02 / Detections, crops and quality
+
+**BRANCH** `vision/detections` from `origin/main` at `c399483`
+
+**STATUS** partial. Stage and fixture checks pass. The model handoff is pending.
+
+**WHAT CHANGED**
+
+- `canopy/vision/stage.py` reads image observations, corrects EXIF orientation, batches RT-DETR inference and writes detection rows, JPEG crops and quality measures.
+- `canopy/vision/detector.py` shares checkpoint handling with `benchmark.py`.
+- `tests/vision/test_stage.py` checks the batch adapter, rotated images, two-animal and empty rows, failure handling, caching and the contract.
+
+**HOW TO RUN**
+
+```sh
+export TORCH_HOME="$PWD/models_cache/torch" HF_HOME="$PWD/models_cache/huggingface"
+.venv-vision/bin/python -m canopy.vision.benchmark --config configs/proxy_image.yaml --image data/raw/proxy_image/benchmark.jpg --threads 4 --device cpu --offline
+.venv-vision/bin/python -m canopy.ingest.stage --config configs/proxy_image.yaml
+.venv-vision/bin/python -m canopy.vision.stage --config configs/proxy_image.yaml --offline
+.venv-vision/bin/python -m canopy.common proxy_image_v1
+```
+
+**OUTPUTS AND RESULTS**
+
+- The fixture run wrote `image_dets.parquet` with two animal rows for a test-split image and one all-null detection row ending in `_i-1` for a validation empty. It wrote two crops, logged the corrupt file, and reused the output on the second run. It rebuilt after removing a crop.
+- The existing 705 labeled Caltech images were snapshotted in `/private/tmp/canopy-vis02-review-lw0i2bx3`. The existing ingest and split CLIs produced real observations and split artifacts there, outside the checkout. No real inference ran.
+- Restarted the official Caltech download at the 1,200-image target, with all 240 requested empties already in the prior manifest. The background process was still running at the time of this entry.
+
+```text
+[ingest] proxy_image_vis02_review
+  metadata.csv: 705 of 705 rows matched 705 files
+[ingest] in=705 out=705 warnings=0 1.615s
+[split] proxy_image_vis02_review
+[split] in=705 out=705 warnings=0 0.062s
+artifacts/proxy_image_vis02_review/splits.parquet
+artifacts/proxy_image_vis02_review: contract OK
+```
+
+**CHOICES** Used the configured Apache RT-DETR wrapper's transform and model to batch decoded, oriented RGB frames. The upstream folder method runs a per-image loop. Coordinates refer to the oriented image and clipping precedes padded cropping. A decode or inference failure receives a warning and no row. Quality combines bounded image measurements and is not calibrated at this stage.
+
+**TESTS**
+
+```text
+$ .venv-vision/bin/python -m pytest -q -rs tests/test_contract.py tests/vision
+s.................................                                       [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_contract.py:20: got empty parameter set for (folder)
+33 passed, 1 skipped in 3.00s
+```
+
+The first combined run failed because the validator treated the freshness metadata under `logs/` as a stage log. Moving it out of that folder resolved the failure. `git diff --check` passed.
+
+**NOT TESTED** Offline benchmark with the handed-off weights, real VIS-02 inference, inspection of 20 real images, and validation false detections/missed animal totals.
+
+**REVIEW FIRST** `canopy/vision/stage.py` batch adapter, normalized boxes and cache behavior.
+
+**DOCS UPDATED** Vision README and this worklog.
+
+**CONTRACT** The fixture outputs pass the contract validator. A real detection output remains pending.
+
+**DEPENDENCIES ADDED** None.
+
+**KNOWN ISSUES / RISKS** The Apache detector checkpoint and its ResNet backbone, BioCLIP 2 and DINOv2-small weights were not present locally. The real review is gated on Aadarsh's handoff and the offline benchmark, in that order.
+
+**TIME SPENT** Approximately 8 elapsed minutes through the first worklog snapshot.
+
+### VIS-02 data update, 20 Dec 2026 01:23 IST
+
+The Google mirror finished at 1,193 JPEGs. Seven squirrel JPEGs failed transport or decode checks. The Azure retry reused verified files and completed the proxy target:
+
+```text
+data/raw/proxy_image/metadata.csv: 1200/1200 rows; {'coyote': 80, 'deer': 80, 'rabbit': 80, 'empty': 240, 'opossum': 80, 'raccoon': 80, 'bobcat': 80, 'cow': 80, 'dog': 80, 'squirrel': 80, 'cat': 80, 'skunk': 80, 'fox': 80}
+```
+
+All 1,200 manifest files decoded. Refreshed the same scratch snapshot and reran `canopy.ingest.stage --config config.yaml --force`, `canopy.split.stage --config config.yaml --force` and `canopy.common proxy_image_vis02_review` inside it. The commands reported:
+
+```text
+[ingest] proxy_image_vis02_review
+  metadata.csv: 1200 of 1200 rows matched 1200 files
+  decoded 1000/1200
+[ingest] in=1200 out=1200 warnings=0 2.671s
+[split] proxy_image_vis02_review
+[split] in=1200 out=1200 warnings=0 0.072s
+artifacts/proxy_image_vis02_review/splits.parquet
+artifacts/proxy_image_vis02_review: contract OK
+```
+
+The model handoff, offline benchmark, VIS-02 real-image inference, 20-image visual review, and validation detection counts are pending.

@@ -2,6 +2,18 @@
 
 The Caltech Camera Traps sampler writes individual JPEGs and an ingest CSV under the configured root. The benchmark runs the configured MegaDetector, BioCLIP and DINOv2 models on one real image and reports median seconds per image after warm-up.
 
+## Detection stage
+
+```sh
+.venv-vision/bin/python -m canopy.ingest.stage --config configs/proxy_image.yaml
+.venv-vision/bin/python -m canopy.vision.stage --config configs/proxy_image.yaml --offline
+.venv-vision/bin/python -m canopy.common proxy_image_v1
+```
+
+The stage batches Apache RT-DETR over image rows in `observations.parquet` and applies EXIF orientation before inference and cropping. It writes `image_dets.parquet`, padded JPEGs in `crops/`, and failures and counts in `logs/vision.json`. Boxes are normalized to the oriented image. A decoded image with no detection gets an `_i-1` unit; a decode or inference failure is logged. The stage uses `root`, `device`, `seed`, `vision.detector`, `vision.det_threshold` and `vision.crop_padding`. It records Laplacian variance, grayscale brightness and contrast, box area, and an uncalibrated quality score. Classifier and embedding fields are populated by VIS-03.
+
+Use `--batch-size` to control memory and `--force` to rebuild outputs. Use pipeline `--limit` for trials in a separate artifact directory.
+
 ## Environment and model cache
 
 Run from the repository root.
