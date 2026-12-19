@@ -31,7 +31,7 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Done: INT-04 up to the decision. A photo can be uploaded, the real detector runs, and the page shows what it found
 - Waiting: the verdict itself needs `decide_upload` (BRN-03, CONTRACT §8). Recordings need `.venv-audio` on the demo laptop
 - Current: INT-05 app. The other pages work on made-up sample decisions; not yet seen with real ones
-- To review: `brain/probes`, `data/ecology`, `audio/ci`
+- To review: `brain/calibration` (draft), `data/ecology`, `audio/ci`
 
 ## Data
 - Done: DAT-01 smoke set (merged)
@@ -51,8 +51,9 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 
 ## Brain
 - Done: BRN-01 split stage with all fixes (BRN-01c merged). Splits may now be used for training
-- Current: BRN-02 probes and predict
-- Next: BRN-03 gates and thresholds
+- Done: BRN-02 probes and predict (merged through PR 9), tested on fixtures only
+- Current: the temperature follow-up in `tasks/brain.md`, then BRN-03 gates and thresholds
+- Next: BRN-04
 
 ## Fog challenge (parked; paste verbatim if it arrives)
 

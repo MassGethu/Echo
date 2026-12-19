@@ -81,3 +81,22 @@ CONTRACT: Split tests and contract suite pass.
 DEPENDENCIES ADDED: None. Installed existing core requirements locally.
 KNOWN ISSUES / RISKS: Shared groups can constrain coverage and prevent exact per-stratum fractions.
 TIME SPENT: Not tracked.
+
+## BRN-02, 20 Dec 2026 02:55 IST
+
+TASK: BRN-02 / probes, calibration, and predict
+BRANCH: brain/probes
+STATUS: done
+WHAT CHANGED: `canopy/brain/fit.py` fits recording-weighted probes on train-known units and temperatures on val-known units. `canopy/brain/predict.py` scores all splits in fitted spaces and excludes the training query's group from both reference distances. `canopy/brain/spaces.py` maps named spaces to unit rows. `tests/brain/test_probes.py` covers split isolation, a custom space, observation weights, contract validation, and reference exclusion.
+HOW TO RUN: In the core environment, run `python -m tests.fixtures.make_artifacts`, `python -m canopy.brain.fit --config artifacts/fixture/fixture.yaml`, `python -m canopy.brain.predict --config artifacts/fixture/fixture.yaml`, and `python -m canopy.common fixture`.
+OUTPUTS: The fixture produced model artifacts for Perch, BioCLIP and DINOv2, plus 464 rows in `predictions.parquet`.
+CHOICES: Temperature minimises weighted validation NLL. Reports include pre/post NLL and 10-bin ECE. Prototypes and fitting use observation weights. Distances use train references and remove the query group for training queries.
+RESULTS: Fixture CLI output included `[fit] in=144 out=3 warnings=0 0.221s`, `[predict] in=464 out=464 warnings=0 0.184s`, and `artifacts/fixture: contract OK`. The fixture exercises calibration reporting with 24 Perch validation units and 12 per image space. These are synthetic acceptance inputs.
+TESTS: The first full run reported `2 failed, 126 passed in 31.32s`. The DINOv2 alias caused `ValueError: dinov2: invalid embedding array or row indices`, and the weights assertion compared `2.0000000000000004` with `2.0`. Fixed the alias and compared weights with a tolerance. Final `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 .venv-core/bin/python -m pytest -p no:cacheprovider --ignore tests/vision -q` reported `128 passed in 20.32s`.
+NOT TESTED: Real ESC-50 artifacts, model quality, or the vision-specific test suite.
+REVIEW FIRST: Filtered Parquet reads in the fit stage and group exclusion in the predict stage.
+DOCS UPDATED: `canopy/brain/README.md`.
+CONTRACT: Shared validator passed on the generated fixture.
+DEPENDENCIES ADDED: None. Uses SciPy from the existing scikit-learn environment.
+KNOWN ISSUES / RISKS: Vectorless detections remain in the detection table. A space needs two train classes to fit. A space without usable known validation rows uses temperature one and records why.
+TIME SPENT: Not tracked.

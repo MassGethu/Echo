@@ -34,6 +34,9 @@ Review of BRN-01c (20 Dec 01:15): **merged.** All four fixed, with a test each. 
 - Give each recording equal weight, so one long file does not dominate. Exclude a unit's own group when measuring distances within `train`.
 - ACCEPTANCE: fits on `train` known species only; temperature from `val`; reports calibration error before and after on `val`; works for any space name.
 
+Review of BRN-02 (PR 9): **merged.** Train-only fitting, group exclusion and distances checked; not yet run on real embeddings. One follow-up, do it before BRN-03 uses the probabilities:
+- When `val` is classified perfectly, the fitted temperature collapses (0.03 on the fixture) and every known probability becomes 1.0. Held-out species then also score a median of 0.96 to 1.00. Set a lower bound on the temperature, warn when it is reached, and test it with perfectly separable `val` data. Choose the bound without looking at `holdout_test`.
+
 ## BRN-03 Gates, thresholds and fuse stub (Phase B)
 - READ: CONTEXT §7, EVALUATION §4, CONTRACT §7.8–§7.9.
 - OUTPUTS: `thresholds.json`, `decisions.parquet`, `fused.parquet` with `branch = single`, then the ecological branch from `eco_scores.parquet`.
