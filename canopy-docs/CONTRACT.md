@@ -33,7 +33,7 @@ Everything here is binding. If code and this file disagree, the code is wrong.
 │   ├── ecology/     # ecological prior, plausibility, biodiversity stats   [Data]
 │   ├── evaluation/  # experiments, metrics, baselines, eval.json   [Brain]
 │   └── pipeline/    # run.py stage orchestrator   [Integrator]
-├── app/             # Streamlit dashboard   [Integrator]
+├── app/             # Django dashboard: manage.py, templates/, static/   [Integrator]
 ├── scripts/         # modality scripts [owner of the modality]; scripts/data/ [Data]
 ├── tests/           # pytest; fast tests only
 ├── data/            # GITIGNORED — raw and interim data
@@ -49,7 +49,7 @@ Roles (`[Integrator]`, `[Data]`, `[Audio]`, `[Vision]`, `[Brain]`) are owners of
 - Python **3.11**. Each modality may use its own venv if TensorFlow and PyTorch conflict:
   - `.venv-audio` (opensoundscape + bioacoustics-model-zoo with ONNX Runtime or TensorFlow, librosa, soundfile, scikit-learn, pandas, pyarrow)
   - `.venv-vision` (torch, torchvision, PytorchWildlife, open_clip_torch, transformers/timm for DINOv2, opencv-python, pillow)
-  - `.venv-core` (pandas, pyarrow, numpy, scikit-learn, hdbscan or sklearn.cluster.HDBSCAN, umap-learn, pyyaml, streamlit, plotly, joblib)
+  - `.venv-core` (pandas, pyarrow, numpy, scikit-learn, hdbscan or sklearn.cluster.HDBSCAN, umap-learn, pyyaml, django, joblib)
 - Each venv has a pinned `requirements-<name>.txt` at repo root.
 - Because modules talk only through files, the orchestrator may call stages as subprocesses in different venvs.
 - CPU is the default device. Code must run without a GPU; use GPU/MPS only if available (`device: auto` in config).
@@ -72,7 +72,7 @@ python -m canopy.pipeline.run --config configs/<name>.yaml \
 - Every stage reads its config with `canopy.common.load_config`, never raw YAML, so defaults and key names are the same everywhere. `.venv-audio`, `.venv-vision` and `.venv-core` all need pandas, pyarrow, numpy and pyyaml for this.
 - `audio`, `vision`, `ecology` and `predict` process **every readable observation in every split**, test and held-out included: producing features and predictions is not fitting. Only `evaluate` may compute results from `test` and `holdout_test` (`EVALUATION.md` §3).
 - Each stage writes `artifacts/<dataset_id>/logs/<stage>.json` with `{started, finished, seconds, n_in, n_out, warnings[]}`.
-- Dashboard: `streamlit run app/main.py -- --dataset <dataset_id>`.
+- Dashboard: `python app/manage.py migrate`, then `python app/manage.py runserver`, from `.venv-core`. The dataset is part of the URL: `http://127.0.0.1:8000/<dataset_id>/`.
 
 ---
 
@@ -344,6 +344,8 @@ Runs after `split` and is fitted on `train` known species only. One row per obse
 ## 8. Single-file inference API (for upload + judges)
 
 `canopy.pipeline.infer.infer_file(path: str, dataset_id: str) -> dict` returns a dict shaped like one `decisions.parquet` row per unit plus `{"obs": {...}, "units": [...], "fused": {...}}`. Uses fitted models from `artifacts/<dataset_id>/models/`. Must not write to the main artifact tables (writes to `artifacts/<ds>/adhoc/`).
+
+The app runs in `.venv-core`, which has no Perch or PyTorch. `infer_file` therefore sends model work to one long-running worker process in `.venv-audio` and one in `.venv-vision`, so models load once. The app never imports model code.
 
 ---
 

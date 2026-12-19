@@ -17,5 +17,6 @@ Recognise known species, reject and group unfamiliar biological patterns, separa
 ## Run
 ```bash
 python -m canopy.pipeline.run --config configs/smoke.yaml
-streamlit run app/main.py -- --dataset smoke
+python app/manage.py migrate
+python app/manage.py runserver     # then open http://127.0.0.1:8000/smoke/
 ```

@@ -25,7 +25,7 @@ Two things arrive at the Fog: **the mid-mission challenge** and (expected) **the
 
 - `python -m canopy.pipeline.run --config configs/organiser.yaml --stages split,audio,vision` (audio and vision can run on different laptops in parallel, then copy artifacts).
 - Then `--stages fit,predict,decide,fuse,cluster,evaluate`.
-- Check: smoke-level sanity (counts, no empty tables), `eval.json` present, dashboard loads with `--dataset organiser`.
+- Check: smoke-level sanity (counts, no empty tables), `eval.json` present, dashboard loads at `/organiser/`.
 - Tag `v2-organiser-baseline`.
 
 ## In parallel — Respond to the challenge

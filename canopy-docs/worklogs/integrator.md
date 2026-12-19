@@ -45,3 +45,7 @@ NOT TESTED: Perch, MegaDetector, BioCLIP and DINOv2 were not run by the manager.
 REVIEW FIRST: `tasks/README.md`, `tasks/brain.md` BRN-01b.
 CONTRACT: 1.3
 KNOWN ISSUES / RISKS: Tuesday deadline unconfirmed; D-025 open; venue network is slow for model weights.
+
+## Correction, 19 Dec 23:24 IST
+
+D-025 is decided: Django. CONTEXT §4, §5 and §10, CONTRACT §1 to §3 and §8, README, FOG_RUNBOOK and `tasks/integrator.md` updated. Documentation only; no app code exists yet and Django is not installed or pinned yet.

@@ -14,6 +14,7 @@ Owns: `canopy/common`, `canopy/ingest`, `canopy/pipeline`, `app`, `tests/test_co
 ## INT-04 Inference API and design board (Phase B)
 - READ: CONTRACT §8.
 - `infer_file` for one audio file or image, models kept loaded, target under 5 s on CPU after warm-up (to be measured).
+- Inference runs in warm worker processes, one per model environment (CONTRACT §8).
 - App look: three directions on one board for Aadarsh to choose from, before real UI code.
 
 ## INT-05 App (Phase B into C)
@@ -21,7 +22,9 @@ Owns: `canopy/common`, `canopy/ingest`, `canopy/pipeline`, `app`, `tests/test_co
 - Order: Observation Inspector with upload, Discovery Map with cases, Evaluation Lab, Overview.
 - Scientist actions: confirm, reject, learn this species, undo. Saved with time and reason.
 - ACCEPTANCE: each of the 7 demo steps works on cached data with the network off; opens in under 5 s.
-- Technology: waiting for D-025.
+- Technology: Django, plain HTML, CSS and JS (D-025). No React, no build step.
+- Order of work: plain working pages first, looks last. Upload → verdict works, unstyled, by Sun 23:00; styling starts once all demo steps work.
+- FALLBACK: if upload → verdict is not working in Django at Sun 23:00, switch to Streamlit. It reads the same artifacts, so only page code is lost.
 
 ## INT-06 Release, demo and slides (Phase D)
 - Clean checkout test on a second laptop, tag `v1`, demo script with a person for each step, recorded backup video, slides whose numbers come from `eval.json`.

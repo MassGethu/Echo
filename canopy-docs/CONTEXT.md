@@ -82,7 +82,7 @@ The demo *is* the evaluation.
 - Four-category gate engine with per-decision trace.
 - HDBSCAN clustering of unfamiliar units per modality + UMAP for display.
 - Fusion: linked-evidence fusion **if** real linkage exists; otherwise ecological-context fusion (bounded prior).
-- Evidence cards (explanations), Streamlit dashboard, single-file upload → verdict.
+- Evidence cards (explanations), Django dashboard, single-file upload → verdict.
 - `run_pipeline` one command, reproducible `eval.json`.
 
 ### P1 — differentiators (in priority order)
@@ -126,7 +126,7 @@ raw files + tables
    ▼
 [evaluate]─► eval.json  (test split touched only here)
    ▼
-[app] Streamlit — reads artifacts only, never runs heavy inference except single-file upload path
+[app] Django — reads artifacts only; inference runs only for single-file upload, in the model environments
 ```
 
 Modules communicate **only through files defined in `CONTRACT.md`**. This is deliberate: four people + four agents work in parallel, environments can differ (TensorFlow vs PyTorch), and any module can be swapped during the Fog.
@@ -200,14 +200,14 @@ Grounded only in pipeline outputs:
 
 ---
 
-## 10. Dashboard (Streamlit, 4 views)
+## 10. Dashboard (Django with HTML, CSS and JS, 4 views)
 
 1. **Overview** — counts per category, species richness (observed), detections over time, habitat correlations, unknown-pattern counts.
 2. **Observation Inspector** — audio player + spectrogram / image + boxes, per-unit decisions, evidence card, upload a single file → verdict.
 3. **Discovery Map** — UMAP per modality coloured by cluster/category, investigation cases ranked by priority, representatives, artefact warnings, nearest known class, "add as new class" (few-shot).
 4. **Evaluation Lab** — every metric from `eval.json` vs baselines, confusion matrices, few-shot curve, noise/degradation curves, runtimes.
 
-Dashboard reads artifacts; it must load in < 5 s on cached data.
+Dashboard reads artifacts; it must load in < 5 s on cached data, with the network off (fonts and scripts are served locally). Pipeline results stay in artifact files. SQLite stores only what a person does in the app: confirm, reject, learn, undo, with time and reason.
 
 ---
 
