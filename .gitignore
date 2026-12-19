@@ -27,3 +27,6 @@ __pycache__/
 
 # keep committed split assignments
 !configs/splits/*.csv
+
+# Trial runs of the pipeline (--limit)
+configs/splits/*_limit*_splits.csv
