@@ -45,6 +45,7 @@ Review of PR 10 (`brain/calibration`): **returned, not merged.** The warning, th
 - READ: CONTEXT §7, EVALUATION §4, CONTRACT §7.8–§7.9.
 - OUTPUTS: `thresholds.json`, `decisions.parquet`, `fused.parquet` with `branch = single`, then the ecological branch from `eco_scores.parquet`.
 - ACCEPTANCE: one test per category; every decision has a full gate trace and reason; thresholds come only from `val` and `holdout_val`; a missing ecology file gives `no_data`.
+- ALSO: `canopy/brain/infer.py` with `decide_upload(reference, upload)`, exactly as in CONTRACT §8. The upload page calls it, so this is what turns an upload into a verdict (gate: Sun 23:00). Share the scoring code with `predict.py` and `decide.py`; do not write it twice. Test it with an upload whose vectors are copied from one known and one held-out unit, and check that nothing in `reference` changed.
 
 ## BRN-04 Clusters, cases and priority (Phase B)
 - READ: CONTEXT §7, CONTRACT §7.10.

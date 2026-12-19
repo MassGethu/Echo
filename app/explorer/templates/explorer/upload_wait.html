@@ -1,0 +1,13 @@
+{% extends "explorer/base.html" %}{% load static %}
+{% block title %}{% if status.state == 'failed' %}Could not check it{% else %}Checking{% endif %}, Canopy{% endblock %}
+{% block main %}
+{% if status.state == 'failed' %}
+<section class="lead"><h1>We couldn't check this file</h1><p>{{ status.error }}</p></section>
+<p class="block"><a class="button" href="{% url 'upload' data.home.id %}">Check another file</a></p>
+{% else %}
+<section class="lead"><h1>Checking your file</h1><p>{{ status.name }}. The first file takes longer, because the models have to load.</p></section>
+<ol class="steps" id="steps" data-poll="{% url 'upload_result' data.home.id data.cfg.dataset_id %}?json" aria-live="polite">{% for key, name in steps %}<li data-step="{{ key }}"{% if key == status.step %} aria-current="step"{% endif %}>{{ name }}</li>{% endfor %}</ol>
+<noscript><meta http-equiv="refresh" content="2"></noscript>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'explorer/upload.js' %}"></script>{% endblock %}
