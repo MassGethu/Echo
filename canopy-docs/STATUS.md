@@ -24,9 +24,9 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 | 19 Dec 18:12 | Docs and task briefs only | Nothing blocked; ecology interface defined in contract 1.2 | D-012, D-013 |
 
 ## Integrator
-- Current: INT-01 common + contract test (due 19:00)
-- Next: INT-02 ingest + profile (due 20:30)
-- Notes:
+- Current: INT-02 ingest + profile (due 20:30)
+- Next: INT-03 orchestrator + smoke (due 22:15)
+- Notes: INT-01 done. Usage in `canopy/common/README.md`. Slow venue network: set `UV_HTTP_TIMEOUT=900` for uv, and share model weights by AirDrop or USB instead of downloading them on every laptop.
 
 ## Data
 - Current: DAT-01 smoke set (due 19:30)
