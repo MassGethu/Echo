@@ -21,9 +21,20 @@ or artifacts. Photo downloads remain under `data/raw/nilgiris/` for Prachi.
 species, audio candidates, output paths, class mix, licence filters, quotas,
 observer cap, timeouts, workers and byte limits. Candidate names are the 15 names
 requested in AUD-02; the exact 13 successful recording species and recordings
-are not committed on the remote Audio branches. Provide attributed `recordings.csv`
-paths in `audio_tables` once Aryan's handoff is available. No absent recordings
-are manufactured. `recording_count` stays null until that inventory is supplied;
+are now supplied by Aryan’s published release. Download and verify it with:
+
+```sh
+gh release download data-nilgiris-audio-v1 --repo MassGethu/Echo --pattern nilgiris_audio_v1.zip --dir data/raw/nilgiris_audio_handoff
+.venv-core/bin/python -m scripts.data.import_audio_handoff
+.venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble
+```
+
+The importer verifies the configured archive size, SHA-1 and SHA-256, bounds
+extraction, rejects unsafe paths, resumes verified members, and fully decodes every
+recording before registering the two source tables. All 215 recordings across
+13 species are WAV. Generated `audio_glob` follows actual suffixes; currently
+`audio/*.wav` and `noise/*.wav`. Source CSVs remain unchanged.
+No absent recordings are manufactured. `recording_count` now counts this inventory;
 `gbif_sound_count` is a separate count of GBIF sound-bearing occurrences, not
 Xeno-canto recordings downloaded locally.
 
@@ -45,14 +56,14 @@ logged and skipped, valid cache entries reused; the download cache is capped at
 5 GiB with a 15 MiB per-file cap. Media are also copied into the dataset folder.
 `manifest.json` contains successful photo URLs/licences/authors/SHA-1s; missing
 media authors remain null. `coverage.csv` separates recent, older and undated
-files per species/modality, marking absent wildlife audio as a missing handoff.
+files per species/modality, keeping unavailable dates separate from older records. The supplied wildlife
+audio has 1 recent, 213 older and 1 undated recording.
 
 `configs/nilgiris.yaml` uses the shared loader, keeps modalities unlinked, and
 sets the required September 2025 cutoff. The complete configured ESC-50 noise subset is prepared with `--noise` (1,120
-clips selected by the 28 noise labels in proxy_audio.yaml). This download is
-running separately; a 1 GiB noise cache cap applies. Until it is available, three
-attributed smoke rain clips are a disclosed fallback. Wildlife audio still awaits
-Aryan's handoff. Wildlife and noise sources differ, so the noise gate may partly
+clips selected by the 28 noise labels in proxy_audio.yaml). All 1,120 clips are available; a 1 GiB noise cache cap applies.
+One upstream credit has a mismatched clip stem; its unique original source ID
+resolves attribution without changing the source label. Ambiguous credits fail. Wildlife and noise sources differ, so the noise gate may partly
 learn the source. Original noise licences/authors/SHA-1s and the `source` column
 are preserved in noise_manifest.json and noise.csv.
 Twenty random downloaded photos must be inspected by a person before DAT-02 is
@@ -64,11 +75,12 @@ URLs in the local manifest; individual media licence/creator attribution is kept
 Current handoff: the first 30 were pushed at `bca59b0` before expansion to 60.
 The reference now has 60 species (27 birds, 18 mammals, 15 amphibians); the first
 30 GBIF keys/order are unchanged. `source_names` preserves verified seed synonyms
-for joining the future audio inventory. The photo job is still running; its
-continuation then resumes all 60 with exact-byte deduplication, assembles metadata,
-runs ingest/profile, tests, the artifact validator and the strict audit. Logs:
-`/private/tmp/dat02-photos30-retry.log` and `/private/tmp/dat02-followup.log`.
-No completed media quota or successful final audit is claimed while they run.
+for joining the future audio inventory. Photo collection has finished with 3,228 licensed photographs across all 60
+species. Thirteen species remain below 60; recent-photo coverage also varies.
+`coverage.csv` records actual counts, and `--audit` reports shortfalls. The observer
+cap remains three. Ingest/profile passed with 4,563 rows (including audio/noise),
+with two exact duplicate files flagged by ingestion. Human review remains pending;
+DAT-02 is partial. Do not treat automatic decoding as human approval.
 
 `--review-sample` creates a seeded 20-photo contact sheet and sample manifest. The
 current sample is from the first 260 downloaded records, before the full dataset
@@ -81,7 +93,8 @@ without actual user confirmation. The full-size local gallery is `review.html`.
 Photo SHA-1 duplicates are excluded and listed in `duplicates.json`; reviewed
 sample copies are retained when choosing between duplicate source records.
 `audio_manifest.json` preserves attribution and SHA-1s for the actual recordings
-once supplied. No audio is downloaded or inferred while that handoff is missing.
+from the verified release. The unavailable source date stays null in the
+normalized timestamp; raw source date/time remain available as extra columns.
 
 Source IDs are retained, and session IDs are namespaced by source so an ESC-50
 source recording cannot accidentally share a split group with the same numeric

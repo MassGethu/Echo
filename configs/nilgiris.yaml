@@ -43,6 +43,8 @@ tables:
   - source
   - source_species
   - recording_id
+  - date
+  - time
   timezone: Asia/Kolkata
 - path: noise.csv
   file_key: filename

@@ -94,3 +94,38 @@ def test_audio_handoff_joins_sourced_alias_without_fabricating_metadata(tmp_path
     assert taxa[0]['recording_count']==1
     manifest=json.loads((tmp_path/'dataset'/settings['audio_manifest']).read_text())
     assert manifest[0]['sha1']==digest(audio)
+
+
+def test_unavailable_recording_date_stays_null() -> None:
+    from scripts.data.nilgiris import source_timestamp
+    assert source_timestamp({'timestamp':'','date':'0000-00-00'}) is None
+    assert source_timestamp({'timestamp':'','date':'2025-09-01'})=='2025-09-01'
+    assert source_timestamp({'timestamp':'2025-09-01 08:30:00'})=='2025-09-01 08:30:00'
+
+
+def test_audio_globs_follow_actual_extensions() -> None:
+    from scripts.data.nilgiris import media_globs
+    assert media_globs([{'filename':'audio/XC1.flac'},{'filename':'audio/XC2.mp3'},
+                        {'filename':'noise/fixture.wav'}])==['audio/*.flac','audio/*.mp3','noise/*.wav']
+
+
+def test_noise_credit_stem_typo_requires_unique_source_id() -> None:
+    from scripts.data.nilgiris import noise_attribution
+    line='- [5-123-Ad.ogg]: clip derived from fixture (http://www.freesound.org/people/fixture/sounds/123/) by Fixture author [CC0]'
+    result=noise_attribution([line],'5-123-A-35.wav','123')
+    assert result==('http://www.freesound.org/people/fixture/sounds/123/','Fixture author','CC0','source_recording_id')
+    with pytest.raises(ValueError,match='ambiguous'):
+        noise_attribution([line,line],'5-123-A-35.wav','123')
+
+
+def test_handoff_archive_rejects_path_traversal_and_size_overrun(tmp_path) -> None:
+    from zipfile import ZipFile
+    from scripts.data.import_audio_handoff import checked_members
+    archive=tmp_path/'fixture.zip'
+    with ZipFile(archive,'w') as z:
+        z.writestr('../escape','fixture')
+    with ZipFile(archive) as z:
+        with pytest.raises(ValueError,match='Unsafe archive'):
+            checked_members(z,100)
+        with pytest.raises(ValueError,match='budget'):
+            checked_members(z,1)

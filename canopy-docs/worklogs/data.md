@@ -1380,3 +1380,181 @@ tests/test_contract.py ...............................                   [100%]
 
 ============================== 45 passed in 1.16s ==============================
 ```
+
+
+TASK: DAT-02 / released recording handoff resumption (2026-12-20)
+BRANCH: data/nilgiris
+STATUS: partial
+WHAT CHANGED: scripts/data/import_audio_handoff.py verifies the published archive, safely resumes bounded extraction, validates licences/recordists and fully decodes recordings; source settings register actual CSVs. nilgiris.py derives globs from actual suffixes, preserves unavailable dates as null and resolves one noise credit typo via its unique original source recording ID. Reference recording counts now reflect the supplied inventory. Config retains raw audio date/time columns. Tests and module docs updated.
+HOW TO RUN: download release below, run importer, assemble, ingest/profile, validator, audit and tests as recorded below.
+OUTPUTS: ignored data/raw/nilgiris_audio_handoff/ release and extraction; data/raw/nilgiris/ contains 3,228 photos, 215 wildlife recordings and 1,120 noise clips; coverage.csv records all 60 species by modality. artifacts/nilgiris_v1 contains 4,563 ingested rows and profile outputs. No media or artifacts committed.
+CHOICES: Release fingerprint verification precedes extraction; source CSVs remain unchanged. All released clips actually decode as WAV, so WAV globs are correct; builder now follows actual extensions for future handoffs. Raw unavailable date is retained but normalized timestamp stays null. No broadened observer cap or guessed date/place/label. Unique ESC-50 source-ID credit fallback rejects ambiguous matches. Wildlife/noise sources differ and can confound the noise gate.
+RESULTS: No fitted model or split metrics. Supplied wildlife inventory: 13 species, 215 recordings (1 recent, 213 older, 1 unknown date). Ingest reports two exact duplicates, not silent deletion. Photo observer maximum is 3; all 3,228 photos have licences and authors. Strict audit remains failed: human review pending, with photo/recent quotas below target as listed below. User explicitly replied “Review not completed yet”; no human approval file created.
+TESTS: 49 data/contract tests pass; ingest/profile and artifact validator pass. Strict audit exits 1. Development attempt failed with missing PurePosixPath import, fixed before successful assembly; evidence below.
+NOT TESTED: Human photo quality check; independent expert species identification; full model pipeline and evaluation. No claim that all source quotas are obtainable.
+REVIEW FIRST: import_audio_handoff.py; noise_attribution; source_timestamp; coverage.csv and review.html (local ignored files).
+DOCS UPDATED: scripts/data/README.md, scripts/data/NILGIRIS.md and public helper docstrings.
+CONTRACT: compliant; no linkage asserted, source grouping preserved.
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: DAT-02 remains partial until human review; 13 species below photo target and 18 below recent target. Existing ecology worktree left unchanged. Pre-existing untracked .agents/ and .claude/ excluded.
+TIME SPENT: not measured
+
+GitHub verification:
+`gh release view data-nilgiris-audio-v1 --repo MassGethu/Echo --json tagName,isDraft,assets,url` confirmed published (not draft), uploaded asset nilgiris_audio_v1.zip, 647470481 bytes.
+`gh release download data-nilgiris-audio-v1 --repo MassGethu/Echo --pattern nilgiris_audio_v1.zip --dir data/raw/nilgiris_audio_handoff` exited 0.
+Release: https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v1
+
+`.venv-core/bin/python -u -m scripts.data.import_audio_handoff` (exit 0):
+```text
+{
+  "release_url": "https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v1",
+  "archive": "data/raw/nilgiris_audio_handoff/nilgiris_audio_v1.zip",
+  "size_bytes": 647470481,
+  "sha1": "7680e7502e5a0a4ce666180c3f3c62e617da0723",
+  "sha256": "b75aa4dd040c507f63235ea7cfb2b202db5323fe84a2a2e2bcf99a69e9edf392",
+  "recordings": 215,
+  "species": {
+    "Psilopogon viridis": 20,
+    "Pycnonotus jocosus": 20,
+    "Psilopogon haemacephalus": 4,
+    "Centropus sinensis": 8,
+    "Dicrurus macrocercus": 11,
+    "Leptocoma zeylonica": 20,
+    "Halcyon smyrnensis": 20,
+    "Orthotomus sutorius": 20,
+    "Pycnonotus luteolus": 20,
+    "Acridotheres tristis": 12,
+    "Prinia socialis": 20,
+    "Eudynamys scolopaceus": 20,
+    "Oriolus xanthornus": 20
+  },
+  "extensions": {
+    ".wav": 215
+  },
+  "decoded_formats": {
+    "WAV": 215
+  },
+  "audio_tables": [
+    "data/raw/nilgiris_audio_handoff/extracted/xeno_canto/recordings.csv",
+    "data/raw/nilgiris_audio_handoff/extracted/xeno_canto_extra/recordings.csv"
+  ]
+}
+```
+
+`.venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble` (exit 0):
+```text
+{"reference_species": 60, "photos": 3228, "wildlife_audio": 215, "noise_files": 1120, "config": "PASS", "audio_handoff": true}
+```
+
+`.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile --force` (exit 0):
+```text
+=== ingest: canopy.ingest.stage
+[ingest] nilgiris_v1
+  photos.csv: 3228 of 3228 rows matched 3228 files
+  audio.csv: 215 of 215 rows matched 215 files
+  noise.csv: 1120 of 1120 rows matched 1120 files
+  decoded 1000/4563
+  decoded 2000/4563
+  decoded 3000/4563
+  decoded 4000/4563
+  warning: 2 exact duplicate file(s)
+[ingest] in=4563 out=4563 warnings=1 9.608s
+
+=== profile: canopy.ingest.profile
+[profile] nilgiris_v1
+[profile] in=4563 out=2 warnings=0 0.023s
+
+ingest    done           10.54s
+profile   done            0.36s
+
+All requested stages finished; artifacts match the contract.
+```
+
+`.venv-core/bin/python -m pytest tests/data tests/test_contract.py` (exit 0):
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 49 items
+
+tests/data/test_make_smoke.py ......                                     [ 12%]
+tests/data/test_nilgiris.py ............                                 [ 36%]
+tests/test_contract.py ...............................                   [100%]
+
+============================== 49 passed in 1.28s ==============================
+```
+
+`.venv-core/bin/python -m scripts.data.nilgiris --size 60 --audit` (exit 1):
+```text
+{
+  "reference_species": 60,
+  "photos": 3228,
+  "licensed_files": 3228,
+  "supporting_audio_files": 1335,
+  "noise_target": 1120,
+  "missing_authors": 0,
+  "max_per_observer": 3,
+  "media_bytes": 4996409171,
+  "photo_deficits": {
+    "Raorchestes signatus": 26,
+    "Pedostibes tuberculosus": 22,
+    "Raorchestes akroparallagi": 5,
+    "Raorchestes ponmudi": 34,
+    "Raorchestes ochlandrae": 44,
+    "Uperodon triangularis": 31,
+    "Semnopithecus hypoleucos": 1,
+    "Herpestes vitticollis": 12,
+    "Raorchestes anili": 42,
+    "Micrixalus saxicola": 54,
+    "Muntiacus muntjak": 13,
+    "Ghatixalus variabilis": 56,
+    "Melursus ursinus": 32
+  },
+  "recent_below_target": {
+    "Raorchestes signatus": 8,
+    "Rhacophorus lateralis": 18,
+    "Semnopithecus priam": 10,
+    "Pedostibes tuberculosus": 5,
+    "Panthera tigris": 4,
+    "Sus scrofa": 18,
+    "Raorchestes ponmudi": 8,
+    "Cuon alpinus": 7,
+    "Raorchestes ochlandrae": 5,
+    "Panthera pardus": 8,
+    "Uperodon triangularis": 12,
+    "Semnopithecus hypoleucos": 6,
+    "Herpestes vitticollis": 4,
+    "Raorchestes anili": 2,
+    "Micrixalus saxicola": 1,
+    "Muntiacus muntjak": 4,
+    "Ghatixalus variabilis": 2,
+    "Melursus ursinus": 5
+  },
+  "errors": [
+    "Human 20-photo review pending"
+  ]
+}
+```
+
+.venv-core/bin/python -m canopy.common nilgiris_v1 (exit 0):
+```text
+artifacts/nilgiris_v1: contract OK
+```
+
+Failed development attempt: `.venv-core/bin/python -m scripts.data.nilgiris --size 60 --noise` repaired the missing noise attribution, then assembly failed (Python exit 1; the enclosing shell’s later ls masked that status). Real output excerpt from /private/tmp/dat02-noise-repair.log:
+```text
+{"noise_target": 1120, "noise_files": 1120, "noise_labels": 28}
+```
+The missing PurePosixPath import was added; the successful assembly and tests above follow that fix.
+
+Post-rebase verification: `git fetch origin` and `git rebase origin/main` exited 0 (four commits replayed without conflicts). `.venv-core/bin/python -m pytest tests/data tests/test_contract.py` exited 0 after rebase:
+```text
+collected 49 items
+tests/data/test_make_smoke.py ...... [12%]
+tests/data/test_nilgiris.py ............ [36%]
+tests/test_contract.py ............................... [100%]
+49 passed in 1.17s
+```
+`git diff --check` exited 0.

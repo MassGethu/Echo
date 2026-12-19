@@ -16,8 +16,8 @@ import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
-from pathlib import Path
+from datetime import date, datetime
+from pathlib import Path, PurePosixPath
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
@@ -317,6 +317,42 @@ def photos(source: Source, taxa: list[dict]) -> list[dict]:
     return existing
 
 
+def source_timestamp(row: dict) -> str | None:
+    """Keep a real source date/clock or null; never turn an unavailable date into an old date."""
+    for value in (row.get('timestamp'), row.get('date')):
+        if not value:
+            continue
+        try:
+            date.fromisoformat(value[:10])
+            if len(value)>10:
+                datetime.fromisoformat(value.replace('Z','+00:00'))
+        except ValueError:
+            continue
+        return value
+    return None
+
+
+def media_globs(rows: list[dict]) -> list[str]:
+    """Derive case-preserving globs from actual imported media suffixes and directories."""
+    return sorted({str(PurePosixPath(r['filename']).parent / ('*'+PurePosixPath(r['filename']).suffix)) for r in rows})
+
+
+def noise_attribution(lines: list[str], filename: str, source_id: str) -> tuple[str,str,str,str]:
+    """Prefer exact clip credits; handle upstream stem typos only via a unique source recording ID."""
+    stem=Path(filename).stem.rsplit('-',1)[0]
+    matches=[v for v in lines if f'[{stem}.ogg]' in v]
+    method='clip_stem'
+    if not matches:
+        matches=[v for v in lines if re.search(r'/sounds/'+re.escape(str(source_id))+r'/',v)]
+        method='source_recording_id'
+    if len(matches)!=1:
+        raise ValueError('Missing or ambiguous original noise attribution')
+    match=re.search(r'\((https?://[^)]+)\) by (.+) \[([^]]+)\]',matches[0])
+    if not match:
+        raise ValueError('Unparseable original noise attribution')
+    return (*match.groups(),method)
+
+
 def assemble(settings: dict, taxa: list[dict]) -> None:
     """Join available attributed audio and noise without inventing missing wildlife rows."""
     root = Path(settings['root'])
@@ -326,7 +362,7 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
     if media:
         write_csv(root/settings['photos_table'], [{k:v for k,v in row.items() if k not in {'sha1','bytes'}} for row in media])
     fields = ['filename', 'species', 'recording_id', 'recordist', 'timestamp', 'site_id',
-              'lat', 'lon', 'license', 'source_url', 'source', 'source_species','session_id']
+              'lat', 'lon', 'license', 'source_url', 'source', 'source_species','session_id','date','time']
     audio = []
     names={r['scientific_name']:r['scientific_name'] for r in taxa}
     for taxon in taxa:
@@ -347,7 +383,7 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
                 shutil.copyfile(origin, dest)
                 audio.append({**{k: row.get(k) for k in fields}, 'filename': filename, 'source': 'Xeno-canto',
                               'species':names[row['species']], 'source_species':row['species'],
-                              'timestamp':row.get('timestamp') or row.get('date') or None,
+                              'timestamp':source_timestamp(row),
                               'session_id':json.dumps(['Xeno-canto',row['recording_id']])})
     (root/settings['audio_manifest']).write_text(json.dumps([
         {**r, 'author':r['recordist'], 'sha1':digest(root/r['filename']),
@@ -391,7 +427,7 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
         taxon['recording_count'] = sum(r['species'] == taxon['scientific_name'] for r in audio) if settings['audio_tables'] else None
     write_csv(Path(settings['reference']), taxa)
     config = {'dataset_id': settings['dataset_id'], 'root': str(root), 'device': 'cpu', 'seed': settings['seed'],
-              'files': {'audio_glob': ['audio/*.wav','noise/*.wav'], 'image_glob': ['images/*.jpg'], 'label_from': 'table'},
+              'files': {'audio_glob': media_globs(audio+noise), 'image_glob': ['images/*.jpg'], 'label_from': 'table'},
               'tables': [
                   {'path': settings['photos_table'], 'file_key': 'filename',
                    'columns': {'label':'species','timestamp':'timestamp','session_id':'session_id',
@@ -400,7 +436,7 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
                   {'path': settings['audio_table'], 'file_key':'filename',
                    'columns':{'label':'species','timestamp':'timestamp','session_id':'session_id',
                               'site_id':'site_id','lat':'lat','lon':'lon'},
-                   'extra_columns':['recordist','license','source_url','source','source_species','recording_id'], 'timezone':settings['timezone']},
+                   'extra_columns':['recordist','license','source_url','source','source_species','recording_id','date','time'], 'timezone':settings['timezone']},
                   {'path': settings['noise_table'],'file_key':'filename',
                    'columns':{'label':'species','session_id':'session_id'},
                    'extra_columns':['license','author','source_url','source','source_session_id']}],
@@ -440,6 +476,8 @@ def prepare_noise(settings: dict) -> None:
     root=Path(settings['root'])
     target=root/settings['noise_manifest']
     completed=json.loads(target.read_text()) if target.exists() else []
+    for record in completed:
+        record.setdefault('attribution_match','clip_stem')
     known={r['filename'] for r in completed if (root/r['filename']).is_file()}
 
     def download(row: dict) -> dict | None:
@@ -452,19 +490,15 @@ def prepare_noise(settings: dict) -> None:
             with sf.SoundFile(cached) as audio:
                 if not len(audio):
                     raise ValueError('Empty noise recording')
-            stem=Path(filename).stem.rsplit('-',1)[0]
-            line=next((v for v in attribution if f'[{stem}.ogg]' in v),None)
-            match=re.search(r'\((https?://[^)]+)\) by (.+) \[([^]]+)\]',line or '')
-            if not match:
-                raise ValueError('Missing original noise attribution')
-            original_url,author,original_license=match.groups()
+            original_url,author,original_license,method=noise_attribution(attribution,filename,row[spec['session_key']])
             dest=root/filename
             dest.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(cached,dest)
             return {'filename':filename,'species':row[spec['label_key']],
                     'session_id':row[spec['session_key']],'source':'ESC-50',
                     'source_url':url,'license':spec['dataset_license'],'author':author,
-                    'original_url':original_url,'original_license':original_license,'sha1':digest(dest)}
+                    'original_url':original_url,'original_license':original_license,'sha1':digest(dest),
+                    'attribution_match':method}
         except (OSError,ValueError) as error:
             print(f'Noise failed {filename}: {error}',flush=True)
             return None

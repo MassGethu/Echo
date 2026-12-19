@@ -54,3 +54,10 @@ recordings/noise and writes `configs/nilgiris.yaml`. Read
 [NILGIRIS.md](NILGIRIS.md) for provenance, controls and current handoff limits.
 Wildlife and ESC-50 noise come from different sources; the noise gate may partly
 learn the source. No same-event linkage is asserted.
+
+Aryan’s released handoff is available: run `python -m scripts.data.import_audio_handoff`
+after the release download, then assemble with `--size 60 --assemble`. The importer
+verifies fingerprints, safely resumes extraction and decodes all 215 WAV recordings.
+Audio globs are derived from actual suffixes. Current local set: 3,228 photos,
+215 wildlife recordings and 1,120 ESC-50 noise clips. DAT-02 remains partial:
+20-photo human review is pending and photo quotas have documented shortfalls.
