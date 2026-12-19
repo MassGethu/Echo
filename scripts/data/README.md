@@ -60,7 +60,7 @@ after the release download, then assemble with `--size 60 --assemble`. The impor
 verifies fingerprints, safely resumes extraction and decodes all 215 WAV recordings.
 Audio globs are derived from actual suffixes. Current local set: 3,228 photos,
 215 wildlife recordings and 1,120 ESC-50 noise clips. DAT-02 remains partial:
-20-photo human review is pending and photo quotas have documented shortfalls.
+The user approved the saved 20-photo sample; photo quotas have documented shortfalls.
 
 Xeno-canto sessions group by recordist and source date, with recording-ID fallback
 for unavailable dates; recording_id is retained separately. Split priority starts

@@ -1749,3 +1749,75 @@ tests/test_contract.py ...............................                   [100%]
 
 ============================== 53 passed in 1.08s ==============================
 ```
+
+
+TASK: DAT-02 / user photo approval
+BRANCH: data/nilgiris
+STATUS: partial
+WHAT CHANGED: Recorded explicit user confirmation “I checked the 20 pics. It is fine” in ignored human_review.json with reviewer identified as the user in this chat. Verified all 20 saved sample file SHA-1s before recording checked=true; sample unchanged, originally drawn from 260 photos. Updated module documentation.
+HOW TO RUN: .venv-core/bin/python -m scripts.data.nilgiris --size 60 --audit
+OUTPUTS: Local human_review.json only; no raw data committed.
+CHOICES: Preserve the actual reviewed sample; do not generate a replacement sample or infer expert species verification.
+RESULTS: Human-review/provenance errors now empty. Audit still exits 1 for photo deficits in 13 species; recent quotas below target in 18. Existing automatic split-search blocker remains.
+TESTS: Audit output below. git diff --check passes; no code changed, no additional unit-test run.
+NOT TESTED: Expert species identification; successful automatic split.
+REVIEW FIRST: Local human_review.json and saved review_sample.json.
+DOCS UPDATED: scripts/data/README.md, scripts/data/NILGIRIS.md.
+CONTRACT: compliant
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: DAT-02 remains partial for documented quotas and split blocker; ecology worktree untouched.
+TIME SPENT: not measured
+
+Actual approval registration output:
+```text
+Recorded user approval for 20 unchanged sample files; original population 260.
+```
+Audit output (exit 1):
+```json
+{
+  "reference_species": 60,
+  "photos": 3228,
+  "licensed_files": 3228,
+  "supporting_audio_files": 1335,
+  "noise_target": 1120,
+  "missing_authors": 0,
+  "max_per_observer": 3,
+  "media_bytes": 4996409171,
+  "photo_deficits": {
+    "Raorchestes signatus": 26,
+    "Pedostibes tuberculosus": 22,
+    "Raorchestes akroparallagi": 5,
+    "Raorchestes ponmudi": 34,
+    "Raorchestes ochlandrae": 44,
+    "Uperodon triangularis": 31,
+    "Semnopithecus hypoleucos": 1,
+    "Herpestes vitticollis": 12,
+    "Raorchestes anili": 42,
+    "Micrixalus saxicola": 54,
+    "Muntiacus muntjak": 13,
+    "Ghatixalus variabilis": 56,
+    "Melursus ursinus": 32
+  },
+  "recent_below_target": {
+    "Raorchestes signatus": 8,
+    "Rhacophorus lateralis": 18,
+    "Semnopithecus priam": 10,
+    "Pedostibes tuberculosus": 5,
+    "Panthera tigris": 4,
+    "Sus scrofa": 18,
+    "Raorchestes ponmudi": 8,
+    "Cuon alpinus": 7,
+    "Raorchestes ochlandrae": 5,
+    "Panthera pardus": 8,
+    "Uperodon triangularis": 12,
+    "Semnopithecus hypoleucos": 6,
+    "Herpestes vitticollis": 4,
+    "Raorchestes anili": 2,
+    "Micrixalus saxicola": 1,
+    "Muntiacus muntjak": 4,
+    "Ghatixalus variabilis": 2,
+    "Melursus ursinus": 5
+  },
+  "errors": []
+}
+```

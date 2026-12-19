@@ -83,8 +83,8 @@ for joining the future audio inventory. Photo collection has finished with 3,228
 species. Thirteen species remain below 60; recent-photo coverage also varies.
 `coverage.csv` records actual counts, and `--audit` reports shortfalls. The observer
 cap remains three. Ingest/profile passed with 4,563 rows (including audio/noise),
-with two exact duplicate files flagged by ingestion. Human review remains pending;
-DAT-02 is partial. Do not treat automatic decoding as human approval.
+with two exact duplicate files flagged by ingestion. The user approved the saved 20-photo sample; the audit validates its hashes.
+DAT-02 remains partial because of photo shortfalls and the split-search blocker. Do not treat automatic decoding as human approval.
 
 `--review-sample` creates a seeded 20-photo contact sheet and sample manifest. The
 current sample is from the first 260 downloaded records, before the full dataset
@@ -103,3 +103,9 @@ normalized timestamp; raw source date/time remain available as extra columns.
 Source IDs are retained, and session IDs are namespaced by source so an ESC-50
 source recording cannot accidentally share a split group with the same numeric
 Xeno-canto recording ID. A valid date without a recording time remains date-only.
+
+The user confirmed “I checked the 20 pics. It is fine” in this chat. Approval
+is recorded locally in human_review.json against the original 20 filenames and
+SHA-1s (sample population 260). This is basic photo-quality review, not expert
+species verification. Audit now has no provenance/review errors; photo deficits
+still cause exit 1. The review receipt and media remain uncommitted.
