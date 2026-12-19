@@ -1,6 +1,6 @@
 # CONTRACT.md — Interfaces, Schemas, Layout
 
-**Contract version: 1.0** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+**Contract version: 1.1** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
 
 Everything here is binding. If code and this file disagree, the code is wrong.
 
@@ -10,8 +10,12 @@ Everything here is binding. If code and this file disagree, the code is wrong.
 
 ```
 .
-├── CONTEXT.md  CONTRACT.md  AGENTS.md  CLAUDE.md  EVALUATION.md  DATA.md
-├── FOG_RUNBOOK.md  STATUS.md  DECISIONS.md  README.md  .gitignore
+├── AGENTS.md  CLAUDE.md  .gitignore     # entry points, pointing to canopy-docs/
+├── canopy-docs/
+│   ├── CONTEXT.md  CONTRACT.md  AGENTS.md  CLAUDE.md  EVALUATION.md  DATA.md
+│   ├── REFERENCES.md  FOG_RUNBOOK.md  STATUS.md  DECISIONS.md  README.md
+│   ├── tasks/<role>.md      # task briefs
+│   └── worklogs/<role>.md   # append-only reports for review   [that role]
 ├── configs/
 │   ├── smoke.yaml               # tiny dataset, must run end-to-end in < 5 min
 │   ├── proxy_audio.yaml         # public audio proxy
@@ -35,14 +39,14 @@ Everything here is binding. If code and this file disagree, the code is wrong.
 └── artifacts/       # GITIGNORED — all pipeline outputs, per dataset_id
 ```
 
-Roles (`[Integrator]`, `[Audio]`, `[Vision]`, `[Brain]`) are owners of folders. The manager maps people to roles in `STATUS.md`. **An agent edits only folders owned by its role**, plus `tests/<its_module>/`. `canopy/common/` changes go through the Integrator.
+Roles (`[Integrator]`, `[Audio]`, `[Vision]`, `[Brain]`) are owners of folders. The manager maps people to roles in `STATUS.md`. **An agent edits only folders owned by its role**, plus `tests/<its_module>/` and `canopy-docs/worklogs/<role>.md`. `canopy/common/` changes go through the Integrator.
 
 ---
 
 ## 2. Environments
 
 - Python **3.11**. Each modality may use its own venv if TensorFlow and PyTorch conflict:
-  - `.venv-audio` (TensorFlow/Perch or BirdNET, librosa, soundfile, scikit-learn, pandas, pyarrow)
+  - `.venv-audio` (opensoundscape + bioacoustics-model-zoo with ONNX Runtime or TensorFlow, librosa, soundfile, scikit-learn, pandas, pyarrow)
   - `.venv-vision` (torch, torchvision, PytorchWildlife, open_clip_torch, transformers/timm for DINOv2, opencv-python, pillow)
   - `.venv-core` (pandas, pyarrow, numpy, scikit-learn, hdbscan or sklearn.cluster.HDBSCAN, umap-learn, pyyaml, streamlit, plotly, joblib)
 - Each venv has a pinned `requirements-<name>.txt` at repo root.
@@ -126,7 +130,7 @@ audio:
   top_k: 5
 
 vision:
-  detector: MDV6-yolov9-c           # any MegaDetector V6 variant name
+  detector: MDV6-apa-rtdetr-c       # any MegaDetector V6 variant; check its licence (D-014)
   det_threshold: 0.2
   classifier: bioclip2              # bioclip2 | bioclip1
   ssl_model: dinov2_small

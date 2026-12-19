@@ -2,10 +2,10 @@
 
 Updated by the manager at every checkpoint. Agents may append only inside their own role section.
 
-**Contract version:** 1.0
+**Contract version:** 1.1 (19 Dec 18:18: docs layout, worklogs, detector default, audio loader; artifact schemas unchanged)
 **Current tag on main:** —
 **Smoke on main:** not yet run (no code yet)
-**Last updated:** 19 Dec 18:12 IST by manager
+**Last updated:** 19 Dec 18:18 IST by manager
 
 ## Roles
 

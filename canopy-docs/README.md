@@ -10,7 +10,9 @@ Recognise known species, reject and group unfamiliar biological patterns, separa
 5. `AGENTS.md` — rules for coding agents
 6. `CLAUDE.md` — manager instructions
 7. `FOG_RUNBOOK.md`, `STATUS.md`, `DECISIONS.md`
-8. `tasks/<your role>.md` — your task briefs and starting prompt
+8. `REFERENCES.md` — libraries, models, datasets, papers and prior art
+9. `tasks/<your role>.md` — your task briefs and starting prompt
+10. `worklogs/<your role>.md` — what was done, for review
 
 ## Run
 ```bash

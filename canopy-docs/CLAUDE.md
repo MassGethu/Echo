@@ -21,7 +21,7 @@ Read every `.md` in the repo root before your first action, and re-read `STATUS.
 - **Parallelism via files.** Tasks are defined by the artifact files they consume and produce. If a dependency isn't ready, the brief tells the agent to build against a schema-valid fixture.
 - **Integration early and often.** `configs/smoke.yaml` must run end-to-end on `main` from the first evening. Anything that breaks smoke is reverted, not patched forward at 4 AM.
 - **Measure, don't assert.** Any claim in the app or slides must trace to `eval.json`.
-- **Economy.** Your usage is finite for ~20 hours. Review diffs and reports, not entire files; ask agents for summaries; don't paste large data. Start a fresh session from `STATUS.md` + `DECISIONS.md` when context gets long.
+- **Economy.** Your usage is finite for ~20 hours. Read the worklog entry first, then the diff, not entire files; ask agents for summaries; don't paste large data. Start a fresh session from `STATUS.md` + `DECISIONS.md` when context gets long.
 - **Honesty guardrails** from `CONTEXT.md` §11 apply to everything you write, including slides and the pitch.
 
 ## 3. Task brief template
@@ -42,13 +42,14 @@ ACCEPTANCE CRITERIA:
   - <specific behaviour or metric produced by code>
 OUT OF SCOPE: <explicitly excluded things>
 FALLBACK IF BLOCKED: <named alternative>
-REPORT: AGENTS.md §7 format
+REPORT: AGENTS.md §7 format, appended to worklogs/<role>.md
 ```
 
 Rules for briefs: one owner, one branch, one clear output. ≤ 3 hours per task before the Fog; ≤ 2 hours after. Prefer vertical slices that run end-to-end crudely over perfect isolated modules.
 
 ## 4. Review checklist (before merging)
 
+- [ ] Worklog entry in `worklogs/<role>.md` is complete and matches the diff; module README is current (`AGENTS.md` §7). If missing, return the task before reviewing code.
 - [ ] Diff stays inside the owner's folders; no edits to protected `.md` files.
 - [ ] Contract: schemas, enums, ids, null policy; `pytest tests/test_contract.py` passes.
 - [ ] No hard-coded dataset specifics; config keys used and documented.

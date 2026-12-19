@@ -4,21 +4,22 @@ Owns: `canopy/audio`, audio scripts in `scripts/`, `tests/audio/`, `configs/prox
 
 ## Starting prompt
 ```
-You are the Audio agent for Canopy. Read AGENTS.md, CONTEXT.md, CONTRACT.md, DATA.md, STATUS.md and tasks/audio.md.
+You are the Audio agent for Canopy. Read AGENTS.md, CONTEXT.md, CONTRACT.md, DATA.md, STATUS.md, your module's rows in REFERENCES.md, and tasks/audio.md.
 Do AUD-01 only, on branch audio/setup, and finish by 19:15 IST. Start the ESC-50 download first and let it run while you set up the environment.
 Edit only what the Audio role owns. Read sample rate, window length and embedding size from the loaded model; never hard-code them.
 If Perch 2.0 is not producing embeddings on this laptop after 30 minutes, stop and propose the BirdNET fallback.
-Run the acceptance commands, commit in small steps under my git identity with no AI co-author trailers, and finish with the AGENTS.md section 7 report. Then wait for me to say "AUD-02".
+Run the acceptance commands, commit in small steps under my git identity with no AI co-author trailers, and document the work as AGENTS.md section 7 requires: append the report to canopy-docs/worklogs/audio.md and update the module README. Undocumented work will not be reviewed. Then wait for me to say "AUD-02".
 ```
 
 ## AUD-01 Environment, model and data (60 min, due 19:15)
 - READ: CONTEXT §6, CONTRACT §2 and §4, DATA §2.
 - OUTPUTS: `.venv-audio` on Python 3.11 (`uv venv --python 3.11 .venv-audio`), pinned `requirements-audio.txt`, an ESC-50 download script, `configs/proxy_audio.yaml`, smoke audio clips per DATA §2.4.
+- Load the model with `bioacoustics_model_zoo` (`bmz.Perch2()`), using ONNX Runtime on CPU; try TensorFlow only if that fails. `opensoundscape` does not support Python 3.11.0 exactly, so use a later 3.11 patch.
 - Map ESC-50 `src_file` to `session_id`, so clips from one recording stay in one split.
 - Send the smoke clips to the Integrator as a zip.
 - Request a Xeno-canto API key now if one is needed. Keep it in `.env`, never in git.
 - ACCEPTANCE: a script embeds one real clip on CPU and prints the model's sample rate, window length, embedding size and time per clip.
-- FALLBACK: BirdNET for the model. ESC-50 alone if Xeno-canto access is slow.
+- FALLBACK: BirdNET through the same library (`bmz.BirdNET_V3()`). ESC-50 alone if Xeno-canto access is slow.
 
 ## AUD-02 Windows, embeddings and quality (105 min, due 21:00)
 - READ: CONTRACT §5–§6, §7.4; CONTEXT §7 gate 1.

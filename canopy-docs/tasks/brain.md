@@ -4,10 +4,10 @@ Owns: `canopy/split`, `canopy/brain`, `canopy/evaluation`, `tests/split/`, `test
 
 ## Starting prompt
 ```
-You are the Brain agent for Canopy. Read AGENTS.md, CONTEXT.md, CONTRACT.md, EVALUATION.md, STATUS.md and tasks/brain.md.
+You are the Brain agent for Canopy. Read AGENTS.md, CONTEXT.md, CONTRACT.md, EVALUATION.md, STATUS.md, your module's rows in REFERENCES.md, and tasks/brain.md.
 Do BRN-01 only, on branch brain/split, and finish by 19:45 IST. No real data exists yet, so generate a small seeded observations fixture that matches CONTRACT.md section 7.1 and build against it.
 Edit only what the Brain role owns. Leakage is the main risk: a group must never cross splits, and held-out species must never reach train.
-Run the acceptance commands, commit in small steps under my git identity with no AI co-author trailers, and finish with the AGENTS.md section 7 report. Then wait for me to say "BRN-02".
+Run the acceptance commands, commit in small steps under my git identity with no AI co-author trailers, and document the work as AGENTS.md section 7 requires: append the report to canopy-docs/worklogs/brain.md and update the module README. Undocumented work will not be reviewed. Then wait for me to say "BRN-02".
 ```
 
 ## BRN-01 Grouped split with held-out species (75 min, due 19:45)
@@ -22,6 +22,7 @@ Run the acceptance commands, commit in small steps under my git identity with no
 - INPUTS: embeddings and unit tables; use synthetic clusters as a fixture until AUD-02 and VIS-02 merge.
 - OUTPUTS: `canopy/brain/fit.py`, probe, temperature, prototypes, kNN index, `predictions.parquet`.
 - Audio owns `noise_clf` and the SSL head (D-013).
+- Reference: perch-hoplite agile modeling notebook for probes and nearest-reference retrieval. Keep our parquet and npy storage.
 - ACCEPTANCE: fits on `train` known species only; temperature from `val`; works for any space name; contract test passes.
 
 ## BRN-03 Thresholds, gates and fuse stub (75 min, due 22:45)
@@ -37,5 +38,6 @@ Run the acceptance commands, commit in small steps under my git identity with no
 
 ## BRN-05 Evaluation, first pass (45 min, due 00:30)
 - READ: EVALUATION §3, §5–§7.
+- MSP baseline: use the OpenOOD formula with a source and licence comment; do not install the framework (D-017).
 - OUTPUTS: `eval.json` with E1, E2, E3 and E7, each with baseline and n. Add E9 if time allows; the rest come after the Fog.
 - ACCEPTANCE: only this module reads `test` and `holdout_test`; no value is typed by hand.

@@ -215,7 +215,7 @@ Dashboard reads artifacts; it must load in < 5 s on cached data.
 Allowed: "unfamiliar to our reference set", "candidate pattern requiring investigation", "priority score", "detections" (not individuals or population).
 Never: "new species discovered", "probability of new species", "self-supervised" for Perch/BioCLIP, "we invented few-shot/active learning", any metric not produced by `evaluate`.
 Always disclose: held-out species may exist in the pretrained models' training data; proxy-data numbers vs organiser-data numbers; fusion branch used (linked vs ecological).
-Existing tools we build on (credit them): Perch, BirdNET, MegaDetector, SpeciesNet, BioCLIP, DINOv2. Comparable platforms: Wildlife Insights, Arbimon. Our contribution is the cluster-level discovery logic, noise-invariant SSL adaptation, artefact check, and the measured end-to-end loop.
+Existing tools we build on (credit them): Perch, BirdNET, MegaDetector, SpeciesNet, BioCLIP, DINOv2. Comparable platforms: Wildlife Insights, Arbimon. Other prior art to acknowledge (`REFERENCES.md` §4): Perch agile modeling, BirdNET custom classifiers, UMAP + HDBSCAN clustering. Our contribution is the cluster-level discovery logic, noise-invariant SSL adaptation, artefact check, and the measured end-to-end loop.
 
 ---
 

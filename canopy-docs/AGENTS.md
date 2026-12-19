@@ -4,13 +4,14 @@ You are one of four coding agents building **Canopy**, a biodiversity discovery 
 
 ## 1. Before you write code
 
-Read, in this order: `CONTEXT.md` → `CONTRACT.md` → `EVALUATION.md` (if your task touches splits, fitting, or metrics) → `DATA.md` (if your task touches ingestion or datasets) → `STATUS.md` → your task.
+Read, in this order: `CONTEXT.md` → `CONTRACT.md` → `EVALUATION.md` (if your task touches splits, fitting, or metrics) → `DATA.md` (if your task touches ingestion or datasets) → `STATUS.md` → the rows for your module in `REFERENCES.md` → your task.
+Reuse the library calls listed in `REFERENCES.md` before writing your own. Copied snippets carry the source and licence comment described there.
 If your task conflicts with these files, **stop and report the conflict**; do not improvise a new interface.
 
 ## 2. Scope discipline
 
 - Edit **only** the folders your role owns (`CONTRACT.md` §1) and `tests/<your_module>/`.
-- Never edit `CONTRACT.md`, `CONTEXT.md`, `EVALUATION.md`, `DATA.md`, `CLAUDE.md`, `AGENTS.md`, `DECISIONS.md`. You may append to `STATUS.md` only in your own section.
+- Never edit `CONTRACT.md`, `CONTEXT.md`, `EVALUATION.md`, `DATA.md`, `CLAUDE.md`, `AGENTS.md`, `DECISIONS.md`. You may append to `STATUS.md` only in your own section, and to your own file in `worklogs/`.
 - Need something from another module? Read its **artifact files**, never import its internals. If an artifact you need doesn't exist yet, create a small **fake artifact** matching the schema in `tests/fixtures/` and build against it.
 - Do not add features outside the task. Do not refactor other people's code.
 
@@ -48,7 +49,17 @@ If your task conflicts with these files, **stop and report the conflict**; do no
 - Never commit `data/`, `artifacts/`, weights, `.venv*`, notebooks with outputs, or secrets.
 - Rebase on `main` before asking for review. The manager merges; you do not merge to `main`.
 
-## 7. Report format (paste at the end of every task)
+## 7. Documentation and report (required for every task)
+
+The manager reviews from your documentation first, then the diff. **Undocumented work is returned, not merged.** Keep it short and factual, and write it as you go.
+
+1. **Worklog:** append one entry per task to `canopy-docs/worklogs/<role>.md` (`integrator`, `audio`, `vision`, `brain`), using the report format below. Add it on the task branch, newest entry last. Never edit earlier entries; add a correction instead.
+2. **Module README:** keep `<your module>/README.md` current: purpose, inputs and outputs, how to run, config keys used, known limits. One page at most.
+3. **Code:** docstrings on public functions and stage entry points (inputs, outputs, side effects). Comment why, not what.
+4. **Choices:** record each non-obvious choice (parameter, library, workaround), what you rejected and why. Anything affecting another role goes under `CONTRACT` as a proposal.
+5. **Evidence:** exact commands and real output for every result, with n, dataset and split. List failed attempts and anything untested.
+
+### Report format
 
 ```
 TASK: <id / name>
@@ -57,8 +68,12 @@ STATUS: done | partial | blocked
 WHAT CHANGED: <files, 1 line each>
 HOW TO RUN: <exact commands>
 OUTPUTS: <artifact files produced + row counts>
+CHOICES: <decision, why, what was rejected; or "none">
 RESULTS: <numbers produced by code, with n; or "none">
 TESTS: <commands run + pass/fail>
+NOT TESTED: <what the manager should not assume works>
+REVIEW FIRST: <files or functions that most need a second look>
+DOCS UPDATED: <module README, docstrings>
 CONTRACT: compliant | needs change: <what and why>
 DEPENDENCIES ADDED: <pkg==version>
 KNOWN ISSUES / RISKS: <short>

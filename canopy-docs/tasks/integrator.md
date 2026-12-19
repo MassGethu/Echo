@@ -4,10 +4,10 @@ Owns: `canopy/common`, `canopy/ingest`, `canopy/ecology`, `canopy/pipeline`, `ap
 
 ## Starting prompt
 ```
-You are the Integrator agent for Canopy. Read AGENTS.md, CONTEXT.md, CONTRACT.md, DATA.md, STATUS.md and tasks/integrator.md.
+You are the Integrator agent for Canopy. Read AGENTS.md, CONTEXT.md, CONTRACT.md, DATA.md, STATUS.md, your module's rows in REFERENCES.md, and tasks/integrator.md.
 Do INT-01 only, on branch integrator/common. The other three roles need it, so keep it small and finish by 19:00 IST.
 Edit only folders the Integrator owns. Follow the CONTRACT.md schemas exactly; if something is missing or contradictory, stop and report it.
-Run the acceptance commands, commit in small steps under my git identity with no AI co-author trailers, and finish with the AGENTS.md section 7 report. Then wait for me to say "INT-02".
+Run the acceptance commands, commit in small steps under my git identity with no AI co-author trailers, and document the work as AGENTS.md section 7 requires: append the report to canopy-docs/worklogs/integrator.md and update the module README. Undocumented work will not be reviewed. Then wait for me to say "INT-02".
 ```
 
 ## INT-01 Common package and contract test (45 min, due 19:00)

@@ -16,6 +16,7 @@ Keep proxy data small enough to embed on a laptop in < 1 h per modality. Downloa
 - 2,000 five-second clips, 50 classes, 5 predefined folds; metadata `meta/esc50.csv` (`filename, fold, target, category, src_file, take`).
 - Contains animal classes (e.g. dog, rooster, frog, crow, insects, hen, crickets, chirping_birds) **and** natural/human noise (rain, wind, sea_waves, thunderstorm, water_drops, crackling_fire, engine, chainsaw, helicopter, train …).
 - Use: noise-vs-biological gate, noise mixing source, four-category rehearsal.
+- Licence: CC BY-NC (non-commercial). Credit it and do not redistribute the clips.
 - Grouping: `src_file` (clips cut from the same source recording) → group.
 - `noise_labels` in config = the non-biological categories. Ambiguous categories (e.g. human sounds) → `ignore_labels` or noise, decided once in `DECISIONS.md`.
 
@@ -33,8 +34,11 @@ Keep proxy data small enough to embed on a laptop in < 1 h per modality. Downloa
 ### 2.4 Smoke dataset
 `data/smoke/` — ≤ 20 audio + ≤ 20 images + a small CSV, drawn from the proxies, with at least: 2 known species per modality, 1 held-out species, 2 noise clips, 2 empty images, 1 unreadable file, 1 duplicate file, 1 row with missing metadata. `configs/smoke.yaml` must run end-to-end in < 5 min. This is our regression test.
 
-### 2.5 Disclosure
-Proxy audio and images are **not linked** (different sources, places, times). Before the Fog, multimodal fusion is demonstrated only through the ecological-context branch and per-modality evidence. **Never pair unrelated audio and images to fake linkage.** If a linked-fusion demo is needed before organiser data, it must be labelled "synthetic linkage test" and excluded from headline claims.
+### 2.5 Optional linked data: SmartWilds
+Public audio and camera-trap data joined by location and time (`REFERENCES.md` §2). Use a small subset to test linked fusion honestly, only if P0 is on time and bandwidth allows. Not a pre-Fog task by default.
+
+### 2.6 Disclosure
+ESC-50, Xeno-canto and LILA audio and images are **not linked** (different sources, places, times). Before the Fog, multimodal fusion is demonstrated only through the ecological-context branch and per-modality evidence. **Never pair unrelated audio and images to fake linkage.** If a linked-fusion demo is needed before organiser data, it must be labelled "synthetic linkage test" and excluded from headline claims.
 
 ## 3. Ingestion rules (`canopy/ingest`)
 

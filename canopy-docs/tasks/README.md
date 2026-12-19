@@ -14,7 +14,7 @@ One file per role. People are mapped to roles in `STATUS.md`. Every role can sta
 | **01:30** | **Fog: follow `FOG_RUNBOOK.md`** | | | |
 
 ## Rules for everyone
-- Branch per task: `<role>/<short-task-name>`. Push it and post the `AGENTS.md` §7 report. Start your next task without waiting for the review.
+- Branch per task: `<role>/<short-task-name>`. Document the task as `AGENTS.md` §7 requires (worklog entry and module README), push it, and tell the manager it is ready. Start your next task without waiting for the review.
 - Commit under your own git identity. No AI co-author trailers or "generated with" lines in commits, PRs or code.
 - Until a real artifact exists, generate a schema-valid fixture in code under `tests/fixtures/`. `.npy` files are gitignored, so do not rely on committing them.
 - `data/` is gitignored. Share data by download script, or by sending a zip directly.
