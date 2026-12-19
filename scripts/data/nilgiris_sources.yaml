@@ -70,3 +70,7 @@ noise_root: data/raw/proxy_audio/ESC-50-master
 noise_smoke_manifest: data/smoke/manifest.json
 noise_smoke_root: data/smoke
 audio_manifest: audio_manifest.json
+noise_manifest: noise_manifest.json
+noise_sources: scripts/data/smoke_sources.yaml
+noise_cache: data/raw/nilgiris_noise_cache
+noise_max_bytes: 1073741824

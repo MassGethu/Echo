@@ -326,7 +326,7 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
     if media:
         write_csv(root/settings['photos_table'], [{k:v for k,v in row.items() if k not in {'sha1','bytes'}} for row in media])
     fields = ['filename', 'species', 'recording_id', 'recordist', 'timestamp', 'site_id',
-              'lat', 'lon', 'license', 'source_url', 'source', 'source_species']
+              'lat', 'lon', 'license', 'source_url', 'source', 'source_species','session_id']
     audio = []
     names={r['scientific_name']:r['scientific_name'] for r in taxa}
     for taxon in taxa:
@@ -338,7 +338,7 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
                 if row['species'] not in names:
                     continue
                 origin = path.parent/'audio'/row['filename']
-                if not origin.is_file() or not row.get('license'):
+                if not origin.is_file() or not row.get('license') or not row.get('recording_id'):
                     print(f'Skipped missing/unlicensed recording: {origin}', flush=True)
                     continue
                 filename = 'audio/'+row['filename']
@@ -346,7 +346,9 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(origin, dest)
                 audio.append({**{k: row.get(k) for k in fields}, 'filename': filename, 'source': 'Xeno-canto',
-                              'species':names[row['species']], 'source_species':row['species']})
+                              'species':names[row['species']], 'source_species':row['species'],
+                              'timestamp':row.get('timestamp') or row.get('date') or None,
+                              'session_id':json.dumps(['Xeno-canto',row['recording_id']])})
     (root/settings['audio_manifest']).write_text(json.dumps([
         {**r, 'author':r['recordist'], 'sha1':digest(root/r['filename']),
          'bytes':(root/r['filename']).stat().st_size} for r in audio],indent=2)+'\n')
@@ -360,7 +362,10 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
     proxy = load_config(settings['noise_config'])
     noise = []
     noise_manifest = Path(settings['noise_smoke_manifest'])
-    if noise_manifest.exists():
+    full_noise=root/settings['noise_manifest']
+    if full_noise.exists():
+        noise=json.loads(full_noise.read_text())
+    elif noise_manifest.exists():
         for row in json.loads(noise_manifest.read_text())['files']:
             if row.get('label') not in proxy['labels']['noise_labels'] or row.get('fixture'):
                 continue
@@ -376,6 +381,8 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
                           'license': row['license'], 'author': row['author'], 'source_url': row['source_url'],
                           'source': 'ESC-50', 'sha1': row['sha1']})
     if noise:
+        noise=[{**r,'source_session_id':r.get('source_session_id',r['session_id']),
+                'session_id':json.dumps(['ESC-50',r.get('source_session_id',r['session_id'])])} for r in noise]
         write_csv(root/settings['noise_table'], noise)
     else:
         raise ValueError('No attributed ESC-50 noise available')
@@ -391,12 +398,12 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
                                'site_id':'site_id','lat':'lat','lon':'lon'},
                    'extra_columns': ['record_id','observer','license','author','source_url','source'], 'timezone':settings['timezone']},
                   {'path': settings['audio_table'], 'file_key':'filename',
-                   'columns':{'label':'species','timestamp':'timestamp','session_id':'recording_id',
+                   'columns':{'label':'species','timestamp':'timestamp','session_id':'session_id',
                               'site_id':'site_id','lat':'lat','lon':'lon'},
-                   'extra_columns':['recordist','license','source_url','source','source_species'], 'timezone':settings['timezone']},
+                   'extra_columns':['recordist','license','source_url','source','source_species','recording_id'], 'timezone':settings['timezone']},
                   {'path': settings['noise_table'],'file_key':'filename',
                    'columns':{'label':'species','session_id':'session_id'},
-                   'extra_columns':['license','author','source_url','source']}],
+                   'extra_columns':['license','author','source_url','source','source_session_id']}],
               'taxonomy': {'path':settings['taxonomy_relative'],
                            'columns':{'species':'scientific_name','common':'common_name','genus':'genus',
                                       'family':'family','order':'order','class':'class'}},
@@ -419,6 +426,58 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
     write_csv(root/settings['coverage_table'], coverage)
     print(json.dumps({'reference_species':len(taxa),'photos':len(media),'wildlife_audio':len(audio),
                       'noise_files':len(noise),'config':'PASS','audio_handoff':bool(settings['audio_tables'])}))
+
+
+def prepare_noise(settings: dict) -> None:
+    """Resume all configured ESC-50 noise labels with original authors/licences/SHA-1s."""
+    import soundfile as sf
+    spec=yaml.safe_load(Path(settings['noise_sources']).read_text())['audio']
+    source=Source({**settings,'cache':settings['noise_cache'],'max_bytes':settings['noise_max_bytes']})
+    metadata=source.fetch(spec['metadata_url'])
+    attribution=source.fetch(spec['license_url']).read_text().splitlines()
+    labels=set(load_config(settings['noise_config'])['labels']['noise_labels'])
+    rows=[r for r in csv.DictReader(metadata.open()) if r[spec['label_key']] in labels]
+    root=Path(settings['root'])
+    target=root/settings['noise_manifest']
+    completed=json.loads(target.read_text()) if target.exists() else []
+    known={r['filename'] for r in completed if (root/r['filename']).is_file()}
+
+    def download(row: dict) -> dict | None:
+        filename='noise/'+row[spec['file_key']]
+        if filename in known:
+            return None
+        try:
+            url=spec['media_url']+row[spec['file_key']]
+            cached=source.fetch(url)
+            with sf.SoundFile(cached) as audio:
+                if not len(audio):
+                    raise ValueError('Empty noise recording')
+            stem=Path(filename).stem.rsplit('-',1)[0]
+            line=next((v for v in attribution if f'[{stem}.ogg]' in v),None)
+            match=re.search(r'\((https?://[^)]+)\) by (.+) \[([^]]+)\]',line or '')
+            if not match:
+                raise ValueError('Missing original noise attribution')
+            original_url,author,original_license=match.groups()
+            dest=root/filename
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(cached,dest)
+            return {'filename':filename,'species':row[spec['label_key']],
+                    'session_id':row[spec['session_key']],'source':'ESC-50',
+                    'source_url':url,'license':spec['dataset_license'],'author':author,
+                    'original_url':original_url,'original_license':original_license,'sha1':digest(dest)}
+        except (OSError,ValueError) as error:
+            print(f'Noise failed {filename}: {error}',flush=True)
+            return None
+
+    with ThreadPoolExecutor(max_workers=settings['workers']) as pool:
+        for result in tqdm(pool.map(download,rows),total=len(rows),desc='ESC-50 noise',unit='clip'):
+            if result:
+                completed.append(result)
+                temporary=target.with_suffix('.tmp')
+                temporary.write_text(json.dumps(completed,indent=2)+'\n')
+                temporary.replace(target)
+    print(json.dumps({'noise_target':len(rows),'noise_files':len(completed),
+                      'noise_labels':len({r['species'] for r in completed})}))
 
 
 def review_sample(settings: dict) -> None:
@@ -453,10 +512,13 @@ def audit(settings: dict, taxa: list[dict]) -> None:
     observers=Counter(r['observer'] for r in media)
     errors=[]
     for row in media:
-        if not license_open(row.get('license')) or digest(root/row['filename'])!=row['sha1']:
-            errors.append('Licence/checksum: '+row['record_id'])
-        with Image.open(root/row['filename']) as image:
-            image.verify()
+        try:
+            if not license_open(row.get('license')) or digest(root/row['filename'])!=row['sha1']:
+                errors.append('Licence/checksum: '+row['record_id'])
+            with Image.open(root/row['filename']) as image:
+                image.verify()
+        except (OSError,ValueError) as error:
+            errors.append(f'Unreadable photo {row["record_id"]}: {error}')
         if any(term in row['source_url'].lower() for term in settings['excluded_media_url_terms']):
             errors.append('Non-photo: '+row['record_id'])
     if len({r['sha1'] for r in media})!=len(media):
@@ -465,6 +527,25 @@ def audit(settings: dict, taxa: list[dict]) -> None:
         errors.append('Observer cap exceeded')
     if not settings['audio_tables']:
         errors.append('Aryan wildlife recording handoff missing')
+    supporting=[]
+    for name in ('audio_manifest','noise_manifest'):
+        path=root/settings[name]
+        supporting.extend(json.loads(path.read_text()) if path.exists() else [])
+    noise_spec=yaml.safe_load(Path(settings['noise_sources']).read_text())['audio']
+    noise_metadata=Path(settings['noise_cache'])/hashlib.sha1(noise_spec['metadata_url'].encode()).hexdigest()
+    noise_target=None
+    if noise_metadata.exists():
+        noise_labels=set(load_config(settings['noise_config'])['labels']['noise_labels'])
+        with noise_metadata.open() as stream:
+            noise_target=sum(r[noise_spec['label_key']] in noise_labels for r in csv.DictReader(stream))
+        if sum(r.get('source')=='ESC-50' for r in supporting)<noise_target:
+            errors.append('Configured ESC-50 noise subset incomplete')
+    for row in supporting:
+        try:
+            if not row.get('license') or digest(root/row['filename'])!=row['sha1']:
+                errors.append('Audio licence/checksum: '+row['filename'])
+        except OSError as error:
+            errors.append(f'Missing audio {row["filename"]}: {error}')
     deficits={r['scientific_name']:settings['photos_per_species']-counts[r['scientific_name']]
               for r in taxa if counts[r['scientific_name']]<settings['photos_per_species']}
     review_path=root/settings['review_file']
@@ -477,6 +558,8 @@ def audit(settings: dict, taxa: list[dict]) -> None:
                 media_hashes[r['filename']]==r.get('sha1') for r in checked)):
         errors.append('Human 20-photo review pending')
     report={'reference_species':len(taxa),'photos':len(media),'licensed_files':sum(license_open(r['license']) for r in media),
+            'supporting_audio_files':len(supporting),
+            'noise_target':noise_target,
             'missing_authors':sum(not r.get('author') for r in media),
             'max_per_observer':max(observers.values(),default=0),'media_bytes':sum(r['bytes'] for r in media),
             'photo_deficits':deficits,'recent_below_target':{r['scientific_name']:recent_counts[r['scientific_name']]
@@ -495,21 +578,24 @@ def main() -> None:
     parser.add_argument('--assemble', action='store_true')
     parser.add_argument('--review-sample', action='store_true')
     parser.add_argument('--audit', action='store_true')
+    parser.add_argument('--noise', action='store_true')
     args = parser.parse_args()
     settings = yaml.safe_load(args.sources.read_text())
     source = Source(settings)
-    if args.photos or args.assemble or args.review_sample or args.audit:
+    if args.photos or args.assemble or args.review_sample or args.audit or args.noise:
         with Path(settings['reference']).open() as stream:
             taxa = list(csv.DictReader(stream))
         if len(taxa) != args.size:
             raise ValueError('Reference size does not match requested handoff')
-        if args.review_sample:
+        if args.noise:
+            prepare_noise(settings)
+        elif args.review_sample:
             review_sample(settings)
         elif args.audit:
             audit(settings,taxa)
         elif args.photos:
             photos(source, taxa)
-        if args.photos or args.assemble:
+        if args.photos or args.assemble or args.noise:
             assemble(settings, taxa)
     else:
         reference(source, args.size)

@@ -1320,3 +1320,63 @@ After that process exits, /private/tmp/dat02_followup.py runs, in order:
 .venv-core/bin/python -m scripts.data.nilgiris --size 60 --audit
 ```
 All commands log their real exit codes in /private/tmp/dat02-followup.log. Those future checks are queued, not reported as passed here.
+
+### Pre-review rebase checkpoint
+
+Rebased onto refreshed origin/main; D-032 concerns app design and does not change DAT-02. The split stage is now present on main, superseding older absence notes; no split or fitting run is part of this Data task.
+
+`.venv-core/bin/python -m pytest tests/data tests/test_contract.py` (exit 0):
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 45 items
+
+tests/data/test_make_smoke.py ......                                     [ 13%]
+tests/data/test_nilgiris.py ........                                     [ 31%]
+tests/test_contract.py ...............................                   [100%]
+
+============================== 45 passed in 1.39s ==============================
+```
+
+`.venv-core/bin/python -m canopy.common nilgiris_v1` (exit 0; interim artifact snapshot):
+```text
+artifacts/nilgiris_v1: contract OK
+```
+
+### Environmental-noise completion work and group safety
+
+The earlier note about waiting for expanded ESC-50 noise is superseded: the source is publicly reproducible, so a separate bounded `--noise` job was started for every configured noise label. The metadata selected 1,120 clips across the 28 configured labels; only its actual completed records are counted. A separate 1 GiB noise-cache cap applies, preserving the 5 GiB photo/API budget. Original authors and original clip licence codes are parsed from ESC-50 LICENSE, with dataset licence, source URLs and SHA-1s retained. No recording date/place is invented for ESC-50.
+
+Command (still running; no completion code claimed):
+```sh
+SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -u -m scripts.data.nilgiris --size 60 --noise
+```
+The observed checkpoint was 437 completed noise records; the target is produced by metadata filtering, not estimated. Photos at the same checkpoint: 1,220 across 21 species.
+
+Session IDs now namespace the source plus original recording ID to prevent an unrelated ESC-50 source and Xeno-canto recording with the same number sharing a split group. Original IDs remain in metadata. Audio date-only values fall back to the provided source date, not fabricated midnight/time. A temporary synthetic fixture verifies alias joining, unchanged missing coordinates/dates, group identity, attribution and output SHA-1; it does not stand in for the missing real recording handoff.
+
+The strict audit now also verifies supporting audio provenance/checksums and flags an incomplete ESC-50 subset. Basic human review remains pending and is not replaced by expert species claims.
+
+Latest assembly command, `.venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble` (exit 0; running-download snapshot):
+```text
+{"reference_species": 60, "photos": 1220, "wildlife_audio": 0, "noise_files": 395, "config": "PASS", "audio_handoff": false}
+```
+
+Latest `.venv-core/bin/python -m pytest tests/data tests/test_contract.py` (exit 0):
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 45 items
+
+tests/data/test_make_smoke.py ......                                     [ 13%]
+tests/data/test_nilgiris.py ........                                     [ 31%]
+tests/test_contract.py ...............................                   [100%]
+
+============================== 45 passed in 1.16s ==============================
+```

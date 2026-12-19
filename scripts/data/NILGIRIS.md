@@ -48,10 +48,13 @@ media authors remain null. `coverage.csv` separates recent, older and undated
 files per species/modality, marking absent wildlife audio as a missing handoff.
 
 `configs/nilgiris.yaml` uses the shared loader, keeps modalities unlinked, and
-sets the required September 2025 cutoff. Three attributed ESC-50 rain clips are
-currently available from the smoke cache; wildlife and noise sources differ, so
-the noise gate may partly learn the source. The script preserves the `source`
-column. Expanded ESC-50 noise and wildlife audio await the actual source handoff.
+sets the required September 2025 cutoff. The complete configured ESC-50 noise subset is prepared with `--noise` (1,120
+clips selected by the 28 noise labels in proxy_audio.yaml). This download is
+running separately; a 1 GiB noise cache cap applies. Until it is available, three
+attributed smoke rain clips are a disclosed fallback. Wildlife audio still awaits
+Aryan's handoff. Wildlife and noise sources differ, so the noise gate may partly
+learn the source. Original noise licences/authors/SHA-1s and the `source` column
+are preserved in noise_manifest.json and noise.csv.
 Twenty random downloaded photos must be inspected by a person before DAT-02 is
 reported done. Preparation and decoding checks cannot substitute for that review.
 
@@ -79,3 +82,7 @@ Photo SHA-1 duplicates are excluded and listed in `duplicates.json`; reviewed
 sample copies are retained when choosing between duplicate source records.
 `audio_manifest.json` preserves attribution and SHA-1s for the actual recordings
 once supplied. No audio is downloaded or inferred while that handoff is missing.
+
+Source IDs are retained, and session IDs are namespaced by source so an ESC-50
+source recording cannot accidentally share a split group with the same numeric
+Xeno-canto recording ID. A valid date without a recording time remains date-only.

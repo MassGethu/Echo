@@ -88,6 +88,7 @@ def test_audio_handoff_joins_sourced_alias_without_fabricating_metadata(tmp_path
         joined=list(csv.DictReader(stream))
     assert joined[0]['species']=='Fixture canonical name'
     assert joined[0]['source_species']=='Fixture source name'
+    assert json.loads(joined[0]['session_id'])==['Xeno-canto','1']
     assert joined[0]['timestamp']==''
     assert joined[0]['lat']==joined[0]['lon']==''
     assert taxa[0]['recording_count']==1
