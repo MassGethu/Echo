@@ -58,22 +58,31 @@ learn the source. No same-event linkage is asserted.
 Aryan’s released handoff is available: run `python -m scripts.data.import_audio_handoff`
 after the release download, then assemble with `--size 60 --assemble`. The importer
 verifies fingerprints, safely resumes extraction and decodes all 215 WAV recordings.
-Audio globs are derived from actual suffixes. Current local set: 3,228 photos,
-215 wildlife recordings and 1,120 ESC-50 noise clips. DAT-02 remains partial:
-The user approved the saved 20-photo sample; photo quotas have documented shortfalls.
+Audio globs follow actual suffixes. The current set has 3,209 photos, 215 wildlife
+recordings and 1,120 ESC-50 noise clips. The PR 12 correction rejects declared
+non-organism evidence, preserves it in the manifest, rechecks cached GBIF responses,
+and applies the reviewed ID exclusions. Every remaining mammal/three requested
+bird photo, other-species random samples (with expansion on failure), and every
+new download received visual inspection without project model outputs.
+
+`--curate-existing` quarantines rejected photos; `--photos` refills under unchanged
+licence/observer/size rules; `nilgiris_review` renders review sheets. See NILGIRIS.md
+for commands, per-species counts and accepted shortages. The fresh full-set
+20-photo sheet is `data/raw/nilgiris/review_sheet.jpg`; Aadarsh's check is pending.
 
 Xeno-canto sessions group by recordist and source date, with recording-ID fallback
-for unavailable dates; recording_id is retained separately. Split priority starts
-with session_id. The rebuilt 215 recordings form 162 wildlife audio groups; nine
-audio species satisfy the current 20-recording/three-group holdout eligibility.
-The real automatic split attempt stalled in exhaustive holdout selection and was
-interrupted; ingest/profile pass, but no completed split is claimed.
+for unavailable dates. Split priority starts with session_id. The complete
+60-species rebuild preserves the manager-approved explicit holdout lists from
+nilgiris_sources.yaml. Run:
 
-DAT-02 handoff: the full 60-species rebuild uses the manager-approved explicit
-holdout lists in nilgiris_sources.yaml; the initial 30-species handoff still uses
-automatic selection. Run
-`.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split`
-then `.venv-core/bin/python -m canopy.common nilgiris_v1`.
-The validated split has 4,563 rows, disjoint heldouts, 1,191 train photos
-(40 known species) and 65 train wildlife recordings (9 known species).
-The 13 accepted photo shortages remain documented in NILGIRIS.md.
+```sh
+.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split --force
+.venv-core/bin/python -m canopy.common nilgiris_v1
+.venv-core/bin/python -m pytest -q --ignore tests/vision
+```
+
+Current acceptance is blocked: ingest/profile rebuilt 4,544 rows, but a new
+Uperodon refill shares an observer/day group with a validation holdout. The
+splitter fell back to automatic search and was stopped. The previous split is
+stale; no new split counts or contract pass are claimed. See NILGIRIS.md for the
+record IDs and required manager decision.

@@ -1838,3 +1838,35 @@ CONTRACT: compliant
 DEPENDENCIES ADDED: none
 KNOWN ISSUES / RISKS: Rare-species and recent-photo shortages accepted; proxy source/domain limitations still apply.
 TIME SPENT: not measured
+
+
+TASK: DAT-02 / PR 12 evidence and visible-animal correction (20 Dec 2026)
+BRANCH: data/nilgiris
+STATUS: blocked
+WHAT CHANGED: Confirmed data/smartwilds e95a259 is committed/pushed before switching; merged origin/main (df1b44b), no rebase/force-push. nilgiris.py reads string/list dynamicProperties.evidenceOfPresence, retains evidence in manifests, quarantines cached existing-download rejections and respects reviewed exclusions on rebuild/refill. nilgiris_review.py renders deterministic contact sheets without inference. Source settings preserve Asian Koel and both approved holdout lists. Added exclusion and per-species curation summary CSVs; regression tests cover evidence, cached existing files, exclusions and rebuilt common name.
+HOW TO RUN:
+- .venv-core/bin/python -m scripts.data.nilgiris --size 60 --curate-existing
+- .venv-core/bin/python -m scripts.data.nilgiris_review
+- .venv-core/bin/python -m scripts.data.nilgiris_review --name expanded --ids data/raw/nilgiris/visual_review/expanded_ids.json
+- .venv-core/bin/python -m scripts.data.nilgiris --size 60 --photos (two bounded resume passes; logs /tmp/nilgiris-refill.log and /tmp/nilgiris-refill2.log)
+- .venv-core/bin/python -m scripts.data.nilgiris_review --name refill1 --ids data/raw/nilgiris/visual_review/refill_ids.json
+- .venv-core/bin/python -m scripts.data.nilgiris_review --name refill2 --ids data/raw/nilgiris/visual_review/refill2_ids.json
+- .venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble
+- .venv-core/bin/python -m scripts.data.nilgiris --size 60 --review-sample
+OUTPUTS: data/raw/nilgiris/{manifest.json,photos.csv,coverage.csv,curation_rejections.json,quarantine/,visual_review/}; final 3,209 photos, 215 wildlife recordings, 1,120 noise clips. Fresh seed-44 review_sheet.jpg and review_sample.json draw 20 from all 3,209; Aadarsh review pending. Original population-260 approval archived under visual_review/prior_approved_sample/. Raw files remain ignored/uncommitted.
+CHOICES: Applied evidence rule only from exact cached provenance pages; no loosened licence, observer, retry, query-page or byte caps. Direct contact-sheet/original-image inspection only: no MegaDetector, BioCLIP or project model outputs. Kept distant, dark, blurred and dead animals. A printed Oriolus illustration triggered review of its entire species. Unknown/uncertain distant shapes were conservatively retained rather than removed for quality.
+RESULTS: 51 removed by metadata; 24 original photos and 5 refill photos removed by eye (29 total). 61 new downloads inspected, 56 retained. Per-species results: configs/reference/nilgiris_curation_summary.csv (all 60 species). Initial review covered all 1,153 remaining photos across 18 mammals and the three requested birds, plus 380 random samples across the other 39 species; expanded Oriolus review added 50, refills added 61: 1,644 unique images inspected. Exact IDs/SHA-1s in local sheet sidecars, inspected-page ledger in visual_review/checked_pages.json. All final full-review species and retained new IDs were checked against that coverage. Audit: 3,209 licensed, 0 missing authors, max observer count 3, photo bytes 4,940,623,070. Original 13 accepted shortages remain listed in NILGIRIS.md; curation adds tiger/leopard shortfalls, for 15 current shortages.
+TESTS:
+- .venv-core/bin/python -m pytest -q tests/data/test_nilgiris.py => 28 passed in 0.49s.
+- .venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split --force => ingest/profile done: 4,544 rows, two exact duplicates, no profile warnings. Split was terminated (SIGTERM / exit -15) after detecting automatic-search fallback; no new split result or counts claimed.
+- .venv-core/bin/python -m canopy.common nilgiris_v1 => exit 1, splits: obs_id values missing from observations (old 4,563-row split remains stale).
+- .venv-core/bin/python -m pytest -q --ignore tests/vision => first attempt during rebuild: 186 passed, 1 failed in 12.74s; repeated after stopping split: 186 passed, 1 failed in 10.67s. Sole failure tests/test_contract.py::test_real_artifacts_match_contract[nilgiris_v1], same stale split error.
+- .venv-core/bin/python -m scripts.data.nilgiris --size 60 --audit => exit 1 as expected: human review pending and 15 photo quotas unmet; no other audit errors.
+- git diff --check => passed.
+NOT TESTED: Completed new disjoint split/contract acceptance; cold full download; expert identification; model inference. No accuracy metrics computed. Aadarsh has not approved the fresh 20-photo sheet.
+REVIEW FIRST: New Uperodon triangularis photo 6320062741 shares observer/day ["Kalandika Bhati", "2026-05-12"] with existing validation-holdout Duttaphrynus melanostictus 6320450729 and known companion Pseudophilautus wynaadensis 6320726302. Read-only metadata inspection confirmed the intersection, and splitter source inspection confirmed this triggers automatic selection. Stopped as instructed; neither holdout lists nor split code changed. Manager decision needed: may the conflicting new refill be skipped for split compatibility and replaced under the same rules? This is not a no-visible-animal exclusion.
+DOCS UPDATED: scripts/data/{README.md,NILGIRIS.md}; provenance/curation docstrings.
+CONTRACT: blocked; stale previous split disagrees with rebuilt observations.
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: PR 12 remains unmerged and acceptance is blocked on holdout-group conflict plus the requested human sample check. The old tracked split CSV is unchanged and explicitly stale, not a regenerated result. PR: https://github.com/MassGethu/Echo/pull/12
+TIME SPENT: not measured

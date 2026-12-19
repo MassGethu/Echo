@@ -7,7 +7,7 @@ SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -m scripts.data.nilgiris -
 SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -m scripts.data.nilgiris --size 30 --photos
 .venv-core/bin/python -m scripts.data.nilgiris --size 30 --assemble
 .venv-core/bin/python -m scripts.data.nilgiris --size 60 --audit
-.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile
+.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split --force
 .venv-core/bin/python -m canopy.common nilgiris_v1
 .venv-core/bin/python -m pytest tests/data tests/test_contract.py
 ```
@@ -40,7 +40,8 @@ Xeno-canto recordings downloaded locally.
 
 Each reference row has GBIF taxonomy, common-name and count query URLs. English
 common names prefer explicitly preferred names, then names corroborated by the
-most records. Regional evidence uses the configured Nilgiris-area bounding box;
+most records. The configured override keeps Eudynamys scolopaceus as Asian Koel
+on both taxonomy and table/config rebuilds. Regional evidence uses the configured Nilgiris-area bounding box;
 this is occurrence evidence, not a verified distribution or endemicity claim.
 The wider photo collection box is the Western Ghats region specified in DATA.
 GBIF photo counts are occurrence counts filtered by record licence; downloaded
@@ -77,22 +78,54 @@ Sources: [GBIF API](https://techdocs.gbif.org/en/openapi/), source record and me
 URLs in the local manifest; individual media licence/creator attribution is kept.
 
 Current handoff: the first 30 were pushed at `bca59b0` before expansion to 60.
-The reference now has 60 species (27 birds, 18 mammals, 15 amphibians); the first
-30 GBIF keys/order are unchanged. `source_names` preserves verified seed synonyms
-for joining the future audio inventory. Photo collection has finished with 3,228 licensed photographs across all 60
-species. Thirteen species remain below 60; recent-photo coverage also varies.
-`coverage.csv` records actual counts, and `--audit` reports shortfalls. The observer
-cap remains three. Ingest/profile passed with 4,563 rows (including audio/noise),
-with two exact duplicate files flagged by ingestion. The user approved the saved 20-photo sample; the audit validates its hashes.
-DAT-02 remains partial because of photo shortfalls and the split-search blocker. Do not treat automatic decoding as human approval.
+The reference has 60 species (27 birds, 18 mammals, 15 amphibians); the first
+30 GBIF keys/order are unchanged. `source_names` preserves verified seed synonyms.
+Audio/noise remain 215 wildlife recordings and 1,120 ESC-50 clips.
 
-`--review-sample` creates a seeded 20-photo contact sheet and sample manifest. The
-current sample is from the first 260 downloaded records, before the full dataset
-was available. Human review checks basic photograph/animal/data quality, not
-expert identification; GBIF species labels remain externally supplied evidence.
-A valid `human_review.json` must name the reviewer and list the 20 checked sample
-filenames, SHA-1s and explicit `checked: true`. The assistant never marks this
-without actual user confirmation. The full-size local gallery is `review.html`.
+PR 12 photo correction (20 Dec 2026): `photo_candidate` accepts absent
+`dynamicProperties.evidenceOfPresence`, but a present string/list must include
+`organism`. The original evidence value stays in the photo manifest. Existing
+photos are rechecked against their exact cached GBIF query responses, with no
+network inference. `--curate-existing` and `--assemble` both enforce the rule and
+`configs/reference/nilgiris_exclusions.csv`. Rejected files move outside the ingest
+glob into `quarantine/`; `curation_rejections.json` retains provenance and reason.
+Neither is committed.
+
+```sh
+.venv-core/bin/python -m scripts.data.nilgiris --size 60 --curate-existing
+.venv-core/bin/python -m scripts.data.nilgiris_review
+.venv-core/bin/python -m scripts.data.nilgiris --size 60 --photos
+.venv-core/bin/python -m scripts.data.nilgiris_review --name refill1 --ids data/raw/nilgiris/visual_review/refill_ids.json
+.venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble
+.venv-core/bin/python -m scripts.data.nilgiris --size 60 --review-sample
+```
+
+The review helper only renders photographs and deterministic samples; it makes no
+classification or removal decisions. `visual_review` config controls full classes,
+named species, sample seed/count and sheet dimensions. All 1,153 remaining photos
+of the 18 mammals plus Asian Koel, Indian Peafowl and Greater Coucal were inspected;
+380 photos sampled from the other 39 species were inspected (10 each, or all when
+fewer exist). A sampled Oriolus illustration triggered inspection of its remaining
+50 photos. Every one of the 61 new downloads was also inspected: 1,644 unique
+photos across these review passes. Small/uncertain thumbnails were enlarged.
+Dark, blurred, distant and dead animals were retained. No detector, classifier,
+embedding or other project model output informed exclusions. This is a visible
+animal check, not expert species identification.
+
+The metadata rule removed 51 original photos; visual review removed another 24
+original photos and five new refill photos. Of 61 new downloads, 56 remain.
+The final set contains 3,209 photos. Per-species removal/refill/final counts are in
+[`nilgiris_curation_summary.csv`](../../configs/reference/nilgiris_curation_summary.csv).
+Its `removed_by_eye` includes rejected refills, so the row identity is
+`before - removed_by_rule - removed_by_eye + new_downloads_reviewed = final`.
+Licence, observer, query-page, retry and byte caps were unchanged.
+
+The original 20-photo approval (population 260) is archived locally under
+`visual_review/prior_approved_sample/`. A fresh seed-44 sample is drawn from all
+3,209 retained photos, at `data/raw/nilgiris/review_sheet.jpg`, with exact IDs and
+hashes in `review_sample.json`. **Aadarsh's new check is pending.** No current
+`human_review.json` approval is asserted. `--audit` intentionally exits 1 while
+human review or accepted quotas remain unmet.
 
 Photo SHA-1 duplicates are excluded and listed in `duplicates.json`; reviewed
 sample copies are retained when choosing between duplicate source records.
@@ -104,8 +137,35 @@ Source IDs are retained, and session IDs are namespaced by source so an ESC-50
 source recording cannot accidentally share a split group with the same numeric
 Xeno-canto recording ID. A valid date without a recording time remains date-only.
 
-The user confirmed “I checked the 20 pics. It is fine” in this chat. Approval
-is recorded locally in human_review.json against the original 20 filenames and
-SHA-1s (sample population 260). This is basic photo-quality review, not expert
-species verification. Audit now has no provenance/review errors; photo deficits
-still cause exit 1. The review receipt and media remain uncommitted.
+The 13 previously accepted shortages remain listed below; refilling did not relax
+licence or observer rules. The two additional shortages are a result of curation.
+
+| Species | Before | Current photos |
+|---|---:|---:|
+| Ghatixalus variabilis | 4 | 4 |
+| Herpestes vitticollis | 48 | 51 |
+| Melursus ursinus | 28 | 23 |
+| Micrixalus saxicola | 6 | 6 |
+| Muntiacus muntjak | 47 | 46 |
+| Pedostibes tuberculosus | 38 | 38 |
+| Raorchestes akroparallagi | 55 | 55 |
+| Raorchestes anili | 18 | 18 |
+| Raorchestes ochlandrae | 16 | 16 |
+| Raorchestes ponmudi | 26 | 26 |
+| Raorchestes signatus | 34 | 34 |
+| Semnopithecus hypoleucos | 59 | 59 |
+| Uperodon triangularis | 29 | 32 |
+
+Additional shortages: Panthera tigris 51/60; Panthera pardus 50/60.
+
+Ingest/profile rebuilt successfully with 4,544 rows (3,209 photos, 215 wildlife
+recordings, 1,120 noise clips), including the same two exact audio/noise duplicates.
+The approved holdout lists survive the rebuild unchanged, but the new Uperodon
+photo `6320062741` shares `["Kalandika Bhati", "2026-05-12"]` with the existing
+validation-holdout Duttaphrynus photo `6320450729` (and known-species companion
+`6320726302`). The splitter falls back to automatic search for this cross-set
+conflict; that process was stopped as instructed. **No new split is claimed.**
+The previous 4,563-row split files are stale and have not been committed as new
+results. Contract/core acceptance currently fails on that stale split until the
+manager decides how to handle this metadata conflict. No split implementation,
+approved holdout list, or visual exclusion reason was changed to work around it.

@@ -83,7 +83,7 @@ def test_audio_handoff_joins_sourced_alias_without_fabricating_metadata(tmp_path
                     noise_smoke_manifest=str(noise_manifest),noise_smoke_root=str(tmp_path))
     taxa=[{'scientific_name':'Fixture canonical name','source_names':'["Fixture source name"]',
            'recording_count':None}]
-    taxa.extend({'scientific_name': f'Fixture species {i}', 'recording_count': None} for i in range(59))
+    taxa.extend({'scientific_name': 'Eudynamys scolopaceus' if i == 0 else f'Fixture species {i}', 'recording_count': None} for i in range(59))
     assemble(settings,taxa)
     with (tmp_path/'dataset'/settings['audio_table']).open() as stream:
         joined=list(csv.DictReader(stream))
@@ -100,6 +100,7 @@ def test_audio_handoff_joins_sourced_alias_without_fabricating_metadata(tmp_path
     assert joined[0]['timestamp']==''
     assert joined[0]['lat']==joined[0]['lon']==''
     assert taxa[0]['recording_count']==1
+    assert taxa[1]['common_name']=='Asian Koel'
     manifest=json.loads((tmp_path/'dataset'/settings['audio_manifest']).read_text())
     assert manifest[0]['sha1']==digest(audio)
 
@@ -158,3 +159,63 @@ def test_audio_missing_date_falls_back_to_recording_id(missing_date) -> None:
     row = {'recordist': 'Fixture recordist', 'date': missing_date, 'recording_id': '778578'}
     assert json.loads(audio_session_id(row)) == ['Xeno-canto', '778578']
     assert audio_session_id(row) != audio_session_id({**row, 'recording_id': '2'})
+
+
+@pytest.mark.parametrize('value,accepted', [
+    ('organism', True), (['track','organism'], True), ('ORGANISM; scat', True),
+    ('track', False), (['scat','track'], False), ('feather', False),
+    ('construction', False), ('notorganism', False), ('', False), (None, False),
+])
+def test_declared_evidence_requires_organism(value, accepted):
+    import json
+    from scripts.data.nilgiris import organism_evidence, evidence_of_presence
+    for properties in ({'evidenceOfPresence':value}, json.dumps({'evidenceOfPresence':value})):
+        record={'dynamicProperties':properties}
+        assert bool(organism_evidence(record)) is accepted
+        assert evidence_of_presence(record)==(True,value)
+    assert organism_evidence({})
+
+
+def test_candidate_preserves_evidence_and_respects_manual_exclusion(tmp_path):
+    import json
+    settings=yaml.safe_load(open('scripts/data/nilgiris_sources.yaml'))
+    settings['exclusions']=str(tmp_path/'exclusions.csv')
+    record={'key':123,'species':'Fixture species','recordedBy':'Fixture author',
+            'eventDate':'2026-01-01','dynamicProperties':json.dumps({'evidenceOfPresence':['organism','track']}),
+            'media':[{'type':'StillImage','identifier':'https://example.invalid/photo.jpg',
+                      'license':'https://creativecommons.org/licenses/by/4.0/'}]}
+    assert photo_candidate(record,settings)['evidenceOfPresence']==['organism','track']
+    record['dynamicProperties']={'evidenceOfPresence':'scat'}
+    assert photo_candidate(record,settings) is None
+    record['dynamicProperties']={}
+    (tmp_path/'exclusions.csv').write_text('record_id,species,reason\n123,Fixture species,No visible animal\n')
+    assert photo_candidate(record,settings) is None
+
+
+def test_existing_downloads_are_rechecked_offline_and_quarantined(tmp_path):
+    import json,hashlib
+    from scripts.data.nilgiris import curate_existing
+    settings=yaml.safe_load(open('scripts/data/nilgiris_sources.yaml'))
+    settings.update(root=str(tmp_path/'dataset'),cache=str(tmp_path/'cache'),exclusions=str(tmp_path/'exclusions.csv'))
+    root=tmp_path/'dataset'; (root/'images').mkdir(parents=True)
+    cache=tmp_path/'cache';cache.mkdir()
+    url='https://example.invalid/cached-page'
+    rows=[]
+    for identifier in ['1','2','3']:
+        (root/f'images/{identifier}.jpg').write_bytes(b'fixture')
+        rows.append({'record_id':identifier,'species':'Fixture species','filename':f'images/{identifier}.jpg',
+                     'metadata_url':url,'sha1':'fixture'})
+    (root/settings['manifest']).write_text(json.dumps(rows))
+    (cache/hashlib.sha1(url.encode()).hexdigest()).write_text(json.dumps({'results':[
+        {'key':1,'dynamicProperties':{'evidenceOfPresence':'scat'}},
+        {'key':2,'dynamicProperties':{'evidenceOfPresence':'organism'}}, {'key':3}]}))
+    (tmp_path/'exclusions.csv').write_text('record_id,species,reason\n2,Fixture species,Bare ground\n')
+    kept=curate_existing(settings)
+    assert [r['record_id'] for r in kept]==['3']
+    removed=json.loads((root/settings['curation_rejections']).read_text())
+    assert {r['removal_method'] for r in removed}=={'evidence_rule','visual_exclusion'}
+    assert removed[0]['evidenceOfPresence']=='scat'
+    assert not (root/'images/1.jpg').exists()
+    assert (root/settings['quarantine']/'1.jpg').exists()
+    assert curate_existing(settings)==kept
+    assert len(json.loads((root/settings['curation_rejections']).read_text()))==2
