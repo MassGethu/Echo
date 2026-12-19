@@ -4,6 +4,7 @@ The audio stage reads `artifacts/<dataset_id>/observations.parquet` and writes `
 
 ```sh
 bash scripts/download_esc50.sh
+.venv-core/bin/python -m canopy.ingest.stage --config configs/proxy_audio.yaml
 uv venv --python 3.11 .venv-audio
 uv pip install --python .venv-audio/bin/python -r requirements-audio.txt
 export HF_HOME="$PWD/models_cache/huggingface"
@@ -12,16 +13,16 @@ export HF_HOME="$PWD/models_cache/huggingface"
 .venv-audio/bin/python -m canopy.audio.stage --config configs/proxy_audio.yaml --limit 20
 ```
 
-The first model load downloads the checkpoint and labels. Set `HF_HUB_DISABLE_XET=1` if the Xet transfer fails, or `HF_HUB_OFFLINE=1` once the model is cached. The probe times one model window after model load. Omit `--limit` to process the complete input and use `--force` to rebuild embeddings.
+The first model load downloads the checkpoint and labels. Set `HF_HUB_DISABLE_XET=1` if the Xet transfer fails, or `HF_HUB_OFFLINE=1` once the model is cached. The probe times one model window after model load. Limited runs write to `artifacts/<dataset_id>/audio-preview/<limit>/`. Omit `--limit` to build the full dataset artifacts for fitting, and use `--force` to rebuild embeddings.
 
 The stage uses the shared config loader and reads `dataset_id`, `root`, `device`, `audio.model`, `audio.hop_fraction` and `audio.top_k`. It derives dimensions from Perch 2.0 and batches ONNX inference on CPU for readable recordings in every split. It logs decode failures and reuses windows for unchanged inputs. RMS, clipping and energy-contrast SNR are calculated before model normalization. Quality is heuristic, and pretrained scores are uncalibrated sigmoid values.
 
 ## Noise gate
 
-After BRN-01b supplies `splits.parquet`, run `.venv-audio/bin/python -m canopy.audio.fit --config configs/proxy_audio.yaml`. The seeded logistic regression uses L2-normalized Perch embeddings from the `noise` and `known` roles in `train`. It writes `models/noise_clf_perch.joblib` and fills `noise_prob` for all windows. The report averages window probabilities per validation clip and prints precision and recall at the classifier's 0.5 boundary, trapezoidal PR-AUC, and clip/group counts. Both train and validation need embedded clips in both roles.
+After splitting, run `.venv-audio/bin/python -m canopy.audio.fit --config configs/proxy_audio.yaml`. The seeded logistic regression uses L2-normalized Perch embeddings from the `noise` and `known` roles in `train`. It writes `models/noise_clf_perch.joblib` and fills `noise_prob` for all windows. Validation uses mean window probability per clip and reports precision, recall, PR-AUC, and clip/group counts. If a training role is missing, the stage warns, clears probabilities, and removes any stale model. If a validation role is missing, the trained gate still writes predictions and reports metrics as unavailable.
 
 ## Proxy inputs
 
-ESC-50 metadata maps `category` to `label` and `src_file` to `session_id`. While ingestion is unavailable, use `.venv-audio/bin/python tests/audio/make_observations.py --config configs/proxy_audio.yaml`, with `--include-corrupt` to exercise decode failures. See the [worklog](../../canopy-docs/worklogs/audio.md) for the smoke ZIP command. Keep ESC-50 clips local. [ESC-50 by Karol J. Piczak, CC BY-NC 3.0](https://github.com/karolpiczak/ESC-50)
+ESC-50 metadata maps `category` to `label` and `src_file` to `session_id`. Run ingestion in the [core environment](../ingest/README.md) to generate `observations.parquet`. See the [worklog](../../canopy-docs/worklogs/audio.md) for the smoke ZIP command. Keep ESC-50 clips local. [ESC-50 by Karol J. Piczak, CC BY-NC 3.0](https://github.com/karolpiczak/ESC-50)
 
 For the regional proxy, set `XENO_CANTO_API_KEY` in the ignored `.env` and run `scripts/download_xeno_canto.py` with the region and scientific names. `--base-config configs/proxy_audio.yaml --output-config data/proxy_audio_xc.yaml` writes a combined config. Pass `--additional-subset` for another local subset. The downloader retains recordist, license, source URL and recording metadata, and caps clips at 60 seconds. The worklog lists the exact selection commands. [Xeno-canto API](https://xeno-canto.org/explore/api)

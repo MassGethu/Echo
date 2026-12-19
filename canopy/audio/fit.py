@@ -12,7 +12,7 @@ import pyarrow.parquet as pq
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import auc, precision_recall_curve, precision_score, recall_score
 
-from canopy.common import Config, load_config, read_embeddings, read_table, write_table
+from canopy.common import Config, load_config, read_embeddings, read_json, read_table, write_table
 from canopy.common import is_fresh, stage_parser, stage_run, table_path
 
 
@@ -60,37 +60,70 @@ def run(config: Config, force: bool = False) -> None:
     if config["audio"]["model"] != "perch_v2":
         raise ValueError("The noise gate expects the Perch embedding space")
     splits = table_path(config, "splits")
+    observations = table_path(config, "observations")
     windows_path = table_path(config, "audio_windows")
     embedding_path = config.artifacts / "embeddings/perch.npy"
     model_path = config.artifacts / "models/noise_clf_perch.joblib"
-    for path in (splits, windows_path, embedding_path):
+    inputs = [splits, observations, windows_path, embedding_path]
+    for path in inputs:
         if not path.is_file():
             raise FileNotFoundError(f"missing input: {path}")
 
     (config.artifacts / "logs").mkdir(exist_ok=True)
     with (config.artifacts / "logs/.audio.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if not force and is_fresh([model_path], [splits, windows_path, embedding_path, config.path]):
-            print("audio_fit: skipped (current noise classifier)")
-            return
         with stage_run(config, "audio_fit") as log:
             windows = read_table(config, "audio_windows")
+            readable = pq.read_table(
+                observations, columns=["obs_id"],
+                filters=[("modality", "=", "audio"), ("readable", "=", True)],
+            )
+            missing = set(readable["obs_id"].to_pylist()) - set(windows["obs_id"])
+            if missing:
+                cache_path = embedding_path.parent / ".perch_cache.json"
+                manifest = read_json(cache_path) if cache_path.is_file() else {}
+                failed = set(manifest.get("failed_obs_ids", [])) & set(manifest.get("signatures", {}))
+                unexplained = missing - failed
+                if unexplained:
+                    raise ValueError(
+                        f"audio_windows is missing {len(unexplained)} readable audio observations. "
+                        "Run the full audio stage before fitting."
+                    )
+                log.warn(f"Skipping {len(missing)} readable audio observation(s) that failed audio preparation.")
+            train = _labelled(splits, windows, "train")
+            val = _labelled(splits, windows, "val")
+            roles = {"noise", "known"}
+            log.n_in = len(train)
+            log.n_out = len(windows)
+            report = {"train": _counts(train), "val": _counts(val)}
+            if set(train["role"]) != roles:
+                log.warn("Noise gate unavailable: train lacks embedded clips in both the noise and known roles.")
+                model_path.unlink(missing_ok=True)
+                if windows["noise_prob"].notna().any():
+                    write_table(config, "audio_windows", windows.assign(noise_prob=None))
+                report["val"].update(precision=None, recall=None, pr_auc=None)
+                print(json.dumps(report, sort_keys=True))
+                return
+            has_validation_roles = set(val["role"]) == roles
+            if not has_validation_roles:
+                log.warn("Validation metrics unavailable: val lacks embedded clips in both the noise and known roles.")
+            if not force and is_fresh([model_path], [*inputs, config.path]):
+                print("audio_fit: skipped (current noise classifier)")
+                return
             embeddings = read_embeddings(config, "perch")
             indices = windows["emb_row"].to_numpy()
             if not np.array_equal(np.sort(indices), np.arange(len(embeddings))):
                 raise ValueError("audio_windows emb_row must reference each Perch embedding exactly once")
-            train = _labelled(splits, windows, "train")
-            val = _labelled(splits, windows, "val")
-            for name, rows in (("train", train), ("val", val)):
-                if set(rows["role"]) != {"noise", "known"}:
-                    raise ValueError(f"{name} requires embedded clips in both the noise and known roles")
             if set(train["group_id"]) & set(val["group_id"]):
                 raise ValueError("train and val share recording groups")
 
             model = _fit_train(train, embeddings, config["seed"])
             # All-row inference is permitted. Only the validation view reaches metrics.
             probabilities = model.predict_proba(embeddings)[:, 1]
-            report = {"train": _counts(train), "val": _validation_metrics(val, probabilities)}
+            if has_validation_roles:
+                report["val"] = _validation_metrics(val, probabilities)
+            else:
+                report["val"].update(precision=None, recall=None, pr_auc=None)
             windows["noise_prob"] = probabilities[indices]
             model_path.parent.mkdir(exist_ok=True)
             with TemporaryDirectory(dir=model_path.parent) as temporary:
@@ -98,8 +131,6 @@ def run(config: Config, force: bool = False) -> None:
                 joblib.dump(model, staged)
                 write_table(config, "audio_windows", windows)
                 staged.replace(model_path)
-            log.n_in = len(train)
-            log.n_out = len(windows)
             print(json.dumps(report, sort_keys=True))
 
 

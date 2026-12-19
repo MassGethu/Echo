@@ -115,38 +115,49 @@ def read_records(cfg: Config, spec: dict, warn: Warn, problems: Problems) -> lis
     return records
 
 
-def _path_key(path: str) -> str:
-    """Comparable form of a path: forward slashes, one Unicode form, no case."""
-    key = unicodedata.normalize("NFC", path).replace("\\", "/").casefold()
+def _path_spelling(path: str) -> str:
+    key = path.replace("\\", "/")
     while key.startswith("./"):
         key = key[2:]
     return key.strip("/")
+
+
+def _path_key(path: str) -> str:
+    """Comparable form of a path: forward slashes, one Unicode form, no case."""
+    return unicodedata.normalize("NFC", _path_spelling(path)).casefold()
 
 
 class FileIndex:
     """Find files by relative path, trailing path, name, or name without extension."""
 
     def __init__(self, rel_paths: Iterable[str]):
-        self.exact: dict[str, str] = {}
+        self.exact: dict[str, list[str]] = defaultdict(list)
         self.names: dict[str, list[str]] = defaultdict(list)
         self.stems: dict[str, list[str]] = defaultdict(list)
         for rel in rel_paths:
             key = _path_key(rel)
             name = key.rsplit("/", 1)[-1]
-            self.exact[key] = rel
+            self.exact[key].append(rel)
             self.names[name].append(rel)
             self.stems[name.rsplit(".", 1)[0]].append(rel)
 
     def find(self, value: str) -> tuple[str | None, bool]:
         """Return ``(rel_path, ambiguous)``. Ambiguous names are never guessed."""
+        spelling = _path_spelling(value)
         key = _path_key(value)
-        if key in self.exact:
-            return self.exact[key], False
-        name = key.rsplit("/", 1)[-1]
-        candidates = self.names.get(name) or self.stems.get(name, [])
-        if "/" in key and len(candidates) > 1:
-            tail = [c for c in candidates if f"/{_path_key(c)}".endswith(f"/{key}") or f"/{key}".endswith(f"/{_path_key(c)}")]
-            candidates = tail or candidates
+        candidates = self.exact.get(key)
+        if candidates:
+            spelled = [c for c in candidates if _path_spelling(c) == spelling]
+            candidates = spelled or candidates
+        else:
+            name = key.rsplit("/", 1)[-1]
+            candidates = self.names.get(name) or self.stems.get(name, [])
+            if "/" in key and len(candidates) > 1:
+                tail = [c for c in candidates if f"/{_path_key(c)}".endswith(f"/{key}") or f"/{key}".endswith(f"/{_path_key(c)}")]
+                candidates = tail or candidates
+            elif len(candidates) > 1:
+                spelled = [c for c in candidates if c.rsplit("/", 1)[-1] == spelling]
+                candidates = spelled or candidates
         return (candidates[0], False) if len(candidates) == 1 else (None, len(candidates) > 1)
 
     def by_stem(self, value: str) -> list[str]:

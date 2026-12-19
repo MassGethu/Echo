@@ -37,21 +37,21 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Next: DAT-03 linked and field data
 
 ## Audio
-- Done: AUD-01, AUD-02, AUD-03 (merged)
-- Returned: PR 6 (`audio/review-fixes`), one fault to fix; see AUD-03b in `tasks/audio.md`. The split is ready, so real noise-gate numbers are no longer blocked
-- Also: GitHub Actions, under the rules in D-033
-- Next: AUD-04 regional and field audio
+- Done: AUD-01, AUD-02, AUD-03, AUD-03b (merged through PR 6) and GitHub Actions (PR 8). 215 regional recordings published and checked
+- Current: AUD-04 regional and field audio
+- Next: AUD-05
 
 ## Vision
 - Done: 1,200 Caltech images, 240 of them empty
 - Partial: VIS-01b and VIS-02 (merged through PR 4 and PR 7). The code and fixture tests are ready; no model has run on a real image
-- Current: model weights, being handed over outside Git; then the benchmark, the 20-image look and the `val` counts
+- Current: model weights are in the GitHub Release `vision-weights-v1`; then the benchmark, the 20-image look and the `val` counts
 - Next: VIS-03 embeddings
 
 ## Brain
 - Done: BRN-01 split stage with all fixes (BRN-01c merged). Splits may now be used for training
 - Done: BRN-02 probes and predict (merged through PR 9), tested on fixtures only
-- Current: the temperature follow-up in `tasks/brain.md`, then BRN-03 gates and thresholds
+- Returned: PR 10 (`brain/calibration`), lower the temperature bound to 0.1; see `tasks/brain.md`
+- Current: that fix, then BRN-03 gates and thresholds
 - Next: BRN-04
 
 ## Fog challenge (parked; paste verbatim if it arrives)
