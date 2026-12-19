@@ -49,7 +49,11 @@ media are independently checked for their own explicit open licence.
 The target is 60 photos per species, reserving 20 recent photos where obtainable.
 Missing date/observer records are skipped because quotas and grouping cannot be
 verified. At most three records per supplied observer name are selected globally.
-Group IDs encode the source observer and date; recording IDs group audio.
+Group IDs encode the source observer and date. Xeno-canto audio groups use
+`["Xeno-canto", recordist, date]`, keeping one person’s recordings from one day
+together across species. Missing or invalid source dates (including `0000-00-00`)
+fall back to `["Xeno-canto", recording_id]`; recording_id remains a separate
+column. `split.group_priority` explicitly starts with session_id.
 Specimens, declared tracks/droppings/drawings and spectrogram URLs are excluded.
 Source labels are not independently verified identifications. Failed media are
 logged and skipped, valid cache entries reused; the download cache is capped at

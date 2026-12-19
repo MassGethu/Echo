@@ -1558,3 +1558,194 @@ tests/test_contract.py ............................... [100%]
 49 passed in 1.17s
 ```
 `git diff --check` exited 0.
+
+
+TASK: DAT-02 / Xeno-canto recordist-day grouping (2026-12-20)
+BRANCH: data/nilgiris
+STATUS: partial (grouping complete; split blocked)
+WHAT CHANGED: scripts/data/nilgiris.py builds session_id from [Xeno-canto, recordist, source date], falling back to [Xeno-canto, recording_id] for missing/invalid dates; recording_id remains its own column. Source settings and generated config explicitly put session_id before site_date, source_file, obs_id. Focused tests cover same-day/different-person/different-day cases, missing/zero dates and recording-ID preservation.
+HOW TO RUN: commands and real output below.
+OUTPUTS: rebuilt ignored audio.csv/audio_manifest.json, coverage and observations/profile for nilgiris_v1. No successful new splits artifact; no data files committed.
+CHOICES: Use original supplied date, without fabricating unavailable dates. XC778578 has source date 0000-00-00 and session_id ["Xeno-canto", "778578"]. Keep automatic holdout settings unchanged; do not edit Brain-owned splitter. A question about explicit sets was sent, but no approval assumed.
+RESULTS: 215 wildlife recordings produce 162 sessions. All 13 audio species have at least three groups; nine satisfy the additional holdout_min_units=20 requirement. Across modalities 56 species meet those basic criteria. Eligibility counts are metadata diagnostics, not final selected holdouts or evaluation metrics. Cross-species group conflicts still constrain selection.
+TESTS: 53 data/contract tests pass; artifact validator passes; assembly, ingest and profile pass. Split was run and interrupted after 225.291s in the automatic holdout combination search; it failed with exit -2. The enclosing command returned 0 because its final command was cat; this is not a pipeline pass. An initial sandboxed ps probe failed with operation not permitted; an escalated targeted probe then identified only this split process for interruption.
+NOT TESTED: Successful final split allocation; model metrics. Human photo review is still pending.
+REVIEW FIRST: audio_session_id and tests/data/test_nilgiris.py. Brain handoff: _auto_holdouts in canopy/split/splitter.py enumerates test combinations without pruning group conflicts and did not finish for this real grouping.
+DOCS UPDATED: scripts/data/README.md, scripts/data/NILGIRIS.md, helper docstring and this worklog.
+CONTRACT: compliant; existing grouping priority preserved explicitly.
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: Automatic split search blocked; existing DAT-02 human-review and photo-quota limitations remain. Ecology worktree untouched.
+TIME SPENT: not measured
+
+`.venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble`:
+```text
+{"reference_species": 60, "photos": 3228, "wildlife_audio": 215, "noise_files": 1120, "config": "PASS", "audio_handoff": true}
+```
+
+`.venv-core/bin/python -m pytest tests/data tests/test_contract.py`:
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 53 items
+
+tests/data/test_make_smoke.py ......                                     [ 11%]
+tests/data/test_nilgiris.py ................                             [ 41%]
+tests/test_contract.py ...............................                   [100%]
+
+============================== 53 passed in 1.08s ==============================
+```
+
+`.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split --force`:
+```text
+=== ingest: canopy.ingest.stage
+[ingest] nilgiris_v1
+  photos.csv: 3228 of 3228 rows matched 3228 files
+  audio.csv: 215 of 215 rows matched 215 files
+  noise.csv: 1120 of 1120 rows matched 1120 files
+  decoded 1000/4563
+  decoded 2000/4563
+  decoded 3000/4563
+  decoded 4000/4563
+  warning: 2 exact duplicate file(s)
+[ingest] in=4563 out=4563 warnings=1 9.766s
+
+=== profile: canopy.ingest.profile
+[profile] nilgiris_v1
+[profile] in=4563 out=2 warnings=0 0.024s
+
+=== split: canopy.split.stage
+[split] nilgiris_v1
+[split] in=4563 out=0 warnings=1 225.291s
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/Users/massgethu/sarvamayam/canopy/split/stage.py", line 44, in <module>
+    main()
+  File "/Users/massgethu/sarvamayam/canopy/split/stage.py", line 40, in main
+    print(run_stage(args.config, force=args.force))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/canopy/split/stage.py", line 25, in run_stage
+    result = build_splits(observations, cfg)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/canopy/split/splitter.py", line 201, in build_splits
+    val_species, test_species, mode = _holdouts(frame[frame.role == "known"], settings, warnings)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/canopy/split/splitter.py", line 129, in _holdouts
+    return _auto_holdouts(known, settings, warnings)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/canopy/split/splitter.py", line 119, in _auto_holdouts
+    test_groups = set().union(*(groups[x] for x in test))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt
+
+STOPPED: stage 'split' failed (canopy.split.stage, exit code -2). Full output: artifacts/nilgiris_v1/logs/output/canopy.split.stage.log
+
+ingest    done           10.60s
+profile   done            0.31s
+split     failed          0.00s
+```
+
+`.venv-core/bin/python -m canopy.common nilgiris_v1`:
+```text
+artifacts/nilgiris_v1: contract OK
+```
+
+Metadata check: group ingested rel_path starting audio/ by label, count obs_id and unique session_id; eligible requires units >= shared config holdout_min_units and groups >= 3. Across modalities exclude unreadable/noise/unlabelled source observations. Output:
+```json
+{
+  "wildlife_audio_recordings": 215,
+  "wildlife_audio_groups": 162,
+  "audio_eligible_species": [
+    "Eudynamys scolopaceus",
+    "Halcyon smyrnensis",
+    "Leptocoma zeylonica",
+    "Oriolus xanthornus",
+    "Orthotomus sutorius",
+    "Prinia socialis",
+    "Psilopogon viridis",
+    "Pycnonotus jocosus",
+    "Pycnonotus luteolus"
+  ],
+  "all_modality_eligible_species": 56,
+  "holdout_min_units": 20,
+  "group_priority": [
+    "session_id",
+    "site_date",
+    "source_file",
+    "obs_id"
+  ],
+  "groups_by_audio_species": {
+    "Acridotheres tristis": {
+      "recordings": 12,
+      "groups": 8
+    },
+    "Centropus sinensis": {
+      "recordings": 8,
+      "groups": 8
+    },
+    "Dicrurus macrocercus": {
+      "recordings": 11,
+      "groups": 10
+    },
+    "Eudynamys scolopaceus": {
+      "recordings": 20,
+      "groups": 19
+    },
+    "Halcyon smyrnensis": {
+      "recordings": 20,
+      "groups": 14
+    },
+    "Leptocoma zeylonica": {
+      "recordings": 20,
+      "groups": 15
+    },
+    "Oriolus xanthornus": {
+      "recordings": 20,
+      "groups": 13
+    },
+    "Orthotomus sutorius": {
+      "recordings": 20,
+      "groups": 19
+    },
+    "Prinia socialis": {
+      "recordings": 20,
+      "groups": 17
+    },
+    "Psilopogon haemacephalus": {
+      "recordings": 4,
+      "groups": 4
+    },
+    "Psilopogon viridis": {
+      "recordings": 20,
+      "groups": 14
+    },
+    "Pycnonotus jocosus": {
+      "recordings": 20,
+      "groups": 19
+    },
+    "Pycnonotus luteolus": {
+      "recordings": 20,
+      "groups": 15
+    }
+  }
+}
+```
+
+Git follow-up: `git fetch origin` and `git rebase origin/main` passed. Ordinary `git push origin data/nilgiris` was rejected (non-fast-forward) after rebase; use force-with-lease against the previously fetched branch to protect concurrent changes. Post-rebase `.venv-core/bin/python -m pytest tests/data tests/test_contract.py` passed:
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 53 items
+
+tests/data/test_make_smoke.py ......                                     [ 11%]
+tests/data/test_nilgiris.py ................                             [ 41%]
+tests/test_contract.py ...............................                   [100%]
+
+============================== 53 passed in 1.08s ==============================
+```

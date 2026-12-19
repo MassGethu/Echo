@@ -103,3 +103,5 @@ audio_release:
   size_bytes: 647470481
   sha1: 7680e7502e5a0a4ce666180c3f3c62e617da0723
   sha256: b75aa4dd040c507f63235ea7cfb2b202db5323fe84a2a2e2bcf99a69e9edf392
+
+group_priority: [session_id, site_date, source_file, obs_id]

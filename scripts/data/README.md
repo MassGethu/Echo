@@ -61,3 +61,10 @@ verifies fingerprints, safely resumes extraction and decodes all 215 WAV recordi
 Audio globs are derived from actual suffixes. Current local set: 3,228 photos,
 215 wildlife recordings and 1,120 ESC-50 noise clips. DAT-02 remains partial:
 20-photo human review is pending and photo quotas have documented shortfalls.
+
+Xeno-canto sessions group by recordist and source date, with recording-ID fallback
+for unavailable dates; recording_id is retained separately. Split priority starts
+with session_id. The rebuilt 215 recordings form 162 wildlife audio groups; nine
+audio species satisfy the current 20-recording/three-group holdout eligibility.
+The real automatic split attempt stalled in exhaustive holdout selection and was
+interrupted; ingest/profile pass, but no completed split is claimed.

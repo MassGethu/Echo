@@ -332,6 +332,14 @@ def source_timestamp(row: dict) -> str | None:
     return None
 
 
+def audio_session_id(row: dict) -> str:
+    """Group Xeno-canto clips by source recordist/day, falling back to recording ID."""
+    stamp = source_timestamp({'date': row.get('date')})
+    if stamp and row.get('recordist'):
+        return json.dumps(['Xeno-canto', row['recordist'], stamp[:10]])
+    return json.dumps(['Xeno-canto', row['recording_id']])
+
+
 def media_globs(rows: list[dict]) -> list[str]:
     """Derive case-preserving globs from actual imported media suffixes and directories."""
     return sorted({str(PurePosixPath(r['filename']).parent / ('*'+PurePosixPath(r['filename']).suffix)) for r in rows})
@@ -384,7 +392,7 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
                 audio.append({**{k: row.get(k) for k in fields}, 'filename': filename, 'source': 'Xeno-canto',
                               'species':names[row['species']], 'source_species':row['species'],
                               'timestamp':source_timestamp(row),
-                              'session_id':json.dumps(['Xeno-canto',row['recording_id']])})
+                              'session_id':audio_session_id(row)})
     (root/settings['audio_manifest']).write_text(json.dumps([
         {**r, 'author':r['recordist'], 'sha1':digest(root/r['filename']),
          'bytes':(root/r['filename']).stat().st_size} for r in audio],indent=2)+'\n')
@@ -446,7 +454,8 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
               'labels':{'noise_labels':proxy['labels']['noise_labels']},
               'linkage':{'method':'none'},
               'evaluation':{'unseen_after':settings['recent_after']},
-              'split':{'holdout_species_per_set':4 if len(taxa)==30 else 10}}
+              'split':{'group_priority':settings['group_priority'],
+                       'holdout_species_per_set':4 if len(taxa)==30 else 10}}
     Path(settings['config']).write_text(yaml.safe_dump(config, sort_keys=False))
     load_config(settings['config'])
     coverage = []

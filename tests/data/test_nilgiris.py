@@ -88,6 +88,9 @@ def test_audio_handoff_joins_sourced_alias_without_fabricating_metadata(tmp_path
         joined=list(csv.DictReader(stream))
     assert joined[0]['species']=='Fixture canonical name'
     assert joined[0]['source_species']=='Fixture source name'
+    assert joined[0]['recording_id']=='1'
+    config=yaml.safe_load((tmp_path/'nilgiris.yaml').read_text())
+    assert config['split']['group_priority'][0]=='session_id'
     assert json.loads(joined[0]['session_id'])==['Xeno-canto','1']
     assert joined[0]['timestamp']==''
     assert joined[0]['lat']==joined[0]['lon']==''
@@ -129,3 +132,24 @@ def test_handoff_archive_rejects_path_traversal_and_size_overrun(tmp_path) -> No
             checked_members(z,100)
         with pytest.raises(ValueError,match='budget'):
             checked_members(z,1)
+
+
+def test_audio_recordist_day_groups_keep_recording_ids_separate() -> None:
+    import json
+    from scripts.data.nilgiris import audio_session_id
+    first = {'recordist': 'Fixture recordist', 'date': '2025-09-01', 'recording_id': '1'}
+    second = {**first, 'recording_id': '2'}
+    assert audio_session_id(first) == audio_session_id(second)
+    assert json.loads(audio_session_id(first)) == ['Xeno-canto', 'Fixture recordist', '2025-09-01']
+    assert first['recording_id'] == '1' and second['recording_id'] == '2'
+    assert audio_session_id(first) != audio_session_id({**first, 'date': '2025-09-02'})
+    assert audio_session_id(first) != audio_session_id({**first, 'recordist': 'Other fixture'})
+
+
+@pytest.mark.parametrize('missing_date', [None, '', '0000-00-00'])
+def test_audio_missing_date_falls_back_to_recording_id(missing_date) -> None:
+    import json
+    from scripts.data.nilgiris import audio_session_id
+    row = {'recordist': 'Fixture recordist', 'date': missing_date, 'recording_id': '778578'}
+    assert json.loads(audio_session_id(row)) == ['Xeno-canto', '778578']
+    assert audio_session_id(row) != audio_session_id({**row, 'recording_id': '2'})

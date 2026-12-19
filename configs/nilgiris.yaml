@@ -101,4 +101,9 @@ linkage:
 evaluation:
   unseen_after: '2025-09-01'
 split:
+  group_priority:
+  - session_id
+  - site_date
+  - source_file
+  - obs_id
   holdout_species_per_set: 10
