@@ -971,3 +971,34 @@ tests/test_contract.py .............................                     [100%]
 
 ============================= 135 passed in 8.14s ==============================
 ```
+
+### Final rebase and parameter rationale
+
+Rebased onto origin/main 8985600 (new vision stage/docs/tests only). Re-ran the selected full suite because module availability can affect orchestration even though vision tests are excluded. Exact `.venv-core/bin/python -m pytest --ignore tests/vision` output (exit 0):
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/.codex/worktrees/ecology/sarvamayam
+configfile: pytest.ini
+testpaths: tests
+plugins: platformdirs-4.16.0
+collected 135 items
+
+tests/app/test_app.py .....................                              [ 15%]
+tests/audio/test_noise_split.py ..                                       [ 17%]
+tests/audio/test_windows.py ......                                       [ 21%]
+tests/common/test_config.py ..............                               [ 31%]
+tests/data/test_make_smoke.py ......                                     [ 36%]
+tests/ecology/test_stage.py ...........                                  [ 44%]
+tests/ingest/test_ingest.py .........................                    [ 62%]
+tests/pipeline/test_run.py ..........                                    [ 70%]
+tests/split/test_brn01b_regressions.py ......                            [ 74%]
+tests/split/test_splitter.py .....                                       [ 78%]
+tests/test_contract.py .............................                     [100%]
+
+============================= 135 passed in 8.26s ==============================
+```
+
+Default regional_strength=20.0, hour_strength=10.0, and hour_min_groups=20 are configured conservative pseudo-count/support choices, not optimized values. Rejected unsmoothed sparse ratios because they yield unsupported zero/one extremes. Four coarse cells keep the live lookup to 48 month/cell queries and reduce sparsity; finer habitat-scale inference is not claimed.
+
+Final staged/working diff whitespace checks passed with no output. Git author/committer uses configured MassGethu identity; no AI trailers, raw responses, private ledgers, media, environments or artifacts are included. Only requested aggregate count configuration tables are committed.
