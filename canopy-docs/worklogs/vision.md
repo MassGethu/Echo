@@ -237,3 +237,26 @@ The first combined run failed because the validator treated the freshness metada
 **KNOWN ISSUES / RISKS** The Apache detector checkpoint and its ResNet backbone, BioCLIP 2 and DINOv2-small weights were not present locally. The real review is gated on Aadarsh's handoff and the offline benchmark, in that order.
 
 **TIME SPENT** Approximately 8 elapsed minutes through the first worklog snapshot.
+
+### VIS-02 data update, 20 Dec 2026 01:23 IST
+
+The Google mirror finished at 1,193 JPEGs. Seven squirrel JPEGs failed transport or decode checks. The Azure retry reused verified files and completed the proxy target:
+
+```text
+data/raw/proxy_image/metadata.csv: 1200/1200 rows; {'coyote': 80, 'deer': 80, 'rabbit': 80, 'empty': 240, 'opossum': 80, 'raccoon': 80, 'bobcat': 80, 'cow': 80, 'dog': 80, 'squirrel': 80, 'cat': 80, 'skunk': 80, 'fox': 80}
+```
+
+All 1,200 manifest files decoded. Refreshed the same scratch snapshot and reran `canopy.ingest.stage --config config.yaml --force`, `canopy.split.stage --config config.yaml --force` and `canopy.common proxy_image_vis02_review` inside it. The commands reported:
+
+```text
+[ingest] proxy_image_vis02_review
+  metadata.csv: 1200 of 1200 rows matched 1200 files
+  decoded 1000/1200
+[ingest] in=1200 out=1200 warnings=0 2.671s
+[split] proxy_image_vis02_review
+[split] in=1200 out=1200 warnings=0 0.072s
+artifacts/proxy_image_vis02_review/splits.parquet
+artifacts/proxy_image_vis02_review: contract OK
+```
+
+The model handoff, offline benchmark, VIS-02 real-image inference, 20-image visual review, and validation detection counts are pending.
