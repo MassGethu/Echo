@@ -23,7 +23,7 @@
   </details>
 </header>
 {% if data.is_sample %}<p class="sample">Sample: the files are real, but every decision here is made up. Don't report anything from it.</p>{% endif %}
-<main id="main">{% block main %}{% endblock %}</main>
+<main id="main" class="{{ page }}">{% block main %}{% endblock %}</main>
 {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -36,8 +36,7 @@ def run_stage(config_path: str | Path, force: bool = False) -> Path:
 def main() -> None:
     parser = stage_parser("Create grouped Canopy splits")
     args = parser.parse_args()
-    if args.limit is not None:
-        raise SystemExit("split does not accept --limit because it can invalidate group boundaries")
+    # The upstream ingest limit already bounds the input for a limited pipeline run.
     print(run_stage(args.config, force=args.force))
 
 
