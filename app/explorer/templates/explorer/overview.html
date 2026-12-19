@@ -1,0 +1,30 @@
+{% extends "explorer/base.html" %}
+{% block title %}{{ data.id }} overview, Canopy{% endblock %}
+{% block main %}
+<section class="lead">
+  <h1>{% if counts %}{% if unfamiliar %}{{ unfamiliar }} detection{{ unfamiliar|pluralize }} match{{ unfamiliar|pluralize:"es," }} nothing we know{% else %}Every clear detection matches something we know{% endif %}{% elif files %}The files are in, and no decisions yet{% else %}Nothing has been read yet{% endif %}</h1>
+  {% if files %}<p>From {{ files.audio }} recording{{ files.audio|pluralize }} and {{ files.image }} photo{{ files.image|pluralize }}{% if files.sites %} at {{ files.sites }} site{{ files.sites|pluralize }}{% endif %}.
+  {% if files.unreadable %}{{ files.unreadable }} file{{ files.unreadable|pluralize }} could not be read.{% endif %}
+  {% if files.duplicates %}{{ files.duplicates }} {{ files.duplicates|pluralize:"is an exact copy,are exact copies" }}.{% endif %}</p>{% endif %}
+</section>
+{% if counts %}
+<div class="bands" aria-label="Decisions by category">
+  {% for c in counts %}{% if c.n %}<a class="band {{ c.key }}" style="flex-grow:{{ c.share|stringformat:'.3f' }}" href="{% url 'inspector' data.id %}?show={{ c.key }}"><b>{{ c.n }}</b><span>{{ c.name }}</span></a>{% endif %}{% endfor %}
+</div>
+{% endif %}
+{% include "explorer/_waiting.html" with what="Some results are not ready for this dataset." %}
+{% if counts %}
+<div class="pair">
+  <section>
+    <h2>{{ richness }} species recognised</h2>
+    <ul class="bars">{% for s in species %}<li><span>{{ s.name }}</span><i style="width:{{ s.share|stringformat:'.1f' }}%"></i><span class="num">{{ s.n }}</span></li>{% endfor %}</ul>
+    <p class="quiet">Detections, not individual animals.</p>
+  </section>
+  <section>
+    <h2>{% if n_cases %}{{ n_cases }} pattern{{ n_cases|pluralize }} to look into{% else %}No patterns to look into{% endif %}</h2>
+    <ol class="cases">{% for c in cases %}<li><a href="{% url 'map' data.id %}?space={{ c.space }}&amp;case={{ c.case_id|urlencode }}"><b>{{ c.case_id }}</b><span>{{ c.space_name }}, {{ c.size }} detection{{ c.size|pluralize }}{% if c.action %}<br><em>{{ c.action.get_kind_display }}{% if c.action.name %} as {{ c.action.name }}{% endif %}</em>{% endif %}</span><span class="num">{{ c.priority|floatformat:2 }}</span></a></li>{% endfor %}</ol>
+    {% if n_cases %}<p class="quiet">Candidate patterns, by priority score.</p>{% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

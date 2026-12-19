@@ -1,0 +1,17 @@
+# For building the app only: real smoke files with made-up decisions.
+# Create it with: python app/make_sample.py
+dataset_id: sample
+root: data/smoke
+files:
+  audio_glob: [audio/*.wav]
+  image_glob: [images/**/*.jpg]
+  label_from: table
+tables:
+  - path: metadata.csv
+    file_key: filename
+    columns: {label: label, session_id: session_id, site_id: site_id, timestamp: timestamp}
+    timezone: America/Los_Angeles
+labels:
+  noise_labels: [rain, empty]
+linkage:
+  method: none

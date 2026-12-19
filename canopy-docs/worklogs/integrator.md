@@ -89,3 +89,22 @@ REVIEW FIRST: `run.run`, `run.trial_config`
 CONTRACT: 1.4
 DEPENDENCIES ADDED: scikit-learn==1.9.1, joblib==1.6.0, tqdm==4.70.2 in `.venv-core`
 KNOWN ISSUES / RISKS: `brain/split` still refuses `--limit`; harmless here because only ingest receives it.
+
+## INT-05 App skeleton, 20 Dec 2026 00:35 IST
+
+TASK: INT-05, first part
+BRANCH: integrator/pipeline
+STATUS: partial. Overview, Inspector, Discovery map and Evaluation work; upload to verdict is not built
+WHAT CHANGED: `app/`, `tests/app/`, `configs/sample.yaml`, `requirements-core.txt`; D-032
+HOW TO RUN: see `app/README.md`
+CHOICES:
+  Sample decisions are made up on real smoke files, marked by `FIXTURE.json` and a red notice. The sample has no `eval.json`, so no invented number can be quoted.
+  A decision on a case stores its unit ids, because case ids can change when clustering is rerun.
+  Undo keeps the row and stamps `undone_at`, so the history stays complete.
+RESULTS: pages answered in under 0.1 s on this Mac with 159 sample units
+TESTS: `.venv-core/bin/python -m pytest -q --ignore tests/vision`, 113 passed. Checked by hand in the browser at 1366 and 390 px: confirm, undo, playback, map click
+NOT TESTED: real decisions, clusters or cases; datasets with thousands of units; Windows; Firefox and Safari
+REVIEW FIRST: `store.Dataset`, `views.decide_case`, `static/explorer/map.js`
+CONTRACT: unchanged, 1.4
+DEPENDENCIES ADDED: django==5.2.20
+KNOWN ISSUES / RISKS: the map redraws every contour in the browser; check speed on the first large dataset.

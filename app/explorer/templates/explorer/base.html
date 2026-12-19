@@ -1,0 +1,29 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Canopy{% endblock %}</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="{% static 'explorer/canopy.css' %}">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <a class="brand" href="{% url 'overview' data.id %}">Canopy</a>
+  <nav aria-label="Pages">
+    <a href="{% url 'overview' data.id %}"{% if page == 'overview' %} aria-current="page"{% endif %}>Overview</a>
+    <a href="{% url 'inspector' data.id %}"{% if page == 'inspector' %} aria-current="page"{% endif %}>Inspector</a>
+    <a href="{% url 'map' data.id %}"{% if page == 'map' %} aria-current="page"{% endif %}>Discovery map</a>
+    <a href="{% url 'evaluation' data.id %}"{% if page == 'evaluation' %} aria-current="page"{% endif %}>Evaluation</a>
+  </nav>
+  <details class="datasets">
+    <summary>{{ data.id }}</summary>
+    <ul>{% for id in datasets %}<li><a href="{% url 'overview' id %}"{% if id == data.id %} aria-current="true"{% endif %}>{{ id }}</a></li>{% endfor %}</ul>
+  </details>
+</header>
+{% if data.is_sample %}<p class="sample">Sample: the files are real, but every decision here is made up. Don't report anything from it.</p>{% endif %}
+<main id="main">{% block main %}{% endblock %}</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>
