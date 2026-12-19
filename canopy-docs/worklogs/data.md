@@ -768,3 +768,206 @@ canopy-docs/worklogs/data.md:748: trailing whitespace.
 ```
 Removed display-only trailing whitespace from captured table headings.
 Final `git diff --check` and `git diff --cached --check`: passed, no output.
+
+
+## DAT-04 ecology, 20 Dec 2026 01:34 IST
+
+TASK: DAT-04 / train-scoped ecological context
+BRANCH: data/ecology
+STATUS: done
+WHAT CHANGED:
+- canopy/ecology/stage.py: train/known group fitting, month/grid class-share smoothing, locally supported real-clock hour adjustment, own-ID exclusion, score-only output, empty/idempotent/limit paths and shared stage logs.
+- canopy/ecology/counts.py: bounded/retryable GBIF aggregate collector and private own-record membership ledger, using the read-only 60-species remote Git object.
+- configs/reference/ecology.yaml: coarse grid, smoothing/support parameters, count paths and API/cache settings; shared dataset config schema unchanged.
+- configs/reference/gbif_species_counts.csv and gbif_class_counts.csv: live aggregate source counts, not fabricated samples.
+- configs/reference/gbif_ecology_manifest.json: source response/file SHA-1s, request URLs, resolved reference commit and build time. Aggregate author/licence metadata is unavailable and left null rather than invented.
+- canopy/ecology/README.md: inputs/outputs, run commands, formula, source exclusion, settings and limits.
+- tests/ecology/: explicit synthetic functional fixtures and acceptance/leakage/backend-status regression tests.
+HOW TO RUN: From the ecology checkout in its independent .venv-core: `python -m canopy.ecology.counts`; after a GBIF dataset is ingested, `python -m canopy.ecology.counts --own-only --observations artifacts/<ds>/observations.parquet`; `python -m canopy.ecology.stage --config configs/<dataset>.yaml`; `python -m canopy.common <ds>`. Optional --settings points to a Data-owned sidecar. See exact evidence below.
+OUTPUTS: 2,880 species count rows and 144 class-denominator rows across 48 month/cell queries, from the 60-species source at ecf4fbff056988ace6baf47a02508830f7964586. The source list was read via git show, never checked out/edited/copied into this branch. CLI acceptance produced artifacts/ecology_acceptance_fixture/eco_scores.parquet with six rows from three explicitly synthetic observations and two training groups, plus logs/ecology.json. All raw API responses, private ledgers, fixture data and generated artifacts remain ignored.
+CHOICES: Public counts are a fixed external reference; all candidates, train contributions and hour statistics use train/known only. Ratios use all records of the class in the same month/cell, not only selected species/photos. Add one train contribution per group/species/context after excluding all own GBIF IDs; shrink local shares towards regional class shares. Relative plausibility is normalized to the strongest candidate, and log_prior across known candidates. n_support counts usable distinct training groups of the class, not public records. Hour support must be local to month/cell and verified against timestamp_raw; a date-only midnight is not evidence of a clock. Smoothing choices are configured, not tuned on held-out/test labels. Missing/outside-grid metadata gives no rows. Incomplete/unverified own provenance or inconsistent counts disables the public reference and logs a train-only fallback; do not assume unknown IDs mean zero overlap. Standard-library HTTP plus existing pandas/common helpers avoided new dependencies. No primary decision-category or Brain logic is modified.
+RESULTS: Live GBIF probe removed exactly one real counted source record from the species and class denominator. Synthetic unexpected-place plausibility fell from 1.000000 to 0.119565 while the existing KNOWN category stayed unchanged; these are functional checks, not real biodiversity performance. Missing metadata, idempotence and limit-to-full rerun cases pass. Final requested full suite: 135 passed, no skips, in 8.14 s. Full-suite cold/intermediate run before the live-probe fix passed 133 with one skipped in 39.74 s; final run includes the new regression and valid acceptance artifact. Ecology module checks are below one second in the recorded focused runs.
+TESTS: All DAT-04 acceptance checks met using explicit fixtures, the live public lookup, the shared validator and the full suite with --ignore tests/vision. Exact commands/output including the failed live probe below. No train/validation/test evaluation metrics produced.
+NOT TESTED: Real Nilgiris dataset end-to-end while DAT-02 is paused; downstream Brain fusion integration or ecological predictive accuracy; vision intentionally excluded by user. The live exclusion probe used a real GBIF provenance ID in a one-record functional fixture, not a claimed Canopy training/evaluation run.
+REVIEW FIRST: stage.py::reference_counts / fit / score; counts.py::own_ledger and snapshot provenance.
+DOCS UPDATED: canopy/ecology/README.md, public docstrings and this worklog.
+CONTRACT: compliant with 1.4 / section 7.12; shared load_config/write_table/stage_run used; output has only the six specified columns. No category reads/writes in scoring. No common/schema changes.
+DEPENDENCIES ADDED: none. New .venv-core was created from this checkout's requirements-core.txt.
+KNOWN ISSUES / RISKS: Coarse opportunistic occurrence counts are not population estimates or calibrated occurrence probabilities. Refresh counts for another region; raw status vocabulary must not substitute for backend query membership. Missing own-ID coverage safely falls back to train-only estimates. No raw data/media/weights committed; only explicitly requested small aggregate configuration tables. DAT-02 remains paused pending Aryan's recordings and the human check; its running jobs and original branch were left alone. On resuming DAT-02, inspect actual file formats and fix audio_glob if recordings are not WAV.
+TIME SPENT: not measured.
+
+### Isolation and original pending config
+
+Original folder remained on data/nilgiris. The observed pending configs/nilgiris.yaml change was an older job's rewrite from source-qualified session_id to recording_id and removal of original-ID metadata columns. It was not a finished change, so it was left uncommitted as permitted by the user's conditional instruction. No checkout/branch switch, file edit, job stop or follow-up modification was made there.
+
+The desktop requires managed worktrees, so the actual Git checkout is /Users/massgethu/.codex/worktrees/ecology/sarvamayam, attached to this chat, with the requested /Users/massgethu/sarvamayam-ecology symlink pointing to it. Commands/edits ran only in that checkout. Commands:
+```sh
+git fetch origin
+git worktree add /Users/massgethu/.codex/worktrees/ecology/sarvamayam -b data/ecology origin/main
+ln -s /Users/massgethu/.codex/worktrees/ecology/sarvamayam /Users/massgethu/sarvamayam-ecology
+git rebase origin/main
+uv venv --python 3.11 .venv-core
+uv pip install --python .venv-core/bin/python -r requirements-core.txt
+```
+Observed output (successful setup):
+```text
+Preparing worktree (new branch 'data/ecology')
+branch 'data/ecology' set up to track 'origin/main'.
+HEAD is now at c399483 Merge pull request #4 from MassGethu/vision/models-running
+Current branch data/ecology is up to date.
+Using CPython 3.11.18
+Creating virtual environment at: .venv-core
+Activate with: source .venv-core/bin/activate
+Using Python 3.11.18 environment at: .venv-core
+Resolved 43 packages in 9.97s
+Installed 43 packages in 325ms
+```
+
+### Live count collection (exit 0)
+
+```sh
+SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -u -m canopy.ecology.counts
+```
+```text
+
+GBIF month/cell counts:   0%|          | 0/48 [00:00<?, ?it/s]
+GBIF month/cell counts:   2%|▏         | 1/48 [00:01<01:23,  1.78s/it]
+GBIF month/cell counts:  10%|█         | 5/48 [00:03<00:23,  1.80it/s]
+GBIF month/cell counts:  19%|█▉        | 9/48 [00:05<00:20,  1.90it/s]
+GBIF month/cell counts:  21%|██        | 10/48 [00:06<00:23,  1.63it/s]
+GBIF month/cell counts:  27%|██▋       | 13/48 [00:07<00:20,  1.68it/s]
+GBIF month/cell counts:  35%|███▌      | 17/48 [00:08<00:13,  2.31it/s]
+GBIF month/cell counts:  38%|███▊      | 18/48 [00:09<00:12,  2.48it/s]
+GBIF month/cell counts:  44%|████▍     | 21/48 [00:09<00:08,  3.14it/s]
+GBIF month/cell counts:  46%|████▌     | 22/48 [00:09<00:08,  3.03it/s]
+GBIF month/cell counts:  52%|█████▏    | 25/48 [00:10<00:07,  3.27it/s]
+GBIF month/cell counts:  54%|█████▍    | 26/48 [00:11<00:07,  2.90it/s]
+GBIF month/cell counts:  60%|██████    | 29/48 [00:12<00:06,  2.77it/s]
+GBIF month/cell counts:  65%|██████▍   | 31/48 [00:12<00:05,  3.20it/s]
+GBIF month/cell counts:  69%|██████▉   | 33/48 [00:13<00:04,  3.19it/s]
+GBIF month/cell counts:  75%|███████▌  | 36/48 [00:13<00:02,  4.32it/s]
+GBIF month/cell counts:  77%|███████▋  | 37/48 [00:14<00:03,  3.09it/s]
+GBIF month/cell counts:  79%|███████▉  | 38/48 [00:14<00:02,  3.40it/s]
+GBIF month/cell counts:  85%|████████▌ | 41/48 [00:15<00:01,  3.81it/s]
+GBIF month/cell counts:  90%|████████▉ | 43/48 [00:15<00:01,  4.50it/s]
+GBIF month/cell counts:  92%|█████████▏| 44/48 [00:15<00:00,  4.93it/s]
+GBIF month/cell counts:  94%|█████████▍| 45/48 [00:16<00:00,  3.56it/s]
+GBIF month/cell counts:  98%|█████████▊| 47/48 [00:16<00:00,  4.31it/s]
+GBIF month/cell counts: 100%|██████████| 48/48 [00:17<00:00,  3.83it/s]
+GBIF month/cell counts: 100%|██████████| 48/48 [00:17<00:00,  2.82it/s]
+{"species_rows": 2880, "class_rows": 144, "reference_species": 60, "reference_commit": "ecf4fbff056988ace6baf47a02508830f7964586"}
+```
+
+Cached rebuild also passed (CSV SHA-1s compared before/after):
+```text
+$ .venv-core/bin/python -m canopy.ecology.counts (cached rebuild)
+
+GBIF month/cell counts:   0%|          | 0/48 [00:00<?, ?it/s]
+GBIF month/cell counts: 100%|██████████| 48/48 [00:00<00:00, 32150.53it/s]
+{"species_rows": 2880, "class_rows": 144, "reference_species": 60, "reference_commit": "ecf4fbff056988ace6baf47a02508830f7964586"}
+
+Cached species/class CSVs: byte-identical.
+Exit: 0
+```
+
+### Failed live own-record probe, then fix
+
+Initial command: `SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python data_live_exclusion_check.py` (the temporary probe was subsequently moved to data/ecology/live_exclusion_check.py). The probe's Python process exited 1. A following move command returned 0, so the outer shell status was not the assertion status; no pass is inferred from that.
+```text
+
+Own GBIF exclusions:   0%|          | 0/1 [00:00<?, ?it/s]
+Own GBIF exclusions: 100%|██████████| 1/1 [00:03<00:00,  3.60s/it]
+Own GBIF exclusions: 100%|██████████| 1/1 [00:03<00:00,  3.60s/it]
+Removed 1 own GBIF IDs from public counts before fitting
+Traceback (most recent call last):
+  File "/Users/massgethu/.codex/worktrees/ecology/sarvamayam/data_live_exclusion_check.py", line 24, in <module>
+    assert int(base.n_records.sum()-adjusted.n_records.sum())==1
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+```
+
+Diagnosis from the real public response: record 6606060337 had occurrenceStatus DETECTED, despite matching the PRESENT query. The initial helper compared literal raw status strings and wrongly marked it outside the count scope; its printed removal count was also wrong. Fixed both: verify same-filter backend membership by datasetKey/occurrenceID and actual GBIF key, require membership_verified in the ledger, and log actual counted removals. Missing or truncated membership cannot be treated as safe exclusion. A regression reproduces this without network.
+
+Corrected command: `SSL_CERT_FILE=/etc/ssl/cert.pem PYTHONPATH=. .venv-core/bin/python data/ecology/live_exclusion_check.py` (exit 0):
+```text
+
+Own GBIF exclusions:   0%|          | 0/1 [00:00<?, ?it/s]
+Own GBIF exclusions: 100%|██████████| 1/1 [00:00<00:00,  1.02it/s]
+Own GBIF exclusions: 100%|██████████| 1/1 [00:00<00:00,  1.02it/s]
+Removed 1 counted own GBIF records; verified 1 provenance IDs before fitting
+{"gbif_id": "6606060337", "species_count_removed": 1, "class_count_removed": 1, "input": "explicit single-record provenance fixture; no evaluation labels or metrics"}
+```
+
+Focused regression command, `.venv-core/bin/python -m pytest tests/ecology -q` (exit 0):
+```text
+...........                                                              [100%]
+11 passed in 0.50s
+```
+
+### CLI artifact acceptance (exit 0 for each command)
+
+```sh
+.venv-core/bin/python -m tests.ecology.make_fixture
+.venv-core/bin/python -m canopy.ecology.stage --config data/ecology/acceptance/config.yaml --settings data/ecology/acceptance/settings.yaml
+.venv-core/bin/python -m canopy.common ecology_acceptance_fixture
+```
+```text
+Synthetic CLI fixture: 3 observations, 2 train groups, 2 species. No real evaluation results.
+[ecology] ecology_acceptance_fixture
+[ecology] in=3 out=6 warnings=0 0.038s
+artifacts/ecology_acceptance_fixture: contract OK
+```
+
+The fixture assertions also confirmed: three observations x two candidates = six rows, n_support=2 training groups; the unexpected-place score was 0.119565 versus 1.000000 at the supported place, and the pre-existing decision category remained KNOWN. The stage test compares the entire decisions file bytes before/after, checks valid empty output when metadata is removed, and verifies limited results cannot count as a complete cached run. No real biodiversity accuracy number is claimed.
+
+### Required full test runs
+
+`.venv-core/bin/python -m pytest --ignore tests/vision` before the live-probe correction (exit 0):
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/.codex/worktrees/ecology/sarvamayam
+configfile: pytest.ini
+testpaths: tests
+plugins: platformdirs-4.16.0
+collected 134 items
+
+tests/app/test_app.py .....................                              [ 15%]
+tests/audio/test_noise_split.py ..                                       [ 17%]
+tests/audio/test_windows.py ......                                       [ 21%]
+tests/common/test_config.py ..............                               [ 32%]
+tests/data/test_make_smoke.py ......                                     [ 36%]
+tests/ecology/test_stage.py ..........                                   [ 44%]
+tests/ingest/test_ingest.py .........................                    [ 62%]
+tests/pipeline/test_run.py ..........                                    [ 70%]
+tests/split/test_brn01b_regressions.py ......                            [ 74%]
+tests/split/test_splitter.py .....                                       [ 78%]
+tests/test_contract.py s............................                     [100%]
+
+======================= 133 passed, 1 skipped in 39.74s ========================
+```
+
+Same full command after the live fix and regression, with the valid synthetic acceptance artifact present (exit 0):
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/.codex/worktrees/ecology/sarvamayam
+configfile: pytest.ini
+testpaths: tests
+plugins: platformdirs-4.16.0
+collected 135 items
+
+tests/app/test_app.py .....................                              [ 15%]
+tests/audio/test_noise_split.py ..                                       [ 17%]
+tests/audio/test_windows.py ......                                       [ 21%]
+tests/common/test_config.py ..............                               [ 31%]
+tests/data/test_make_smoke.py ......                                     [ 36%]
+tests/ecology/test_stage.py ...........                                  [ 44%]
+tests/ingest/test_ingest.py .........................                    [ 62%]
+tests/pipeline/test_run.py ..........                                    [ 70%]
+tests/split/test_brn01b_regressions.py ......                            [ 74%]
+tests/split/test_splitter.py .....                                       [ 78%]
+tests/test_contract.py .............................                     [100%]
+
+============================= 135 passed in 8.14s ==============================
+```

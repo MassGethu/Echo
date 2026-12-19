@@ -1,0 +1,24 @@
+# Coarse Western Ghats coverage; bins are half-open [lower, upper).
+lat_edges: [8.0, 11.0, 14.0]
+lon_edges: [74.5, 76.25, 78.0]
+regional_strength: 20.0
+hour_strength: 10.0
+hour_min_groups: 20
+hour_edges: [0, 6, 12, 18, 24]
+probability_floor: 1.0e-12
+species_counts: configs/reference/gbif_species_counts.csv
+class_counts: configs/reference/gbif_class_counts.csv
+own_ledger: data/ecology/own_records.csv
+own_id_keys: [record_id, gbif_id, gbifID]
+gbif_source_names: [GBIF]
+api: https://api.gbif.org/v1
+reference_ref: origin/data/nilgiris
+reference_path: configs/reference/nilgiris_species.csv
+cache: data/ecology/api_cache
+cache_max_bytes: 67108864
+request_max_bytes: 4194304
+timeout_s: 30
+workers: 4
+facet_limit: 2000
+user_agent: Canopy-Data/1.0
+manifest: configs/reference/gbif_ecology_manifest.json
