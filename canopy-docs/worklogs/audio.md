@@ -432,3 +432,7 @@ DOCS UPDATED: Audio README and this worklog.
 CONTRACT: Shared validator passed the local regional artifacts. Data owns the published combined config and source checklist. No recordings, cached responses or credentials entered Git, and no Release was created.
 
 DEPENDENCIES ADDED: none.
+
+### Verification against the merged species list
+
+Merged `origin/main` at `ba8ad04` into `audio/regional`. The checked-in `configs/reference/nilgiris_species.csv` is byte-identical to the checklist used above. Re-ran the 40-clip command with `--species-list configs/reference/nilgiris_species.csv` and the existing checkpoints. It completed all 42 bird and frog entries with the same totals: 695 clips, 27 covered species, 15 clips dated from 2025-09-01, and 15 species with zero eligible regional clips. No new recordings were needed for this verification.
