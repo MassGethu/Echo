@@ -6,6 +6,7 @@ from time import perf_counter
 
 import bioacoustics_model_zoo as bmz
 import numpy as np
+import pandas as pd
 
 
 def main() -> None:
@@ -23,10 +24,13 @@ def main() -> None:
     if providers != ["CPUExecutionProvider"]:
         raise RuntimeError(f"Expected ONNX Runtime CPU, got {providers}")
 
+    bounds = pd.MultiIndex.from_tuples(
+        [(str(args.clip), 0.0, window_seconds)],
+        names=["file", "start_time", "end_time"],
+    )
     started = perf_counter()
     embedding = model.embed(
-        [str(args.clip)],
-        split_files_into_clips=False,
+        pd.DataFrame(index=bounds),
         raise_errors=True,
         return_dfs=False,
         progress_bar=False,

@@ -12,7 +12,7 @@ HF_HOME="$PWD/models_cache/huggingface" .venv-audio/bin/python -m canopy.audio.p
   data/raw/proxy_audio/ESC-50-master/audio/1-100032-A-0.wav
 ```
 
-The first probe downloads the classifier-enabled checkpoint and labels via Bioacoustics Model Zoo. Model load and download are outside the printed timing. Use a clip that fits one model window for this check.
+The first probe downloads the classifier-enabled checkpoint and labels via Bioacoustics Model Zoo. Set `HF_HUB_DISABLE_XET=1` if the Xet transfer fails. Use `HF_HUB_OFFLINE=1` after the checkpoint and labels are cached. The probe embeds the first model window. Model load and download are outside the printed timing.
 
 `configs/proxy_audio.yaml` configures the input root, audio glob, ESC-50 metadata mapping (`category` → `label`, `src_file` → `session_id`), label policy, split grouping and future audio stage settings. The one-file probe takes its input from the command line. ESC-50 categories are sound classes, and Xeno-canto is needed for the regionally relevant species proxy.
 
