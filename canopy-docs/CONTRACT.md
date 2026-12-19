@@ -1,6 +1,6 @@
 # CONTRACT.md — Interfaces, Schemas, Layout
 
-**Contract version: 1.2** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+**Contract version: 1.3** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
 
 Everything here is binding. If code and this file disagree, the code is wrong.
 
@@ -20,6 +20,7 @@ Everything here is binding. If code and this file disagree, the code is wrong.
 │   ├── smoke.yaml               # tiny dataset, must run end-to-end in < 5 min
 │   ├── proxy_audio.yaml         # public audio proxy
 │   ├── proxy_image.yaml         # public image proxy
+│   ├── nilgiris.yaml  smartwilds.yaml  soundscape.yaml   # regional, linked, field audio   [Data]
 │   ├── organiser.yaml           # written at the Fog
 │   └── splits/<dataset_id>_splits.csv   # committed split assignment (small)
 ├── canopy/                      # python package
@@ -68,6 +69,8 @@ python -m canopy.pipeline.run --config configs/<name>.yaml \
 - Every stage is **idempotent**: skips if its outputs exist and are newer than its inputs, unless `--force`.
 - Every stage can also run standalone: `python -m canopy.<module>.stage --config <cfg>`.
 - `--limit N` processes at most N observations per modality (for quick tests).
+- Every stage reads its config with `canopy.common.load_config`, never raw YAML, so defaults and key names are the same everywhere. `.venv-audio`, `.venv-vision` and `.venv-core` all need pandas, pyarrow, numpy and pyyaml for this.
+- `audio`, `vision`, `ecology` and `predict` process **every readable observation in every split**, test and held-out included: producing features and predictions is not fitting. Only `evaluate` may compute results from `test` and `holdout_test` (`EVALUATION.md` §3).
 - Each stage writes `artifacts/<dataset_id>/logs/<stage>.json` with `{started, finished, seconds, n_in, n_out, warnings[]}`.
 - Dashboard: `streamlit run app/main.py -- --dataset <dataset_id>`.
 
@@ -122,6 +125,7 @@ split:                              # see EVALUATION.md
   holdout_val_species: auto         # list or auto
   holdout_test_species: auto        # list or auto
   holdout_min_units: 20
+  holdout_species_per_set: 2        # species in each of holdout_val and holdout_test
   fractions: {train: 0.6, val: 0.2, test: 0.2}
 
 audio:
