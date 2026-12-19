@@ -98,6 +98,41 @@ TIME SPENT: Not tracked.
 - Core command `.venv-core/bin/python -m pytest -p no:cacheprovider --ignore tests/vision --ignore tests/brain/test_gates.py -q` reported `140 passed in 21.04s`. The additional ignore isolates the untracked BRN-03 work from PR 10.
 - The fixture generation, Brain fit, Brain predict, and fixture validator commands above succeeded again. Fit reported `in=144 out=3 warnings=3` and predict reported `in=464 out=464 warnings=0`. The validator printed `artifacts/fixture: contract OK`. Verified three persisted floor flags and three log warnings at `0.1`.
 
+## BRN-03 / gates, upload and fusion
+
+TASK: BRN-03
+BRANCH: `brain/decide`
+STATUS: Implementation pushed for review. The full-suite acceptance check is blocked by one app assertion outside Brain's edit scope.
+WHAT CHANGED: `decide.py` fits validation gates and emits one traced verdict per unit and available scoring space. `infer.py` uses the shared probe scorer and decision builder against read-only reference artifacts. `fuse.py` emits a single-source row per observation and applies existing ecological priors when available.
+HOW TO RUN: Run `.venv-core/bin/python -m canopy.brain.decide --config <config>` after predict, followed by `.venv-core/bin/python -m canopy.brain.fuse --config <config>`. Upload callers use `canopy.brain.infer.decide_upload(reference, upload)`.
+OUTPUTS: `models/thresholds.json`, `decisions.parquet`, and `fused.parquet`. Uploads also get `predictions.parquet`.
+CHOICES: Fitting selects val and holdout_val in the split read, then reads only those observations' prediction and unit evidence. Batch inference consumes existing predictions without test labels or test split assignments. Missing validation or required evidence yields ambiguity. Empty detections yield noise. Ecology adjusts confidence by a bounded log prior without changing the gate category.
+
+Fixture thresholds below are rounded to six decimals. They verify fitting mechanics using the shared synthetic artifact fixture and synthetic audio noise probabilities. They are not real-data performance claims.
+
+| Space | val / holdout_val units | Quality minimum | Noise low / high | Top probability minimum | Margin minimum | Known / unfamiliar kNN cutoff |
+|---|---:|---:|---:|---:|---:|---:|
+| BioCLIP | 16 / 20 | 0.405671 | unused | 0.634051 | 0.959576 | 0.707988 / 0.707988 |
+| DINOv2 | 16 / 20 | 0.405671 | unused | 0.653044 | 0.961582 | 0.686036 / 0.686036 |
+| Perch | 32 / 40 | 0.405089 | 0.1 / 0.9 | 0.984623 | 0.999971 | 0.525256 / 0.525256 |
+
+The image counts are 12 known, 4 noise, and 20 unfamiliar units per space. Audio counts are 24 known, 8 noise, and 40 unfamiliar windows. The fixture fit generated 464 predictions and 484 decisions. The copied-vector upload fixture checked a known val and a held-out val example, reference neighbour IDs, single-source fusion, and unchanged file hashes and mtimes under reference.
+
+TESTS:
+
+- `.venv-core/bin/python -m pytest -q -p no:cacheprovider tests/brain/test_decide.py tests/brain/test_gates.py` → `12 passed in 3.23s` at step 1.
+- First combined upload check hit an import-name collision with `tests/app/test_upload.py`. Renamed the Brain test to `test_brain_upload.py`. The subsequent combined check produced `1 failed, 34 passed`, with only the app's old placeholder assertion failing.
+- `.venv-core/bin/python -m pytest -q --ignore tests/vision` → `1 failed, 173 passed, 2 warnings in 26.35s`. The only failing test, `tests/app/test_upload.py::test_photo_from_upload_to_evidence`, expects “has not been built yet.” With the Brain module present and the app fixture untrained, `canopy.pipeline.infer` says “has not been trained on this dataset yet.” Both cache warnings reflect the local sandbox.
+- `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --available` → `Available stages finished; artifacts match the contract.` Ingest and split handled 32 rows. The audio and vision environments were absent, so the Brain smoke stages produced empty tables and no fitted thresholds.
+
+NOT TESTED: Real embedding quality, live upload workers using downloaded weights, or dedicated degraded-validation fixtures.
+REVIEW FIRST: Validation-only reads in `decide.py` and reference path protection in `infer.py`.
+DOCS UPDATED: Brain module README and this entry.
+CONTRACT: Fixture and smoke artifact checks passed. The uploaded inference reads no upload split table.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: Integrator needs to update the obsolete app assertion. The requested “Cases the docs left open” subsection was absent from the merged brief.
+TIME SPENT: Not tracked.
+
 ## BRN-02, 20 Dec 2026 02:55 IST
 
 TASK: BRN-02 / probes, calibration, and predict

@@ -67,8 +67,11 @@ def fit_thresholds(cases: Sequence[ValidationCase], max_false_acceptance: float 
     non_animal = np.array([case.evidence.detection not in (None, "animal") for case in cases])
     # Image-only spaces use the categorical detector gate. Their unused audio
     # slots span the score domain for compatibility with the threshold schema.
-    noises = _grid(noise[audio]) if audio.any() else [0.0, 1.0]
-    noise_pairs = [(lo, hi) for lo, hi in product(noises, repeat=2) if lo <= hi]
+    if audio.any():
+        noises = _grid(noise[audio])
+        noise_pairs = [(lo, hi) for lo, hi in product(noises, repeat=2) if lo <= hi]
+    else:
+        noise_pairs = [(0.0, 1.0)]
     distances = _grid(distance)
     distance_pairs = [(known, unknown) for known, unknown in product(distances, repeat=2) if known <= unknown]
 

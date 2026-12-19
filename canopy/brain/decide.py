@@ -4,13 +4,13 @@ from collections import Counter, defaultdict
 from dataclasses import asdict
 import json
 
-import pandas as pd
 import pyarrow.parquet as pq
 
 from canopy.common import Config, is_fresh, load_config, read_json, read_table, stage_parser, stage_run
 from canopy.common import table_path, utc_now, write_json, write_table
 
 from .gates import Evidence, Thresholds, Verdict, classify
+from .ecology import load_ecology
 from .thresholds import ValidationCase, fit_thresholds
 
 
@@ -50,6 +50,7 @@ def unit_evidence(config: Config, predictions: list[dict], ids: list[str] | None
 def decision_rows(config: Config, predictions: list[dict], thresholds: dict) -> list[dict]:
     """Score each unit and space with fitted thresholds and explicit missing-evidence paths."""
     rows = []
+    ecology = load_ecology(config)
     for kind, unit, prediction, evidence in unit_evidence(config, predictions):
         space = prediction.get("space", unit.get("model", "detector"))
         fitted = thresholds.get(space)
@@ -69,6 +70,8 @@ def decision_rows(config: Config, predictions: list[dict], thresholds: dict) -> 
             for gate in _GATES if gate not in {item["gate"] for item in verdict.trace}
         ]
         species = prediction.get("probe_top_labels", [])[:1] if verdict.category == "KNOWN" else []
+        context = ecology.get((unit["obs_id"], species[0].casefold())) if species else None
+        plausibility = context.plausibility if context else None
         # Confidence is a support score. Zero represents a verdict without a
         # numeric support signal, which §7.8 cannot represent as null.
         confidence = 0.0
@@ -83,9 +86,11 @@ def decision_rows(config: Config, predictions: list[dict], thresholds: dict) -> 
             "gate_trace_json": json.dumps(trace, allow_nan=False),
             "score_breakdown_json": json.dumps({
                 "probe": evidence.top_prob, "distance": evidence.knn_dist, "quality": evidence.quality,
-                "noise": evidence.noise_prob, "ecology": None,
+                "noise": evidence.noise_prob, "ecology": plausibility,
             }, allow_nan=False),
-            "eco_plausibility": None, "eco_flag": "no_data", "reason": verdict.reason,
+            "eco_plausibility": plausibility,
+            "eco_flag": ("unexpected" if context.relative_log_prior < 0 else "consistent") if context else "no_data",
+            "reason": verdict.reason,
         })
     return rows
 
@@ -142,7 +147,7 @@ def run(config: Config, force: bool = False) -> None:
     target = config.artifacts / "models" / "thresholds.json"
     decisions = table_path(config, "decisions")
     inputs = [config.path, __file__, *[
-        table_path(config, name) for name in ("splits", "predictions", "audio_windows", "image_dets")
+        table_path(config, name) for name in ("splits", "predictions", "audio_windows", "image_dets", "eco_scores")
     ]]
     if not force and is_fresh([target, decisions], inputs):
         return
