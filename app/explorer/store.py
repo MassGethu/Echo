@@ -11,6 +11,7 @@ import pandas as pd
 from django.conf import settings
 
 from canopy.common import Config, ConfigError, load_config, read_json
+from canopy.pipeline import infer
 
 # Which stage writes each file, for pages that are waiting for it.
 WRITTEN_BY = {
@@ -41,14 +42,20 @@ def records(frame: pd.DataFrame) -> list[dict]:
 class Dataset:
     """Artifacts of one dataset. Every accessor returns None while the file does not exist."""
 
-    def __init__(self, cfg: Config):
+    def __init__(self, cfg: Config, reference: Dataset | None = None):
         self.cfg = cfg
-        self.id = cfg.dataset_id
+        self.reference = reference  # for an uploaded file: the dataset it is compared with
+        self.id = f"{reference.id}~{cfg.dataset_id}" if reference else cfg.dataset_id
+
+    @property
+    def home(self) -> Dataset:
+        """The dataset the page menu belongs to."""
+        return self.reference or self
 
     @property
     def is_sample(self) -> bool:
         """True if the decisions are made up to develop the app."""
-        return (self.cfg.artifacts / "FIXTURE.json").exists()
+        return (self.home.cfg.artifacts / "FIXTURE.json").exists()
 
     def file(self, name: str) -> Any:
         path = self.cfg.artifacts / name
@@ -103,7 +110,16 @@ class Dataset:
         row = rows[0]
         for key in ("gate_trace_json", "score_breakdown_json"):
             row[key.removesuffix("_json")] = json.loads(row[key]) if row.get(key) else None
+        row["guesses"] = self._pretrained(row)
         return row
+
+    def _pretrained(self, unit: dict) -> dict:
+        """What the ready-made models say, before anything we fitted."""
+        table = self.file("audio_windows.parquet" if unit["unit_type"] == "audio" else "image_dets.parquet")
+        row = records(table[table["unit_id"] == unit["unit_id"]])[0]
+        names = zip(row["pt_top_labels"], row["pt_top_scores"]) if row["pt_top_labels"] is not None else []
+        return {"noise": row.get("noise_prob"), "detected": row.get("det_category"), "detection": row.get("det_conf"),
+                "names": [{"name": n, "score": s} for n, s in names][:3]}
 
     def nearest(self, unit_id: str, space: str | None) -> list[str]:
         """The closest labelled examples the decision was compared with."""
@@ -127,5 +143,10 @@ def configs() -> dict[str, Config]:
 
 
 def open_dataset(dataset_id: str) -> Dataset | None:
-    cfg = configs().get(dataset_id)
-    return Dataset(cfg) if cfg else None
+    """A dataset by id, or one uploaded file by ``<dataset_id>~<upload_id>``."""
+    found = configs()
+    if dataset_id in found:
+        return Dataset(found[dataset_id])
+    parent, _, upload_id = dataset_id.rpartition("~")
+    upload = infer.open_upload(found[parent], upload_id) if parent in found else None
+    return Dataset(upload, Dataset(found[parent])) if upload else None

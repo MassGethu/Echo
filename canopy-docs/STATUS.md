@@ -2,12 +2,12 @@
 
 Updated by the manager at every checkpoint. Agents may append only inside their own role section.
 
-**Contract version:** 1.4 (20 Dec 00:15: stage module names fixed, trial runs kept apart, see CONTRACT §3; 1.3, 19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
+**Contract version:** 1.5 (20 Dec 03:20: an upload is a dataset of one file, judged by `decide_upload`, see CONTRACT §8; 1.4, 20 Dec 00:15: stage module names fixed, trial runs kept apart, see CONTRACT §3; 1.3, 19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
 **Phase:** A, Foundation. Gate: Sun 20 Dec 13:00
 **Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
 **Current tag on main:** none
 **Smoke on main:** set merged; ingest, profile and split pass. Full run waits for the model stages
-**Last updated:** 20 Dec 02:35 IST by manager
+**Last updated:** 20 Dec 03:20 IST by manager
 
 ## Roles
 
@@ -28,8 +28,10 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 
 ## Integrator
 - Done: INT-02 ingest and profile; INT-03 pipeline (full smoke run waits for split and model stages); design board (D-032)
-- Current: INT-05 app. Four pages work on made-up sample decisions; not yet seen with real ones
-- Next: INT-04 inference API and upload to verdict, waiting for model stages
+- Done: INT-04 up to the decision. A photo can be uploaded, the real detector runs, and the page shows what it found
+- Waiting: the verdict itself needs `decide_upload` (BRN-03, CONTRACT §8). Recordings need `.venv-audio` on the demo laptop
+- Current: INT-05 app. The other pages work on made-up sample decisions; not yet seen with real ones
+- To review: `brain/probes`, `data/ecology`, `audio/ci`
 
 ## Data
 - Done: DAT-01 smoke set (merged)
@@ -37,14 +39,13 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Next: DAT-03 linked and field data
 
 ## Audio
-- Done: AUD-01, AUD-02, AUD-03 (merged)
-- Returned: PR 6 (`audio/review-fixes`), one fault to fix; see AUD-03b in `tasks/audio.md`. The split is ready, so real noise-gate numbers are no longer blocked
-- Also: GitHub Actions, under the rules in D-033
+- Done: AUD-01, AUD-02, AUD-03, AUD-03b (merged, PR 6)
+- In review: GitHub Actions (`audio/ci`), under the rules in D-033
 - Next: AUD-04 regional and field audio
 
 ## Vision
 - Done: 1,200 Caltech images, 240 of them empty
-- Partial: VIS-01b and VIS-02 (merged through PR 4 and PR 7). The code and fixture tests are ready; no model has run on a real image
+- Partial: VIS-01b and VIS-02 (merged through PR 4 and PR 7). The code and fixture tests are ready; the manager has run the detector on a few smoke photos on a Mac, about 0.15 s each once loaded, not measured as accuracy
 - Current: model weights, being handed over outside Git; then the benchmark, the 20-image look and the `val` counts
 - Next: VIS-03 embeddings
 

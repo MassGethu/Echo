@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 
 from canopy.common.schemas import CATEGORIES
 
-from . import media, store
+from . import media, store, uploads
 from .models import CaseAction
 
 SPACE_NAMES = {"perch": "Sound", "birdnet": "Sound", "audio_ssl": "Sound, adapted",
@@ -111,7 +111,8 @@ def inspector(request, dataset_id: str, unit_id: str | None = None):
 def _evidence(data: store.Dataset, units, unit: dict) -> dict:
     """Everything the evidence card shows for one unit."""
     obs = data.observation(unit["obs_id"]) or {}
-    context = {"obs": obs, "has_file": bool(obs and data.media_path(obs)),
+    context = {"undecided": uploads.progress(data.cfg).get("undecided") if data.reference else None,
+               "obs": obs, "has_file": bool(obs and data.media_path(obs)),
                "category_name": CATEGORY_NAMES.get(unit.get("category"))}
     if unit["unit_type"] == "audio" and obs.get("duration_s"):
         first, last = media.span(obs["duration_s"], unit["start_s"], unit["end_s"])
@@ -134,8 +135,10 @@ def _evidence(data: store.Dataset, units, unit: dict) -> dict:
         scores = {k: float(v) for k, v in unit["score_breakdown"].items() if v is not None}
         top = max((abs(v) for v in scores.values()), default=1) or 1
         context["scores"] = [{"name": k, "value": v, "size": 100 * abs(v) / top} for k, v in scores.items()]
-    known = {u["unit_id"]: u for u in store.records(units[units["unit_id"].isin(data.nearest(unit["unit_id"], unit.get("space")))])}
-    context["nearest"] = [{**u, "label": (data.observation(u["obs_id"]) or {}).get("label")} for u in known.values()]
+    pool = data.reference.units() if data.reference else units  # an upload is compared with its dataset
+    closest = pool[pool["unit_id"].isin(data.nearest(unit["unit_id"], unit.get("space")))]
+    context["nearest"] = [{**u, "label": (data.home.observation(u["obs_id"]) or {}).get("label")}
+                          for u in store.records(closest)]
     return context
 
 
@@ -210,6 +213,36 @@ def evaluation(request, dataset_id: str):
                                            "n": e.get("n"), "notes": e.get("notes"), "rows": rows,
                                            "baseline_name": (baseline.get("name") or "").replace("_", " ")})
     return _page(request, "evaluation", data, "evaluation", **context)
+
+
+# --- one uploaded file ---
+
+def upload(request, dataset_id: str):
+    """Choose a file, or send it."""
+    data = _dataset(dataset_id).home
+    error = None
+    if request.method == "POST":
+        try:
+            return redirect("upload_result", data.id, uploads.receive(data.cfg, request.FILES.get("file")))
+        except uploads.InferError as problem:
+            error = str(problem)
+    else:
+        uploads.warm_up(data.cfg)
+    page = _page(request, "upload", data, "upload", error=error, recent=uploads.recent(data.cfg),
+                 accept=",".join(uploads.SUFFIXES), max_mb=uploads.MAX_MB)
+    page.status_code = 400 if error else 200
+    return page
+
+
+def upload_result(request, dataset_id: str, upload_id: str):
+    """Progress until the file is judged, then its most telling sound or photo."""
+    data = _dataset(f"{dataset_id}~{upload_id}")
+    status = uploads.progress(data.cfg)
+    if "json" in request.GET:
+        return JsonResponse({"state": status["state"], "step": status.get("step")})
+    if status["state"] == "done":
+        return redirect("unit", data.id, uploads.headline(data))
+    return _page(request, "upload_wait", data, "upload", status=status, steps=uploads.STEPS)
 
 
 # --- media: always looked up by unit id, never by a path from the browser ---

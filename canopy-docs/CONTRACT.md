@@ -1,6 +1,6 @@
 # CONTRACT.md — Interfaces, Schemas, Layout
 
-**Contract version: 1.4** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+**Contract version: 1.5** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
 
 Everything here is binding. If code and this file disagree, the code is wrong.
 
@@ -362,6 +362,18 @@ Runs after `split` and is fitted on `train` known species only. One row per obse
 `canopy.pipeline.infer.infer_file(path: str, dataset_id: str) -> dict` returns a dict shaped like one `decisions.parquet` row per unit plus `{"obs": {...}, "units": [...], "fused": {...}}`. Uses fitted models from `artifacts/<dataset_id>/models/`. Must not write to the main artifact tables (writes to `artifacts/<ds>/adhoc/`).
 
 The app runs in `.venv-core`, which has no Perch or PyTorch. `infer_file` therefore sends model work to one long-running worker process in `.venv-audio` and one in `.venv-vision`, so models load once. The app never imports model code.
+
+An upload is stored as a dataset of one file, `artifacts/<ds>/adhoc/<upload_id>/`, with its own `config.yaml`. The model stages then write the ordinary tables (§7) there.
+
+Brain provides the decision for it, in `.venv-core`:
+
+`canopy.brain.infer.decide_upload(reference: Config, upload: Config) -> None`
+
+- `reference` is the dataset with the fitted models; `upload` is the dataset of one file, with `observations` and `audio_windows` or `image_dets` plus embeddings already written.
+- It writes `predictions`, `decisions` and `fused` for `upload`, using the probes, prototypes, kNN vectors and thresholds of `reference`. It never fits anything and never writes to `reference`.
+- `nearest_unit_ids` are units of `reference`. The upload has no `splits.parquet`, so nothing may need one.
+
+Until that module and `models/thresholds.json` exist, the app shows what was measured and says that no decision was made.
 
 ---
 

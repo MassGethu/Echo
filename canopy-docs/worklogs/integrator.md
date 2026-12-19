@@ -110,3 +110,23 @@ DEPENDENCIES ADDED: django==5.2.20
 KNOWN ISSUES / RISKS: the map redraws every contour in the browser; check speed on the first large dataset.
 
 Addition, 20 Dec: four fonts bundled in `app/explorer/static/explorer/fonts/` (176 KB with licences, SIL Open Font Licence, from Google Fonts). Alegreya Sans and Alegreya everywhere; Familjen Grotesk and Sometype Mono on the Inspector. Checked that no page requests anything from outside.
+
+## INT-04 Upload and single-file inference, 20 Dec 03:20 IST
+
+TASK: INT-04, and the upload page of INT-05
+BRANCH: integrator/pipeline
+STATUS: partial. Photos work up to the decision; there is no verdict until BRN-03
+WHAT CHANGED: `canopy/pipeline/infer.py`, `canopy/pipeline/worker.py`, `stages.model_env`, `app/explorer/uploads.py`, `views.upload`, `views.upload_result`, `upload.html`, `upload_wait.html`, `upload.js`, tests; contract 1.5, D-034
+HOW IT WORKS: `new_upload` stores the file as a dataset of one file; `run_upload` runs ingest, sends the models' part to a `Worker` process, then calls `decide_upload` if it exists. `status.json` holds the progress.
+CHOICES:
+  The worker runs the ordinary `canopy.audio.stage` and `canopy.vision.stage`, with their model loader remembered, so an upload and the dataset are measured the same way.
+  A worker that crashes or hangs is replaced at the next file. Workers are offline, so an upload never starts a download.
+  Model files are looked for in `models_cache/torch` and `models_cache/huggingface` unless TORCH_HOME or HF_HOME is set.
+FIXED: boxes were applied to the stored photo, but vision writes them for the upright photo. Rotated phone photos had the wrong crop.
+RESULTS: real MegaDetector V6 on smoke photos on this Mac: 0.16 to 0.17 s per photo from file to result, 9 s for the first one. The very first run after installing took 162 s, while macOS checked the new libraries; open the upload page once before the demo
+TESTS: `.venv-core/bin/python -m pytest -q --ignore tests/vision`, 155 passed; `.venv-vision/bin/python -m pytest -q tests/vision`, 5 passed. By hand at desktop width and 390 px: a photo through the form, and a recording that is refused with the reason
+NOT TESTED: a recording through the real Perch model; a real verdict; large files; Windows
+REVIEW FIRST: `infer.run_upload`, `infer.Worker.ask`, `worker.serve`
+CONTRACT: 1.5
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: uploads are kept in `artifacts/<ds>/adhoc/` until someone deletes the folder.

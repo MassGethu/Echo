@@ -24,6 +24,8 @@ Review of PR 6 (20 Dec 01:15): **returned, not merged.** The file-matching fix, 
 2. The two missing-role cases above are still not done.
 - ACCEPTANCE: a test where `_prepare` raises for one recording and `fit.run` still finishes; the existing partial-input test still passes.
 
+Merged 20 Dec 03:20: both points are fixed; tests and smoke pass.
+
 ## GitHub Actions (D-033)
 - The repository and its Actions logs are public. Keys only as repository secrets, never printed. `permissions: contents: read`, triggers `push` and `pull_request`, never `pull_request_target`.
 - The test job: Python 3.11, `requirements-core.txt`, `python -m pytest -q --ignore tests/vision`, then the smoke run with `--available`. No model downloads in this job.
