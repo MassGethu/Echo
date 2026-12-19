@@ -7,7 +7,7 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 **Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
 **Current tag on main:** none
 **Smoke on main:** set merged; ingest, profile and split pass. Full run waits for the model stages
-**Last updated:** 20 Dec 01:15 IST by manager
+**Last updated:** 20 Dec 02:35 IST by manager
 
 ## Roles
 
@@ -43,9 +43,10 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Next: AUD-04 regional and field audio
 
 ## Vision
-- Partial: VIS-01, VIS-01b (merged through PR 4; environment ready, 705 of 1,200 images, no model has run)
-- Current: model weights, being handed over outside Git; then the benchmark
-- Next: VIS-02 detections and crops
+- Done: 1,200 Caltech images, 240 of them empty
+- Partial: VIS-01b and VIS-02 (merged through PR 4 and PR 7). The code and fixture tests are ready; no model has run on a real image
+- Current: model weights, being handed over outside Git; then the benchmark, the 20-image look and the `val` counts
+- Next: VIS-03 embeddings
 
 ## Brain
 - Done: BRN-01 split stage with all fixes (BRN-01c merged). Splits may now be used for training
