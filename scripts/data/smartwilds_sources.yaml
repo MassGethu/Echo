@@ -1,0 +1,44 @@
+repository: ABC-Center/smartwilds_metadata
+revision: 4aa375975186c7045e82ab61f11acfbc110e6ae6
+release_build: '2026-10-22; camera and merged tables updated 2026-11-08'
+root: data/raw/smartwilds_metadata/4aa375975186c7045e82ab61f11acfbc110e6ae6
+output: data/raw/smartwilds_tw06_plan
+site: TW06
+timezone: America/New_York
+time_window_s: 300
+media_cap_bytes: 5000000000
+groups_per_category: 20
+seed: 42
+campaigns:
+- thewilds_20250630_20250703
+- thewilds_20250804_20250828
+columns:
+  image_time: corrected_timestamp
+  image_campaign: dataset
+  image_device: camera_id
+  audio_date: recording_date
+  audio_time: recording_time
+  audio_device: deploymentID
+  path: release_path
+paths:
+  images: smartwilds-camera-traps/data/images.csv
+  camera_manifest: smartwilds-camera-traps/media_manifest.csv
+  audio: smartwilds-bioacoustics/data/recordings.csv
+  audio_manifest: smartwilds-bioacoustics/media_manifest.csv
+  audio_events: smartwilds-bioacoustics/data/events.csv
+  camera_events: smartwilds-camera-traps/data/events.csv
+base_url: https://huggingface.co
+metadata_cap_bytes: 300000000
+timeout_s: 45
+user_agent: Canopy-Data/1.0
+license: CC0-1.0
+author: SmartWilds metadata curators
+documentation:
+- README.md
+- smartwilds/metadata/DEFECT_INVENTORY.md
+- smartwilds-camera-traps/README.md
+- smartwilds-camera-traps/metadata/DATA_DICTIONARY.md
+- smartwilds-camera-traps/metadata/deployments.csv
+- smartwilds-bioacoustics/README.md
+- smartwilds-bioacoustics/metadata/DATA_DICTIONARY.md
+- smartwilds-bioacoustics/metadata/deployments.csv

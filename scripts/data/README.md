@@ -45,3 +45,10 @@ Sara Beery, Grant Van Horn and Pietro Perona, CDLA Permissive. No media may be
 committed. The ingest/profile pipeline is verified. Full model-pipeline runtime and actual
 grouped split assignment remain untested; the Brain split stage is not present
 in this checkout.
+
+DAT-03: `python -m scripts.data.smartwilds --fetch-tables` retrieves only pinned
+corrected metadata and writes a deterministic TW06 media proposal under data/.
+It never downloads media. The 5 GB cap, fixed time slots, coordinate discrepancy,
+review table and unimplemented Kenya timed-label proposal are documented in
+[SMARTWILDS.md](SMARTWILDS.md). Resolve the location discrepancy and inspect five
+groups before enabling linked fusion.

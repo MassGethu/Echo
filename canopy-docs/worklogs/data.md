@@ -768,3 +768,20 @@ canopy-docs/worklogs/data.md:748: trailing whitespace.
 ```
 Removed display-only trailing whitespace from captured table headings.
 Final `git diff --check` and `git diff --cached --check`: passed, no output.
+
+TASK: DAT-03 / TW06 corrected tables and download proposal
+BRANCH: data/smartwilds
+STATUS: partial
+WHAT CHANGED: scripts/data/smartwilds.py and smartwilds_sources.yaml pin corrected metadata and produce availability groups with a bounded media proposal; configs/reference/smartwilds_tw06_summary.csv stores aggregate results; SMARTWILDS.md records limits and Kenya mapping proposal.
+HOW TO RUN: .venv-core/bin/python -m scripts.data.smartwilds --fetch-tables (fetches metadata only); .venv-core/bin/python -m scripts.data.smartwilds (executed against locally downloaded, SHA-1-verified pinned tables).
+OUTPUTS: data/raw/smartwilds_tw06_plan/{groups.csv,proposal_groups.csv,proposal_media.json,summary.json}; 8,352 fixed five-minute campaign slots, 80 proposed groups, 1,146 proposed files. Raw tables and plans ignored, not committed.
+CHOICES: Pinned ABC-Center/smartwilds_metadata revision 4aa375975186c7045e82ab61f11acfbc110e6ae6 (release build 2026-10-22; camera/merged update 2026-11-08). Corrected camera clocks, published coordinates, America/New_York local clocks converted to UTC, site code + campaign, fixed half-open 300-second slots. Use file start/capture times only; do not guess WAV duration or widen the window. Neither is no listed media, not confirmed absence. Source bounds are inclusive campaign dates, including possible downtime.
+RESULTS: Both-modality site/time candidates 123; audio only 427; camera only 1,619; neither 6,183. June has zero both-modality candidates. Proposal has 20 per category and 4,256,880,228 bytes, below the 5,000,000,000-byte cap; full inventory 116,272,775,933 bytes; unknown file sizes 0. All 40,907 CT04 images have medium clock confidence; CT05 has 84 high. Excluded 35 non-released-recording audio inventory rows. August camera/recorder published coordinates differ by 997.6368520849999 m, so zero VERIFIED linked groups (fewer than 20); candidates remain provisional pending manager review.
+TESTS: .venv-core/bin/python -m pytest -q tests/data/test_smartwilds.py tests/test_contract.py => 33 passed in 2.47s. .venv-core/bin/python -m pytest -q --ignore tests/vision => 161 passed in 18.31s. git diff --check passed. Real planner ran twice successfully.
+NOT TESTED: Media availability/download/decoding, five human-inspected groups, true individual linkage, Kenya label conversion or metrics. No media downloaded.
+REVIEW FIRST: SMARTWILDS.md table and coordinate blocker; proposal_groups.csv local artifact; proposed Kenya window-level sidecar semantics.
+DOCS UPDATED: scripts/data/README.md, scripts/data/SMARTWILDS.md; public function docstrings.
+CONTRACT: compliant tables-only work; proposed Kenya multi-label sidecar needs manager decision before implementation.
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: Published location disagreement and reconstructed camera clocks prevent verified linkage. Manifest inclusion is not proof of public media release. BirdNET/most camera labels are model evidence, not ground truth. Kenya labels are call centres and incomplete for faint calls; recommend centre-in-window species sets, keeping unannotated windows unlabelled, after model-defined window/hop are known. No conversion yet.
+TIME SPENT: not measured
