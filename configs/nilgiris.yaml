@@ -107,3 +107,25 @@ split:
   - source_file
   - obs_id
   holdout_species_per_set: 10
+  holdout_val_species:
+  - Ardeola grayii
+  - Copsychus saularis
+  - Duttaphrynus melanostictus
+  - Eudynamys scolopaceus
+  - Macaca radiata
+  - Macaca silenus
+  - Pavo cristatus
+  - Polypedates occidentalis
+  - Psilopogon viridis
+  - Ratufa indica
+  holdout_test_species:
+  - Cuon alpinus
+  - Herpestes vitticollis
+  - Leptocoma zeylonica
+  - Orthotomus sutorius
+  - Passer domesticus
+  - Pycnonotus cafer
+  - Raorchestes signatus
+  - Spilopelia chinensis
+  - Sus scrofa
+  - Uperodon triangularis

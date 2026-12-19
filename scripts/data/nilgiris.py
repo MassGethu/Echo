@@ -456,6 +456,10 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
               'evaluation':{'unseen_after':settings['recent_after']},
               'split':{'group_priority':settings['group_priority'],
                        'holdout_species_per_set':4 if len(taxa)==30 else 10}}
+    # The approved lists apply only to the complete reference set.
+    if len(taxa) == 60:
+        for key in ('holdout_val_species', 'holdout_test_species'):
+            config['split'][key] = settings[key]
     Path(settings['config']).write_text(yaml.safe_dump(config, sort_keys=False))
     load_config(settings['config'])
     coverage = []

@@ -1821,3 +1821,20 @@ Audit output (exit 1):
   "errors": []
 }
 ```
+
+TASK: DAT-02 / approved explicit holdouts and handoff
+BRANCH: data/nilgiris
+STATUS: done
+WHAT CHANGED: Merged origin/main without rebasing; configs/nilgiris.yaml and scripts/data/nilgiris_sources.yaml carry the manager-approved lists. scripts/data/nilgiris.py preserves them on full rebuild; tests/data/test_nilgiris.py checks generated values. Committed generated split assignment.
+HOW TO RUN: .venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split
+OUTPUTS: artifacts/nilgiris_v1/{observations.parquet,profile.json,profile.md,splits.parquet,splits_summary.json}; configs/splits/nilgiris_v1_splits.csv; 4,563 observation/split rows.
+CHOICES: Metadata-only manager-approved disjoint sets avoid the unfinished automatic search; initial 30-species handoff retains automatic selection. Accepted 13 photo shortages remain in NILGIRIS.md; licence and observer restrictions unchanged.
+RESULTS: ingest 4,563 rows, 2 exact duplicates; split disjoint, no warnings, 124 mixed-group companions excluded. Train known images 1,191 / 40 species; audio 65 / 9 species. No recognition metrics computed.
+TESTS: .venv-core/bin/python -m canopy.common nilgiris_v1 => contract OK. .venv-core/bin/python -m pytest -q --ignore tests/vision => 174 passed in 12.16s. git diff --check => passed.
+NOT TESTED: Model inference, expert species identification, full real-data rebuild/download.
+REVIEW FIRST: explicit holdouts and generated split.
+DOCS UPDATED: scripts/data/README.md; shortages retained in scripts/data/NILGIRIS.md.
+CONTRACT: compliant
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: Rare-species and recent-photo shortages accepted; proxy source/domain limitations still apply.
+TIME SPENT: not measured

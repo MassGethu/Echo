@@ -68,3 +68,12 @@ with session_id. The rebuilt 215 recordings form 162 wildlife audio groups; nine
 audio species satisfy the current 20-recording/three-group holdout eligibility.
 The real automatic split attempt stalled in exhaustive holdout selection and was
 interrupted; ingest/profile pass, but no completed split is claimed.
+
+DAT-02 handoff: the full 60-species rebuild uses the manager-approved explicit
+holdout lists in nilgiris_sources.yaml; the initial 30-species handoff still uses
+automatic selection. Run
+`.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split`
+then `.venv-core/bin/python -m canopy.common nilgiris_v1`.
+The validated split has 4,563 rows, disjoint heldouts, 1,191 train photos
+(40 known species) and 65 train wildlife recordings (9 known species).
+The 13 accepted photo shortages remain documented in NILGIRIS.md.

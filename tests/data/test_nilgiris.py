@@ -83,6 +83,7 @@ def test_audio_handoff_joins_sourced_alias_without_fabricating_metadata(tmp_path
                     noise_smoke_manifest=str(noise_manifest),noise_smoke_root=str(tmp_path))
     taxa=[{'scientific_name':'Fixture canonical name','source_names':'["Fixture source name"]',
            'recording_count':None}]
+    taxa.extend({'scientific_name': f'Fixture species {i}', 'recording_count': None} for i in range(59))
     assemble(settings,taxa)
     with (tmp_path/'dataset'/settings['audio_table']).open() as stream:
         joined=list(csv.DictReader(stream))
@@ -91,6 +92,10 @@ def test_audio_handoff_joins_sourced_alias_without_fabricating_metadata(tmp_path
     assert joined[0]['recording_id']=='1'
     config=yaml.safe_load((tmp_path/'nilgiris.yaml').read_text())
     assert config['split']['group_priority'][0]=='session_id'
+    for key in ('holdout_val_species', 'holdout_test_species'):
+        assert config['split'][key] == settings[key]
+        assert config['split'][key] == yaml.safe_load(open('configs/nilgiris.yaml'))['split'][key]
+        assert len(config['split'][key]) == 10
     assert json.loads(joined[0]['session_id'])==['Xeno-canto','1']
     assert joined[0]['timestamp']==''
     assert joined[0]['lat']==joined[0]['lon']==''
