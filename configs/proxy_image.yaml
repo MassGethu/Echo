@@ -1,0 +1,33 @@
+dataset_id: proxy_image_v1
+root: data/raw/proxy_image
+device: cpu
+seed: 42
+
+files:
+  image_glob: ["images/**/*.jpg"]
+  label_from: table
+
+tables:
+  - path: metadata.csv
+    file_key: filename
+    columns:
+      label: species
+      timestamp: date_captured
+      site_id: location
+      session_id: seq_id
+    timezone: America/Los_Angeles
+
+labels:
+  noise_labels: [empty]
+  ignore_labels: [car, bird, rodent, insect, bat]
+
+linkage:
+  method: none
+
+vision:
+  detector: MDV6-apa-rtdetr-c
+  det_threshold: 0.2
+  classifier: bioclip2
+  ssl_model: dinov2_small
+  crop_padding: 0.1
+  top_k: 5
