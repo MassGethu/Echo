@@ -14,9 +14,10 @@ from urllib.parse import quote
 from urllib.request import urlopen
 from zipfile import ZIP_DEFLATED, ZipFile
 
-import yaml
 from PIL import Image
 from tqdm import tqdm
+
+from canopy.common import Config, load_config
 
 
 def _parse_metadata(path: Path) -> dict:
@@ -29,7 +30,7 @@ def _parse_metadata(path: Path) -> dict:
         return json.load(stream)
 
 
-def _sample(metadata: dict, config: dict, args: argparse.Namespace) -> list[dict]:
+def _sample(metadata: dict, config: Config, args: argparse.Namespace) -> list[dict]:
     table, = config["tables"]
     columns = table["columns"]
     label_col = columns["label"]
@@ -176,8 +177,8 @@ def main() -> int:
         parser.error("Provide positive worker, class and empty counts with room for each class")
     if args.image_dir.is_absolute() or ".." in args.image_dir.parts:
         parser.error("--image-dir must be inside the configured dataset root")
-    config = yaml.safe_load(args.config.read_text())
-    root = Path(config["root"])
+    config = load_config(args.config)
+    root = config.root
     table, = config["tables"]
     file_key = table["file_key"]
     empty, = config["labels"]["noise_labels"]

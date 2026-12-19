@@ -40,7 +40,8 @@ class TestLilaSample(unittest.TestCase):
             root = temporary / "sample"
             config = temporary / "sample.yaml"
             config.write_text(yaml.safe_dump({
-                "root": str(root), "seed": 42, "files": {"image_glob": ["pictures/*.jpg"]},
+                "dataset_id": "test_lila", "root": str(root), "seed": 42,
+                "files": {"image_glob": ["pictures/*.jpg"]},
                 "labels": {"noise_labels": ["blank"], "ignore_labels": []},
                 "tables": [{"path": "camera.csv", "file_key": "path",
                             "columns": {"label": "tag", "site_id": "camera", "session_id": "burst",
@@ -48,7 +49,7 @@ class TestLilaSample(unittest.TestCase):
             }))
             smoke = temporary / "smoke.zip"
             command = [
-                sys.executable, "scripts/sample_lila.py", "--config", str(config),
+                sys.executable, "-m", "scripts.sample_lila", "--config", str(config),
                 "--metadata", str(metadata), "--image-url", source.as_uri(), "--image-dir", "pictures",
                 "--count", "11", "--classes", "3", "--empty-count", "2", "--smoke-zip", str(smoke),
             ]

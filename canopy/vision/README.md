@@ -1,33 +1,53 @@
 # Vision
 
-VIS-01 prepares the Caltech Camera Traps proxy and times the three configured vision models on one real image. The sampler writes individual JPEGs and an ingest CSV under the configured root. The CPU benchmark prints model load time and median seconds per image after a warm-up.
+The Caltech Camera Traps sampler writes individual JPEGs and an ingest CSV under the configured root. The benchmark runs the configured MegaDetector, BioCLIP and DINOv2 models on one real image and reports median seconds per image after warm-up.
 
-## Run from the repository root
+## Environment and model cache
+
+Run from the repository root.
 
 ```sh
 uv venv --python 3.11 .venv-vision
-uv pip install --python .venv-vision/bin/python -r requirements-vision.txt
-mkdir -p data/raw
-curl -fL https://storage.googleapis.com/public-datasets-lila/caltechcameratraps/labels/caltech_camera_traps.json.zip \
-  -o data/raw/caltech-camera-traps-metadata.zip
-.venv-vision/bin/python scripts/sample_lila.py --config configs/proxy_image.yaml \
-  --metadata data/raw/caltech-camera-traps-metadata.zip \
-  --image-url https://storage.googleapis.com/public-datasets-lila/caltech-unzipped/cct_images \
-  --image-dir images --count 500 --classes 12 --empty-count 104 --workers 24 \
-  --smoke-zip data/raw/proxy_image-smoke.zip
-sample_image="$(find data/raw/proxy_image/images -name '*.jpg' -print -quit)"
-.venv-vision/bin/python -m canopy.vision.benchmark --config configs/proxy_image.yaml \
-  --image "$sample_image" --threads 4
-.venv-vision/bin/python -m pytest tests/test_contract.py
-.venv-vision/bin/python -m pytest tests/vision
+UV_HTTP_TIMEOUT=900 UV_CONCURRENT_DOWNLOADS=2 uv pip install --python .venv-vision/bin/python -r requirements-vision.txt
+export TORCH_HOME="$PWD/models_cache/torch" HF_HOME="$PWD/models_cache/huggingface"
+export HF_HUB_DOWNLOAD_TIMEOUT=900
+mkdir -p "$TORCH_HOME/hub/checkpoints"
+checkpoint="$TORCH_HOME/hub/checkpoints/MDV6-apa-rtdetr-c.pth"
+curl -fL -C - 'https://zenodo.org/records/15398270/files/MDV6-apa-rtdetr-c.pth?download=1' -o "$checkpoint.partial" &&
+  mv "$checkpoint.partial" "$checkpoint"
+backbone="$TORCH_HOME/hub/checkpoints/ResNet18_vd_pretrained_from_paddle.pth"
+curl -fL -C - https://github.com/lyuwenyu/storage/releases/download/v0.1/ResNet18_vd_pretrained_from_paddle.pth -o "$backbone.partial" &&
+  mv "$backbone.partial" "$backbone"
+.venv-vision/bin/hf download facebook/dinov2-small config.json preprocessor_config.json model.safetensors
+.venv-vision/bin/hf download imageomics/bioclip-2 open_clip_config.json open_clip_model.safetensors
 ```
 
-For the full proxy target use `--count 1200 --empty-count 240` with a fresh dataset root in the config. Re-running the same sample reuses validated JPEGs and retries missing files. The ZIP is for the Integrator and contains a separate image CSV, three wildlife classes, two empty frames, an intentional duplicate, an unreadable fixture and a missing timestamp. The smoke split roles are assigned downstream.
+For offline handoff, copy the finished detector and backbone checkpoints and the two Hugging Face model cache directories, including their blobs, snapshots and refs. Set the same cache environment variables before testing.
 
-`root`, `seed`, `files.image_glob`, `tables`, and `labels` control the sample and CSV mapping. Caltech's `seq_id` maps to `session_id` and `location` to `site_id`. The dataset has local capture timestamps without offsets. The proxy config uses `America/Los_Angeles` and preserves the original strings. The benchmark uses `vision.detector`, `vision.det_threshold`, `vision.classifier` and `vision.ssl_model`. Set `TORCH_HOME` and `HF_HOME` to relocate the weight caches.
+```sh
+sample_image="$(find data/raw/proxy_image/images -name '*.jpg' -print -quit)"
+.venv-vision/bin/python -m canopy.vision.benchmark --config configs/proxy_image.yaml --image "$sample_image" --threads 4 --device cpu
+.venv-vision/bin/python -m canopy.vision.benchmark --config configs/proxy_image.yaml --image "$sample_image" --threads 4 --device mps
+.venv-vision/bin/python -m canopy.vision.benchmark --config configs/proxy_image.yaml --image "$sample_image" --threads 4 --device cpu --offline
+.venv-vision/bin/python -m pytest tests/test_contract.py tests/vision
+```
 
-The sample retains one frame per class and sequence and excludes frames with multiple distinct class labels. The benchmark measures single-image preprocessing and inference on CPU, with BioCLIP 2 and DINOv2-small run as image encoders. Use stage benchmarks for batch throughput.
+Use `--device mps` on an Apple system with MPS available. GPU timings synchronize after each image. The benchmark reads `vision.detector`, `vision.det_threshold`, `vision.classifier` and `vision.ssl_model`. It measures image preprocessing and inference, with BioCLIP and DINOv2 run as image encoders.
 
-Caltech Camera Traps is distributed under CDLA-Permissive. Credit Sara Beery, Grant Van Horn and Pietro Perona, *Recognition in Terra Incognita* (ECCV 2018). [LILA dataset and attribution](https://lila.science/datasets/caltech-camera-traps)
+## Proxy images
 
-Model licences are Apache-2.0 for MDV6-apa-rtdetr-c and DINOv2-small, and MIT for BioCLIP 2 and the optional MDV6-mit-yolov9-c detector. [MegaDetector model zoo](https://microsoft.github.io/MegaDetector/model_zoo/) · [BioCLIP 2](https://huggingface.co/imageomics/bioclip-2) · [DINOv2-small](https://huggingface.co/facebook/dinov2-small)
+```sh
+mkdir -p data/raw
+curl -fL https://storage.googleapis.com/public-datasets-lila/caltechcameratraps/labels/caltech_camera_traps.json.zip -o data/raw/caltech-camera-traps-metadata.zip
+.venv-vision/bin/python -m scripts.sample_lila --config configs/proxy_image.yaml \
+  --metadata data/raw/caltech-camera-traps-metadata.zip \
+  --image-url https://lilawildlife.blob.core.windows.net/lila-wildlife/caltech-unzipped/cct_images \
+  --image-dir images --count 1200 --classes 12 --empty-count 240 --workers 12 \
+  --smoke-zip data/raw/proxy_image-smoke.zip
+```
+
+The run reuses validated JPEGs from the same selection. `root`, `seed`, `files.image_glob`, `tables` and `labels` control sampling and CSV metadata. Caltech `seq_id` maps to `session_id` and `location` to `site_id`. Capture times lack offsets. The config uses `America/Los_Angeles` and preserves the original strings. The smoke ZIP includes two empty frames, a duplicate, an unreadable image and a missing timestamp.
+
+Caltech Camera Traps uses CDLA-Permissive. Credit Sara Beery, Grant Van Horn and Pietro Perona, *Recognition in Terra Incognita* (ECCV 2018). [LILA dataset](https://lila.science/datasets/caltech-camera-traps)
+
+MDV6-apa-rtdetr-c and DINOv2-small use Apache-2.0. BioCLIP 2, BioCLIP v1 and MDV6-mit-yolov9-c use MIT. [MegaDetector](https://microsoft.github.io/MegaDetector/model_zoo/) · [BioCLIP 2](https://huggingface.co/imageomics/bioclip-2) · [BioCLIP v1](https://huggingface.co/imageomics/bioclip) · [DINOv2-small](https://huggingface.co/facebook/dinov2-small)
