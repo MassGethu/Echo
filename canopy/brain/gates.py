@@ -1,0 +1,76 @@
+"""Pure decision gates shared by threshold fitting and unit scoring."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Thresholds:
+    """Fitted thresholds for one embedding space."""
+
+    quality_min: float
+    noise_hi: float
+    noise_lo: float
+    p_min: float
+    margin_min: float
+    d_known: float
+    d_unknown: float
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """Model evidence for a single unit, with missing signals kept as null."""
+
+    quality: float | None
+    noise_prob: float | None = None
+    top_prob: float | None = None
+    margin: float | None = None
+    knn_dist: float | None = None
+    detection: str | None = None
+
+
+@dataclass
+class Verdict:
+    """The selected category, its reason, and the gates that ran."""
+
+    category: str
+    reason: str
+    trace: list[dict]
+
+
+def classify(evidence: Evidence, thresholds: Thresholds) -> Verdict:
+    """Apply the sequential gates to one unit using supplied thresholds."""
+    trace: list[dict] = []
+
+    def record(gate: str, value, threshold, passed: bool) -> bool:
+        trace.append({"gate": gate, "value": value, "threshold": threshold, "passed": passed})
+        return passed
+
+    if evidence.detection is not None:
+        if not record("animal_detection", evidence.detection, "animal", evidence.detection == "animal"):
+            return Verdict("NOISE", "No animal was detected in this unit.", trace)
+
+    quality = evidence.quality
+    if not record("quality", quality, thresholds.quality_min,
+                  quality is not None and quality >= thresholds.quality_min):
+        return Verdict("AMBIGUOUS", "Quality evidence is missing or too weak.", trace)
+
+    noise = evidence.noise_prob
+    if evidence.detection is None:
+        if record("noise_high", noise, thresholds.noise_hi, noise is not None and noise >= thresholds.noise_hi):
+            return Verdict("NOISE", "The noise score met the noise threshold.", trace)
+        if not record("biological_evidence", noise, thresholds.noise_lo,
+                      noise is not None and noise <= thresholds.noise_lo):
+            return Verdict("AMBIGUOUS", "Biological evidence is missing or uncertain.", trace)
+
+    prob, margin, distance = evidence.top_prob, evidence.margin, evidence.knn_dist
+    known_prob = record("known_probability", prob, thresholds.p_min, prob is not None and prob >= thresholds.p_min)
+    known_margin = record("known_margin", margin, thresholds.margin_min,
+                          margin is not None and margin >= thresholds.margin_min)
+    known_distance = record("known_distance", distance, thresholds.d_known,
+                            distance is not None and distance <= thresholds.d_known)
+    if known_prob and known_margin and known_distance:
+        return Verdict("KNOWN", "Probability, margin, and distance support a known match.", trace)
+    if record("unfamiliar_distance", distance, thresholds.d_unknown,
+              distance is not None and distance >= thresholds.d_unknown):
+        return Verdict("UNFAMILIAR", "Biological evidence is distant from known references.", trace)
+    return Verdict("AMBIGUOUS", "The evidence is insufficient for a known or unfamiliar match.", trace)

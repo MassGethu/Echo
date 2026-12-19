@@ -1,0 +1,51 @@
+"""BRN-03 category and trace checks using explicit fixture thresholds."""
+
+import pytest
+
+from canopy.brain.gates import Evidence, Thresholds, classify
+from canopy.brain.thresholds import ValidationCase, fit_thresholds
+
+
+@pytest.mark.parametrize(("evidence", "category"), [
+    (Evidence(0.9, 0.1, 0.9, 0.7, 0.1), "KNOWN"),
+    (Evidence(0.9, 0.1, 0.9, 0.7, 0.7), "UNFAMILIAR"),
+    (Evidence(0.9, 0.9, 0.9, 0.7, 0.1), "NOISE"),
+    (Evidence(0.1, 0.9, 0.9, 0.7, 0.1), "AMBIGUOUS"),
+    (Evidence(None, detection="empty"), "NOISE"),
+    (Evidence(0.9, 0.4, 0.9, 0.7, 0.7), "AMBIGUOUS"),
+])
+def test_category_and_trace(evidence, category):
+    thresholds = Thresholds(0.5, 0.8, 0.2, 0.7, 0.3, 0.2, 0.6)
+    verdict = classify(evidence, thresholds)
+    assert verdict.category == category
+    assert verdict.reason and verdict.trace
+    assert all(set(gate) == {"gate", "value", "threshold", "passed"} for gate in verdict.trace)
+
+
+def _validation_cases():
+    return [
+        ValidationCase(Evidence(0.9, 0.1, 0.9, 0.7, 0.1), "val", "KNOWN"),
+        ValidationCase(Evidence(0.9, 0.1, 0.9, 0.7, 0.8), "holdout_val", "UNFAMILIAR"),
+        ValidationCase(Evidence(0.9, 0.9), "val", "NOISE"),
+        ValidationCase(Evidence(0.1, 0.1), "val", "AMBIGUOUS"),
+        ValidationCase(Evidence(0.9, 0.4), "val", "AMBIGUOUS"),
+    ]
+
+
+def test_validation_fit_uses_distance_even_when_known_and_unfamiliar_scores_match():
+    cases = _validation_cases()
+    result = fit_thresholds(cases, max_false_acceptance=0)
+    assert result.holdout_false_acceptance == 0
+    assert result.macro_f1 == 1
+    assert [classify(row.evidence, result.thresholds).category for row in cases] == [
+        row.category for row in cases
+    ]
+    unfamiliar = classify(cases[1].evidence, result.thresholds)
+    assert any(gate["gate"] == "known_distance" and not gate["passed"] for gate in unfamiliar.trace)
+
+
+@pytest.mark.parametrize("split", ["train", "test", "holdout_test"])
+def test_gate_fit_rejects_non_validation_cases(split):
+    cases = _validation_cases()
+    with pytest.raises(ValueError, match="only val and holdout_val"):
+        fit_thresholds([*cases, ValidationCase(cases[0].evidence, split, "KNOWN")])
