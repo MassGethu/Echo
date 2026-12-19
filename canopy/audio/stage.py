@@ -104,7 +104,8 @@ def _predict(model, pending, top_k, dim):
     top = np.argsort(-scores, axis=1, kind="stable")[:, :top_k]
     for window, indices, logits in zip(windows, top, scores):
         window["pt_top_labels"] = classes[indices].tolist()
-        window["pt_top_scores"] = logits[indices].tolist()
+        # The independent sigmoid keeps the pretrained ranking and bounds each score.
+        window["pt_top_scores"] = np.exp(-np.logaddexp(0.0, -logits[indices])).tolist()
     return windows, embedding
 
 
@@ -143,7 +144,7 @@ def _run(config: dict, destination: Path, limit: int | None, force: bool) -> Non
     signatures = {row["obs_id"]: _signature(row, root) for row in inputs}
     if len(signatures) != len(inputs):
         raise ValueError("observations contain duplicate audio obs_id values")
-    cache_settings = [1, str(root.resolve()), model_name, hop_fraction, top_k]
+    cache_settings = [2, str(root.resolve()), model_name, hop_fraction, top_k]
 
     table_path = destination / "audio_windows.parquet"
     embedding_path = destination / "embeddings/perch.npy"
