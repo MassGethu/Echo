@@ -1,46 +1,48 @@
-# Data tasks
+# Data tasks (Aadarsh's Codex)
 
-Owns: `scripts/data/`, `canopy/ecology`, `configs/reference/`, `configs/smoke.yaml`, `configs/proxy_xc.yaml`, `configs/drill.yaml`, `tests/data/`, `tests/ecology/`.
+Owns: `scripts/data/`, `canopy/ecology`, `configs/reference/`, `configs/{smoke,nilgiris,smartwilds,soundscape,drill}.yaml`, `tests/data/`, `tests/ecology/`.
 
-Purpose: give the team more and harder data than it would otherwise have, and make organiser data usable within minutes at the Fog. ESC-50 stays with Audio and the LILA proxy set stays with Vision; do not repeat those full downloads.
+Purpose: data nobody else on the team has time for, which turns a general demo into a Nilgiris one and makes real multimodal fusion testable. Sources are in DATA §2.6. Task numbers changed on 19 Dec 23:30; the old DAT-02 and DAT-03 are now DAT-05.
 
-## Starting prompt
-```
-Run git pull on main first. You are the Data agent for Canopy. Read canopy-docs/AGENTS.md, then in canopy-docs/ read CONTEXT.md, CONTRACT.md, DATA.md, FOG_RUNBOOK.md, STATUS.md, section 2 of REFERENCES.md, and tasks/data.md.
-Do DAT-01 only, on branch data/smoke, and finish by 19:30 IST. Other roles test against the smoke set, so a small correct set matters more than variety.
-Use only real public files whose licence allows this use, and record source and licence for each. Never invent species labels, dates or locations. Deliberately broken files must be listed in the manifest.
-Edit only what the Data role owns. If a source needs an account or API key, stop and ask me; keep keys in .env.
-Run the acceptance commands and commit in small steps under my git identity with no AI co-author trailers. Never commit data files.
-Document the work as AGENTS.md section 7 requires: append the report to canopy-docs/worklogs/data.md and update scripts/data/README.md. Undocumented work will not be reviewed.
-Push the branch, then wait for me to say "DAT-02".
-```
+Rules for every task: scripts resume after a failed download, cap the total size, write a manifest (file, source URL, licence, author, SHA-1), and never guess a label, date or place. Identify requests with a generic user agent, never a personal name or email.
 
-## DAT-01 Smoke dataset (60 min, due 19:30)
+## DAT-01 Smoke set (Phase A, first, about 45 min)
 - READ: DATA §2.4, CONTRACT §4.
-- OUTPUTS: `scripts/data/make_smoke.py`, `data/smoke/`, `configs/smoke.yaml`, `data/smoke/manifest.csv` (file, source, licence, purpose).
-- Contents exactly as DATA §2.4. Audio and Vision are already picking smoke clips and images (AUD-01, VIS-01): ask Aryan and Prachi for their files and use them. Until they arrive, use a few individual ESC-50 clips and LILA images. Do not ask them to redo or change anything.
-- ACCEPTANCE: the script rebuilds the set from scratch; `load_config("configs/smoke.yaml")` from `canopy.common` passes once INT-01 is merged; counts match DATA §2.4.
-- Share `data/smoke/` with everyone as a zip.
+- Ask Aryan and Prachi for their smoke zips and combine them. Otherwise rebuild with `scripts/sample_esc50_smoke.py` and `scripts/sample_lila.py`.
+- OUTPUTS: `scripts/data/make_smoke.py`, `data/smoke/` with manifest, `configs/smoke.yaml`.
+- The automatic held-out choice needs several species with 3 or more sessions each. Within the 40-file limit, set `holdout_min_units` low in this config and say so.
+- ACCEPTANCE: rebuilds from scratch; `load_config` passes; contents match DATA §2.4.
 
-## DAT-02 Fog intake assistant (75 min, due 20:45)
-- READ: FOG_RUNBOOK, CONTRACT §4, DATA §3–§5.
-- OUTPUTS: `scripts/data/suggest_config.py`, which scans an unknown folder and writes a draft config plus a short report: file types, tables, likely file key, label, time, site and session columns, label vocabulary, likely noise labels, possible links between audio and images.
-- Suggestions carry the evidence (match rate, examples). Anything uncertain is left null with a note; a human confirms it. Also write the SHA-1 manifest the runbook asks for.
-- ACCEPTANCE: on ESC-50 and on the smoke set it finds the correct file key and label column without hints; it never modifies the input folder.
+## DAT-02 Nilgiris reference set (Phase A into B)
+- READ: DATA §2.2, §2.6; CONTRACT §4, §7.1.
+1. `configs/reference/nilgiris_species.csv`: 25–30 species that live in the Nilgiris, mixed birds, mammals and frogs, with scientific and common name, genus, family, order, class, GBIF key, and photo and recording counts. Prefer species with both. Include Nilgiri langur, Nilgiri tahr and lion-tailed macaque. Start from Aryan's 13 species.
+2. About 60 openly licensed photos per species from GBIF, at most 3 per observer, with date, coordinates, observer, licence and record id. Skip specimens, tracks, droppings and drawings where the record says so.
+3. `configs/nilgiris.yaml`, joining photos with Aryan's recordings. Group by observer and date for photos, recording id for audio. Set `linkage: none`.
+- ACCEPTANCE: 20 random photos opened and checked by a person; licences present for every file; no file over the cap; ingest runs once INT-02 merges.
+- Start the download before you sleep. Share the folder with Prachi.
 
-## DAT-03 Messy drill dataset (60 min, due 21:45)
-- READ: CONTEXT §2 (dataset environment), DATA §3.
-- OUTPUTS: `scripts/data/make_drill.py`, `data/drill/`, `configs/drill.yaml`, `data/drill/expected.json`.
-- Rearrange real proxy files into a different layout: split tables, other column names, mixed date formats, missing values, conflicting labels, duplicates, wrong extensions, corrupt files, class imbalance. Record every injected fault in `expected.json`.
-- This is an ingestion test. Its numbers are never reported as results, and audio and images are not presented as linked.
-- ACCEPTANCE: ingestion results match `expected.json`; used for the 00:30 new-dataset drill.
+## DAT-03 Linked and field data (Phase B)
+- READ: DATA §2.6, §4; CONTEXT §8.
+- SmartWilds: use the published tables to find cameras and recorders at the same site and time, then download only matching media, up to 5 GB. Start with TW06. Include times with audio only, camera only and neither, so it is not all easy cases.
+- Some published coordinates and clocks were corrected later; use the corrected tables and record which version.
+- Kenya soundscapes: download, pick 8–10 hours by recording, convert labels to `configs/soundscape.yaml`. Agree with the manager how timed labels map to windows before converting; the current contract has one label per file.
+- ACCEPTANCE: a table of link groups by modality; five groups opened and checked by Aadarsh; a source column separates human labels from model labels.
+- FALLBACK: if fewer than 20 groups have both modalities, report it. Do not loosen the time window to raise the count.
 
-## DAT-04 Western Ghats species and ecology (120 min, due 23:45)
-- READ: DATA §2.2, CONTEXT §8, CONTRACT §7.12.
-- OUTPUTS: Xeno-canto subset script and `configs/proxy_xc.yaml` (10–15 Nilgiris-plausible species, with metadata); `configs/reference/taxonomy.csv` with a source per row; `canopy/ecology/stage.py` writing `eco_scores.parquet`.
-- Aryan was asked to request the Xeno-canto API key in AUD-01: check with them first. If they have already started the subset, build on it. Hand the finished subset to Audio for embedding.
-- ACCEPTANCE: the prior uses `train` labels only, with smoothing; observations without metadata get no rows; contract test passes.
-- FALLBACK: without Xeno-canto access, build the ecology stage on LILA date and location metadata.
+## DAT-04 Ecology (Phase B)
+- READ: CONTEXT §8, CONTRACT §7.12, DATA §2.6.
+- OUTPUTS: `canopy/ecology/stage.py` writing `eco_scores.parquet`; small GBIF count tables by month and grid cell in `configs/reference/`.
+- Score a species by its share of all records of its class in the same month and cell, smoothed towards the regional share. This reduces observer bias. Add hour only where enough records have a time.
+- External GBIF counts may include the very photos in our set. Remove our own record ids from the counts.
+- ACCEPTANCE: a test shows an unexpected place lowers plausibility but cannot change the category on its own; no metadata gives no rows; contract check passes.
 
-## Optional: linked data (only if everything above is done)
-A small SmartWilds subset for an honest linked-fusion test (DATA §2.5). Check size and licence first.
+## DAT-05 Drill set and config assistant (Phase C)
+- READ: DATA §3–§5, FOG_RUNBOOK.
+- `make_drill.py`: rearrange real files into a messy layout (split tables, odd column names, mixed dates, missing values, conflicting labels, duplicates, wrong extensions, corrupt files) with every fault listed in `expected.json`. Never reported as results.
+- `suggest_config.py`: scan an unknown folder and draft a config with evidence for each guess; uncertain fields stay null. This prepares us for an organiser dataset at any time.
+- ACCEPTANCE: ingestion matches `expected.json`; the assistant finds file key and label columns on ESC-50, Caltech and the drill set without hints.
+
+## DAT-06 Independent audit (Phase C)
+- Recompute five headline numbers from the artifacts without using `canopy/evaluation`, and look for leakage: groups, observers or near-identical files across splits.
+- Hand-check 50 random decisions and all top 10 cases. List every one that looks wrong, with file names.
+- Write `canopy-docs/CREDITS.md` with every dataset and model, its licence and its citation.

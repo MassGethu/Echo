@@ -2,10 +2,12 @@
 
 Updated by the manager at every checkpoint. Agents may append only inside their own role section.
 
-**Contract version:** 1.2 (19 Dec 18:28: `eco_scores.parquet` and `ecology` stage added, nulls for empty images defined). Earlier: 1.1 (19 Dec 18:18: docs layout, worklogs, detector default, audio loader; artifact schemas unchanged)
-**Current tag on main:** —
-**Smoke on main:** not yet run (no code yet)
-**Last updated:** 19 Dec 18:28 IST by manager
+**Contract version:** 1.3 (19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
+**Phase:** A, Foundation. Gate: Sun 20 Dec 13:00
+**Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
+**Current tag on main:** none
+**Smoke on main:** not yet run (ingest and pipeline not written)
+**Last updated:** 19 Dec 23:30 IST by manager
 
 ## Roles
 
@@ -19,39 +21,38 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 
 ## Checkpoint log
 
-| Time | What works end-to-end | Red / blocked | Decisions |
+| Time | What works | Red / blocked | Decisions |
 |---|---|---|---|
-| 19 Dec 18:12 | Docs and task briefs only | Nothing blocked; ecology interface defined in contract 1.2 | D-012, D-013 |
+| 19 Dec 18:12 | Docs and task briefs only | Nothing blocked | D-012, D-013 |
+| 19 Dec 23:30 | Shared config, schemas and validator. Audio embedding, reported by Aryan on 2,000 ESC-50 and 215 regional recordings; the manager ran its unit tests, not the model | No vision model has run. Split returned for fixes. No smoke set. No ingest | D-020 to D-025 |
 
 ## Integrator
-- Current: INT-02 ingest + profile (due 20:30)
-- Next: INT-03 orchestrator + smoke (due 22:15)
-- Notes: INT-01 done. Usage in `canopy/common/README.md`. Slow venue network: set `UV_HTTP_TIMEOUT=900` for uv, and share model weights by AirDrop or USB instead of downloading them on every laptop.
+- Current: INT-02 ingest and profile
+- Next: INT-03 pipeline and smoke
 
 ## Data
-- Current: DAT-01 smoke set (due 19:30)
-- Next: DAT-02 Fog intake assistant (due 20:45)
-- Notes:
+- Current: DAT-01 smoke set
+- Next: DAT-02 Nilgiris reference set
 
 ## Audio
-- Current: AUD-01 env, model, data (due 19:15)
-- Next: AUD-02 windows + embeddings (due 21:00)
-- Notes:
+- Done: AUD-01, AUD-02 (merged)
+- Current: AUD-03, fixing test-split embedding first
+- Next: AUD-04 regional and field audio
 
 ## Vision
-- Current: VIS-01 env, models, data (due 19:15)
-- Next: VIS-02 detections + crops (due 21:00)
-- Notes:
+- Partial: VIS-01 (merged; models not yet run, 245 of 500 images)
+- Current: VIS-01b models running
+- Next: VIS-02 detections and crops
 
 ## Brain
-- Current: BRN-01 grouped split (due 19:45)
-- Next: BRN-02 probes + predict (due 21:30)
-- Notes:
+- Returned: BRN-01
+- Current: BRN-01b split fixes on `brain/split`
+- Next: BRN-02 probes and predict
 
-## Fog challenge (verbatim, filled at 01:30)
+## Fog challenge (parked; paste verbatim if it arrives)
 
 _(paste here)_
 
 ## Demo script
 
-_(manager fills by 09:00)_
+_(manager fills in Phase D; the 7 steps are in `tasks/README.md`)_

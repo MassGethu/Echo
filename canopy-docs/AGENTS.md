@@ -1,6 +1,6 @@
 # AGENTS.md — Rules for Codex (and any coding agent)
 
-You are one of the coding agents building **Canopy**, a biodiversity discovery platform, during a 24-hour hackathon. A manager (Claude Code) assigns tasks. Speed matters, but **a working, honest, contract-compliant module beats a clever broken one**.
+You are one of the coding agents building **Canopy**, a biodiversity discovery platform, during a hackathon that ends Tuesday 22 Dec. A manager (Claude Code) assigns tasks. Speed matters, but **a working, honest, contract-compliant module beats a clever broken one**.
 
 ## 1. Before you write code
 

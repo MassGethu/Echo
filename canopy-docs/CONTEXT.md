@@ -9,22 +9,23 @@
 ## 1. Event
 
 - **Event:** Ooty Hacks 2026 — The Summit Expedition (organiser: HackHere), offline track, Ooty.
-- **Duration:** 24 h. Start **Sat 19 Dec 13:30 IST** → end **Sun 20 Dec 13:30 IST**.
-- **Mid-mission challenge ("The Fog Descends"):** released **20 Dec 01:30 IST**. Content unknown.
-  **The organisers' dataset is also expected to arrive at the Fog.** Until then we build on public proxy data.
+- **Duration:** started **Sat 19 Dec 13:30 IST**, extended to **Tue 22 Dec, morning** (exact time to be confirmed).
+- **Mid-mission challenge ("The Fog Descends") and organiser dataset:** parked (D-020). We build on public data and do not wait for either. If they arrive, follow `FOG_RUNBOOK.md`.
 - **Team:** 4 people. Tools: 4× Codex (one per person), 1× Claude Code (manager).
 - **Evaluation is software only.** Hardware earns nothing.
 - **Judging (general):** problem understanding, innovation, technical implementation, functionality, practicality, impact, presentation/demo, mid-mission challenge performance.
 
-### Fixed clock (IST)
+### Clock (IST, provisional)
 
-| Time | Milestone |
+| Time | Gate |
 |---|---|
-| ~18:00 Sat | Docs committed, tasks begin |
-| 01:30 Sun | **Fog + organiser dataset.** `v1-prefog` tag must exist before this |
-| 11:00 Sun | **Feature freeze.** Bug fixes only after this |
-| ~13:15 Sun | Submission |
-| 13:30 Sun | Hackathon ends |
+| Sun 20 Dec 13:00 | A. Foundation: smoke runs from ingest to predict |
+| Sun 20 Dec 23:00 | B. Loop closed: every stage end to end, first `eval.json` |
+| Mon 21 Dec 16:00 | C. Proof: all experiments and demo steps work |
+| Mon 21 Dec 22:00 | D. Feature freeze |
+| Tue 22 Dec, morning | Submission |
+
+Details: `tasks/README.md`.
 
 ---
 
@@ -41,7 +42,7 @@ Build a biodiversity discovery platform that analyses **wildlife audio**, **came
 Must integrate: multimodal AI, acoustic signal processing, self-supervised learning, open-set recognition, unsupervised clustering, explainable AI.
 
 ### Dataset environment (as announced)
-Wildlife audio, environmental noise audio, camera-trap images, species reference/taxonomy, acoustic features, ecological/environmental metadata. Expect: incomplete records, inconsistent formats, unlabelled observations, class imbalance, misleading environmental signals. **Structure, size and cross-modal linkage are unknown until the Fog.**
+Wildlife audio, environmental noise audio, camera-trap images, species reference/taxonomy, acoustic features, ecological/environmental metadata. Expect: incomplete records, inconsistent formats, unlabelled observations, class imbalance, misleading environmental signals. **Structure, size and cross-modal linkage are unknown until the organisers release it.**
 
 ### Mandatory requirements (abbreviated; all must be visibly covered)
 - **A. Data:** audio + image + tabular ingestion; missing values; duplicates; inconsistent annotations; feature extraction; integrate ecological info across sources.
