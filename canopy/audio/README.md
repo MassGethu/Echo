@@ -26,3 +26,36 @@ The first probe downloads the classifier-enabled checkpoint and labels via Bioac
 ```
 
 The fixture contains dog and rooster clips for known-class candidates, frog for a holdout candidate, rain and wind for noise, a duplicate, and an unreadable clip with no metadata. The Integrator owns the smoke config and split assignment. Keep the clips and ZIP local. ESC-50 is by Karol J. Piczak, licensed CC BY-NC 3.0. [ESC-50 repository](https://github.com/karolpiczak/ESC-50)
+
+## Window stage
+
+Run after ingestion has written `artifacts/<dataset_id>/observations.parquet`.
+
+```sh
+HF_HOME="$PWD/models_cache/huggingface" HF_HUB_OFFLINE=1 \
+  .venv-audio/bin/python -m canopy.audio.stage --config configs/proxy_audio.yaml --limit 20
+```
+
+Omit `--limit` for the full input. Use `--force` to rebuild embeddings. The stage reads `dataset_id`, `root`, `device`, `audio.model`, `audio.hop_fraction` and `audio.top_k`. It writes `audio_windows.parquet`, raw float32 `embeddings/perch.npy`, `embeddings/perch.json` and `logs/audio.json`. Unchanged inputs reuse cached windows. Decode failures appear in the log. When split assignments exist, evaluation-only recordings are left for the evaluator.
+
+Perch sample rate, window length and embedding width come from the loaded model. The stage resamples the mono waveform once, center-pads short windows and applies the model's normalization. It records RMS, clipping and an energy-contrast SNR estimate on the original mono samples. The quality score is a heuristic. Pretrained top scores are raw logits. Noise probabilities and SSL rows are populated by later tasks.
+
+While ingestion is unavailable, the Audio fixture can generate matching observations from the proxy metadata. Run this before the stage, with `--include-corrupt` to exercise decode failure handling.
+
+```sh
+.venv-audio/bin/python tests/audio/make_observations.py --config configs/proxy_audio.yaml
+```
+
+## Regional audio
+
+Use the ignored `.env` with `XENO_CANTO_API_KEY`. The downloader records the contributor, original URL, license and acquisition metadata alongside the local audio. The optional config it generates adds the subset to ESC-50 under a separate artifact dataset ID.
+
+```sh
+.venv-audio/bin/python scripts/download_xeno_canto.py \
+  --output data/raw/proxy_audio/ESC-50-master/xeno_canto \
+  --box 8,73,20,78 --per-species 20 \
+  --base-config configs/proxy_audio.yaml --output-config data/proxy_audio_xc.yaml \
+  'Psilopogon viridis' 'Pycnonotus jocosus' 'Dicrurus macrocercus'
+```
+
+Pass the desired scientific names. Use `--additional-subset` for another downloaded directory under the same proxy root. Use `data/proxy_audio_xc.yaml` in the fixture and stage commands to run the combined proxy. [Xeno-canto API](https://xeno-canto.org/explore/api)
