@@ -10,8 +10,11 @@ Rules for every task: scripts resume after a failed download, cap the total size
 - READ: DATA §2.4, CONTRACT §4.
 - Ask Aryan and Prachi for their smoke zips and combine them. Otherwise rebuild with `scripts/sample_esc50_smoke.py` and `scripts/sample_lila.py`.
 - OUTPUTS: `scripts/data/make_smoke.py`, `data/smoke/` with manifest, `configs/smoke.yaml`.
-- The automatic held-out choice needs several species with 3 or more sessions each. Within the 40-file limit, set `holdout_min_units` low in this config and say so.
-- ACCEPTANCE: rebuilds from scratch; `load_config` passes; contents match DATA §2.4.
+- **Your proposal of 19 Dec is approved (D-031).** Per modality: four animal species with one file from each of three sessions, `holdout_species_per_set: 1`, and a low `holdout_min_units`. That leaves two known species. Audio also needs noise clips from three different sources, so the noise gate can be fitted and checked.
+- Do not wait for teammates' zips and do not download whole datasets. Fetch only the chosen files: ESC-50 clips one by one from its GitHub repository, Caltech images one by one as `scripts/sample_lila.py` does. You may write your own selection in `scripts/data/`; leave the samplers alone.
+- Audio and images are unrelated here: `linkage.method: none`.
+- `.gitignore` no longer hides `scripts/data/` and `tests/data/`.
+- ACCEPTANCE: rebuilds from scratch; contents match DATA §2.4; `python -m canopy.pipeline.run --config configs/smoke.yaml --stages ingest,profile` finishes; `profile.md` shows the unreadable file, the duplicate and the missing metadata.
 
 ## DAT-02 Nilgiris reference set (Phase A into B)
 - READ: DATA §2.2, §2.6; CONTRACT §4, §7.1.

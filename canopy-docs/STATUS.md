@@ -7,7 +7,7 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 **Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
 **Current tag on main:** none
 **Smoke on main:** not yet run (pipeline works; no smoke set yet)
-**Last updated:** 20 Dec 00:15 IST by manager
+**Last updated:** 20 Dec 00:30 IST by manager
 
 ## Roles
 
@@ -32,7 +32,7 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Next: INT-05 app
 
 ## Data
-- Current: DAT-01 smoke set
+- Current: DAT-01 smoke set (was blocked by the brief; unblocked 20 Dec 00:30, D-031)
 - Next: DAT-02 Nilgiris reference set
 
 ## Audio
