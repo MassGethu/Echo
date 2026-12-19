@@ -10,3 +10,9 @@ soundfile==0.14.0
 librosa==0.11.0
 pillow==13.0.0
 openpyxl==3.1.5
+# canopy.brain, and the noise gate tests
+scikit-learn==1.9.1
+joblib==1.6.0
+tqdm==4.70.2
+# app
+django==5.2.20

@@ -2,12 +2,12 @@
 
 Updated by the manager at every checkpoint. Agents may append only inside their own role section.
 
-**Contract version:** 1.3 (19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
+**Contract version:** 1.4 (20 Dec 00:15: stage module names fixed, trial runs kept apart, see CONTRACT §3; 1.3, 19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
 **Phase:** A, Foundation. Gate: Sun 20 Dec 13:00
 **Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
 **Current tag on main:** none
-**Smoke on main:** not yet run (ingest works; pipeline not written, no smoke set)
-**Last updated:** 19 Dec 23:50 IST by manager
+**Smoke on main:** set merged; ingest and profile pass. Full run waits for split and the model stages
+**Last updated:** 20 Dec 00:35 IST by manager
 
 ## Roles
 
@@ -27,17 +27,18 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 | 19 Dec 23:30 | Shared config, schemas and validator. Audio embedding, reported by Aryan on 2,000 ESC-50 and 215 regional recordings; the manager ran its unit tests, not the model | No vision model has run. Split returned for fixes. No smoke set. No ingest | D-020 to D-025 |
 
 ## Integrator
-- Done: INT-02 ingest and profile
-- Current: INT-03 pipeline and smoke
-- Next: INT-04 inference API and design board
+- Done: INT-02 ingest and profile; INT-03 pipeline (full smoke run waits for split and model stages); design board (D-032)
+- Current: INT-05 app. Four pages work on made-up sample decisions; not yet seen with real ones
+- Next: INT-04 inference API and upload to verdict, waiting for model stages
 
 ## Data
-- Current: DAT-01 smoke set
-- Next: DAT-02 Nilgiris reference set
+- Done: DAT-01 smoke set (merged)
+- Current: DAT-02 Nilgiris reference set
+- Next: DAT-03 linked and field data
 
 ## Audio
-- Done: AUD-01, AUD-02 (merged)
-- Current: AUD-03, fixing test-split embedding first
+- Done: AUD-01, AUD-02, AUD-03 (merged)
+- Current: AUD-03b, small; real noise-gate numbers wait for BRN-01b
 - Next: AUD-04 regional and field audio
 
 ## Vision
@@ -46,8 +47,8 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Next: VIS-02 detections and crops
 
 ## Brain
-- Returned: BRN-01
-- Current: BRN-01b split fixes on `brain/split`
+- Returned: BRN-01; BRN-01b reviewed at `b43db8a`, most fixes work, four left
+- Current: BRN-01c, the four fixes in `tasks/brain.md`, on `brain/split`
 - Next: BRN-02 probes and predict
 
 ## Fog challenge (parked; paste verbatim if it arrives)

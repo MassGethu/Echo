@@ -10,14 +10,18 @@ Rules for every task: scripts resume after a failed download, cap the total size
 - READ: DATA §2.4, CONTRACT §4.
 - Ask Aryan and Prachi for their smoke zips and combine them. Otherwise rebuild with `scripts/sample_esc50_smoke.py` and `scripts/sample_lila.py`.
 - OUTPUTS: `scripts/data/make_smoke.py`, `data/smoke/` with manifest, `configs/smoke.yaml`.
-- The automatic held-out choice needs several species with 3 or more sessions each. Within the 40-file limit, set `holdout_min_units` low in this config and say so.
-- ACCEPTANCE: rebuilds from scratch; `load_config` passes; contents match DATA §2.4.
+- **Your proposal of 19 Dec is approved (D-031).** Per modality: four animal species with one file from each of three sessions, `holdout_species_per_set: 1`, and a low `holdout_min_units`. That leaves two known species. Audio also needs noise clips from three different sources, so the noise gate can be fitted and checked.
+- Do not wait for teammates' zips and do not download whole datasets. Fetch only the chosen files: ESC-50 clips one by one from its GitHub repository, Caltech images one by one as `scripts/sample_lila.py` does. You may write your own selection in `scripts/data/`; leave the samplers alone.
+- Audio and images are unrelated here: `linkage.method: none`.
+- `.gitignore` no longer hides `scripts/data/` and `tests/data/`.
+- ACCEPTANCE: rebuilds from scratch; contents match DATA §2.4; `python -m canopy.pipeline.run --config configs/smoke.yaml --stages ingest,profile` finishes; `profile.md` shows the unreadable file, the duplicate and the missing metadata.
 
 ## DAT-02 Nilgiris reference set (Phase A into B)
 - READ: DATA §2.2, §2.6; CONTRACT §4, §7.1.
 1. `configs/reference/nilgiris_species.csv`: 60 species that live in the Nilgiris, mixed birds, mammals and frogs, with scientific and common name, genus, family, order, class, GBIF key, and photo and recording counts. Prefer species with both. Include Nilgiri langur, Nilgiri tahr and lion-tailed macaque. Start from Aryan's 13 species. **Finish and hand over the first 30 before adding the rest**, so nobody waits.
 2. About 60 openly licensed photos per species from GBIF, at least 20 of them dated on or after 2025-09-01 where they exist (DATA §2.6), at most 3 per observer, with date, coordinates, observer, licence and record id. Skip specimens, tracks, droppings and drawings where the record says so.
 3. `configs/nilgiris.yaml`, joining photos with Aryan's recordings. Group by observer and date for photos, recording id for audio. Set `linkage.method: none`, `evaluation.unseen_after: 2025-09-01`, and `split.holdout_species_per_set: 10` (4 while there are only 30 species).
+4. The audio noise gate needs noise examples. Add the ESC-50 clips whose labels are in `noise_labels`, as separate rows with their own `source` column. Say in the README that noise and wildlife come from different sources, so the gate may partly learn the source (D-029).
 - ACCEPTANCE: 20 random photos opened and checked by a person; licences present for every file; a table of recent and older files per species and modality; ingest runs once INT-02 merges.
 - Start the download before you sleep. Share the folder with Prachi.
 

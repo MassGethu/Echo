@@ -69,3 +69,42 @@ REVIEW FIRST: `linkage.by_site_time`, `tables.FileIndex.find`, `values.timestamp
 CONTRACT: 1.3, two notes clarified in §7.1 (table rows are readable; date-only hours are not real)
 DEPENDENCIES ADDED: soundfile==0.14.0, librosa==0.11.0, pillow==13.0.0, openpyxl==3.1.5
 KNOWN ISSUES / RISKS: `tests/audio/make_observations.py` can be retired by Audio once they switch to this stage.
+
+## INT-03 Pipeline, and review of AUD-03, 20 Dec 2026 00:15 IST
+
+TASK: INT-03; AUD-03 review
+BRANCH: integrator/pipeline
+STATUS: partial. The runner is done; the smoke run waits for DAT-01, and most later stages do not exist yet
+WHAT CHANGED: `canopy/pipeline/` (stages, run), `tests/pipeline/`, `requirements-core.txt`, `.gitignore`; merged `audio/noise-gate`; contract 1.4; D-029, D-030
+HOW TO RUN: see `canopy/pipeline/README.md`
+CHOICES:
+  Trial runs use a derived dataset id: `--limit` in the real folder would have replaced full embeddings.
+  Each step's tables are checked right after it runs, so the stage at fault is named.
+  Missing stages stop a normal run before any work; `--available` skips them.
+RESULTS: in a throwaway copy with `brain/split` added, on 320 generated WAVs in the ESC-50 layout: ingest, profile and split ran, a second run skipped all three, a 20-file trial stayed in its own folder, and missing stages were named with their owner.
+TESTS: `.venv-core/bin/python -m pytest -q --ignore tests/vision`
+NOT TESTED: any stage in `.venv-audio` or `.venv-vision` (not installed on this Mac); Windows; the real smoke set
+AUD-03 REVIEW: merged. Test rows are embedded and only train rows reach `fit`, both proven by tests that pass here. The manager did not run Perch. Returned as AUD-03b: `fit` fails on datasets without noise labels.
+REVIEW FIRST: `run.run`, `run.trial_config`
+CONTRACT: 1.4
+DEPENDENCIES ADDED: scikit-learn==1.9.1, joblib==1.6.0, tqdm==4.70.2 in `.venv-core`
+KNOWN ISSUES / RISKS: `brain/split` still refuses `--limit`; harmless here because only ingest receives it.
+
+## INT-05 App skeleton, 20 Dec 2026 00:35 IST
+
+TASK: INT-05, first part
+BRANCH: integrator/pipeline
+STATUS: partial. Overview, Inspector, Discovery map and Evaluation work; upload to verdict is not built
+WHAT CHANGED: `app/`, `tests/app/`, `configs/sample.yaml`, `requirements-core.txt`; D-032
+HOW TO RUN: see `app/README.md`
+CHOICES:
+  Sample decisions are made up on real smoke files, marked by `FIXTURE.json` and a red notice. The sample has no `eval.json`, so no invented number can be quoted.
+  A decision on a case stores its unit ids, because case ids can change when clustering is rerun.
+  Undo keeps the row and stamps `undone_at`, so the history stays complete.
+RESULTS: pages answered in under 0.1 s on this Mac with 159 sample units
+TESTS: `.venv-core/bin/python -m pytest -q --ignore tests/vision`, 113 passed. Checked by hand in the browser at 1366 and 390 px: confirm, undo, playback, map click
+NOT TESTED: real decisions, clusters or cases; datasets with thousands of units; Windows; Firefox and Safari
+REVIEW FIRST: `store.Dataset`, `views.decide_case`, `static/explorer/map.js`
+CONTRACT: unchanged, 1.4
+DEPENDENCIES ADDED: django==5.2.20
+KNOWN ISSUES / RISKS: the map redraws every contour in the browser; check speed on the first large dataset.

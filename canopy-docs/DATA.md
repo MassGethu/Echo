@@ -32,7 +32,7 @@ Keep proxy data small enough to embed on a laptop in < 1 h per modality. Downloa
 - Use: detection, multiple animals, empty-image false triggers, known/held-out species, degradation tests.
 
 ### 2.4 Smoke dataset
-`data/smoke/` — ≤ 20 audio + ≤ 20 images + a small CSV, drawn from the proxies, with at least: 2 known species per modality, 1 held-out species, 2 noise clips, 2 empty images, 1 unreadable file, 1 duplicate file, 1 row with missing metadata. `configs/smoke.yaml` must run end-to-end in < 5 min. This is our regression test.
+`data/smoke/` — ≤ 20 audio + ≤ 20 images + a small CSV, drawn from the proxies, with at least: 2 known species per modality, 1 held-out species per held-out set, 3 noise clips from different sources, 2 empty images, 1 unreadable file, 1 duplicate file, 1 row with missing metadata. `configs/smoke.yaml` must run end-to-end in < 5 min. This is our regression test.
 
 ### 2.5 Optional linked data: SmartWilds
 Public audio and camera-trap data joined by location and time (`REFERENCES.md` §2). Use a small subset to test linked fusion honestly, only if P0 is on time and bandwidth allows. Now planned: DAT-03.

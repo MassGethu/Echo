@@ -1,0 +1,47 @@
+# Smoke data preparation (DAT-01)
+
+Build a small regression dataset from real ESC-50 audio and Caltech Camera Traps
+images. Run from the repository root with the core environment:
+
+```sh
+SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -m scripts.data.make_smoke
+.venv-core/bin/python -m scripts.data.make_smoke --verify-only
+.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --stages ingest,profile
+.venv-core/bin/python -m canopy.common smoke
+.venv-core/bin/python -m pytest tests/data tests/test_contract.py
+```
+
+Inputs: public metadata, attribution and individual media URLs in
+`scripts/data/smoke_sources.yaml`. This source config controls selection labels,
+column mappings, group counts, URLs, timeout, generic user agent, cache and a
+100 MiB total cache/media cap. The shared `load_config` validates
+`configs/smoke.yaml`; its root, seed, table mappings, globs, noise labels and split
+settings are used by the builder/ingest. Change sources only with provenance.
+
+Outputs (gitignored): `data/smoke/audio/`, `images/`, `metadata.csv` and
+`manifest.json`. Four animal categories per modality have three distinct source
+sessions each; three rain clips and three empty frames provide noise. One extra
+audio copy, an intentionally unreadable JPEG and one explicitly removed empty
+frame timestamp exercise ingestion. The manifest records URLs, licences, source
+metadata/attribution hashes, per-file SHA-1/bytes, authors and fault provenance.
+ESC-50 authors/original licences come from its LICENSE; unavailable per-image
+authors stay null. Dates and locations remain source values or null.
+
+Dog is the explicit validation holdout and cow the explicit test holdout in both
+modalities. This retains cat/sheep in audio and coyote/deer in images as known
+categories. `holdout_species_per_set: 1` and `holdout_min_units: 3` are smoke-only
+settings; these category labels are not a scientific taxonomy. Modalities remain
+unlinked. No model accuracy claim is made from this tiny set.
+
+Downloads retry and reuse completed cached files after failure; partial files are
+never published as complete cache entries. Re-running reconstructs outputs from
+the cache. `--output /private/tmp/canopy-smoke-rebuild` builds into a fresh folder
+for comparison; `--sources <yaml>` can select an empty cache for a cold download.
+Use a dedicated output folder: unexpected files are rejected, never deleted.
+
+Credits/licences: [ESC-50](https://github.com/karolpiczak/ESC-50), Karol J. Piczak,
+CC BY-NC 3.0 dataset plus original clip licences; [Caltech Camera Traps](https://lila.science/datasets/caltech-camera-traps),
+Sara Beery, Grant Van Horn and Pietro Perona, CDLA Permissive. No media may be
+committed. The ingest/profile pipeline is verified. Full model-pipeline runtime and actual
+grouped split assignment remain untested; the Brain split stage is not present
+in this checkout.

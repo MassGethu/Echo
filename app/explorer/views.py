@@ -1,0 +1,255 @@
+"""Pages, media and the few actions a person can take."""
+from __future__ import annotations
+
+from collections import Counter
+
+from django.http import Http404, HttpResponse
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from canopy.common.schemas import CATEGORIES
+
+from . import media, store
+from .models import CaseAction
+
+SPACE_NAMES = {"perch": "Sound", "birdnet": "Sound", "audio_ssl": "Sound, adapted",
+               "bioclip": "Photos", "dinov2": "Photos, by look"}
+CATEGORY_NAMES = {"KNOWN": "Known", "UNFAMILIAR": "Unfamiliar", "NOISE": "Noise", "AMBIGUOUS": "Ambiguous"}
+QUEUE_SIZE = 60
+
+
+def _dataset(dataset_id: str) -> store.Dataset:
+    data = store.open_dataset(dataset_id)
+    if data is None:
+        raise Http404("No config has this dataset id")
+    return data
+
+
+def _page(request, template: str, data: store.Dataset, page: str, **context) -> HttpResponse:
+    return render(request, f"explorer/{template}.html",
+                  {"data": data, "page": page, "datasets": list(store.configs()), **context})
+
+
+def home(request):
+    """Open the dataset with the most finished results."""
+    datasets = [store.Dataset(cfg) for cfg in store.configs().values()]
+    if not datasets:
+        raise Http404("No valid config in configs/")
+    ready = min(datasets, key=lambda d: (len(d.missing(*store.WRITTEN_BY)), d.is_sample))
+    return redirect("overview", ready.id)
+
+
+# --- pages ---
+
+def overview(request, dataset_id: str):
+    data = _dataset(dataset_id)
+    observations, units = data.file("observations.parquet"), data.units()
+    context = {"missing": data.missing("observations.parquet", "decisions.parquet", "cases.json")}
+    if observations is not None:
+        by_type = Counter(observations["modality"])
+        context["files"] = {"audio": by_type["audio"], "image": by_type["image"],
+                            "unreadable": int((~observations["readable"]).sum()),
+                            "duplicates": int(observations["duplicate_of"].notna().sum()),
+                            "sites": int(observations["site_id"].nunique())}
+    decided = units[units["category"].notna()]
+    if len(decided):
+        counts = Counter(decided["category"])
+        context["total"] = len(decided)
+        context["counts"] = [{"key": c, "name": CATEGORY_NAMES[c], "n": counts[c],
+                              "share": 100 * counts[c] / len(decided)} for c in CATEGORIES]
+        context["unfamiliar"] = counts["UNFAMILIAR"]
+        species = Counter(s for names in decided.loc[decided["category"] == "KNOWN", "species"] for s in names)
+        top = max(species.values(), default=1)
+        context["species"] = [{"name": s, "n": n, "share": 100 * n / top} for s, n in species.most_common(12)]
+        context["richness"] = len(species)
+    cases = _cases(data)
+    context["cases"], context["n_cases"] = cases[:5], len(cases)
+    return _page(request, "overview", data, "overview", **context)
+
+
+def _cases(data: store.Dataset) -> list[dict]:
+    """Cases by priority, each with the decision a person made, if any."""
+    decisions = CaseAction.current(data.id)
+    cases = [{**case, "action": decisions.get(case["case_id"]),
+              "space_name": SPACE_NAMES.get(case["space"], case["space"])}
+             for case in data.file("cases.json") or []]
+    return sorted(cases, key=lambda c: -c["priority"])
+
+
+def inspector(request, dataset_id: str, unit_id: str | None = None):
+    data = _dataset(dataset_id)
+    units = data.units()
+    wanted = request.GET.get("show", "")
+    queue = units[units["category"] == wanted] if wanted in CATEGORIES else units
+    if unit_id is None:
+        if wanted not in CATEGORIES and (units["category"] == "UNFAMILIAR").any():
+            return redirect(f"{reverse('inspector', args=[data.id])}?show=UNFAMILIAR")
+        unit_id = queue.iloc[0]["unit_id"] if len(queue) else None
+    unit = data.unit(unit_id) if unit_id else None
+    if unit_id and unit is None:
+        raise Http404("No such sound or photo in this dataset")
+
+    ids = list(queue["unit_id"])
+    at = ids.index(unit_id) if unit_id in ids else 0
+    first = max(0, min(at - QUEUE_SIZE // 2, len(ids) - QUEUE_SIZE))
+    context = {
+        "unit": unit, "wanted": wanted, "position": at + 1, "n_queue": len(ids),
+        "previous": ids[at - 1] if ids and at > 0 else None,
+        "next": ids[at + 1] if at + 1 < len(ids) else None,
+        "queue": store.records(queue.iloc[first:first + QUEUE_SIZE]),
+        "filters": [("", "All")] + [(c, CATEGORY_NAMES[c]) for c in CATEGORIES],
+        "missing": data.missing("decisions.parquet") if len(units)
+        else data.missing("audio_windows.parquet", "image_dets.parquet"),
+    }
+    if unit:
+        context.update(_evidence(data, units, unit))
+    return _page(request, "inspector", data, "inspector", **context)
+
+
+def _evidence(data: store.Dataset, units, unit: dict) -> dict:
+    """Everything the evidence card shows for one unit."""
+    obs = data.observation(unit["obs_id"]) or {}
+    context = {"obs": obs, "has_file": bool(obs and data.media_path(obs)),
+               "category_name": CATEGORY_NAMES.get(unit.get("category"))}
+    if unit["unit_type"] == "audio" and obs.get("duration_s"):
+        first, last = media.span(obs["duration_s"], unit["start_s"], unit["end_s"])
+        windows = units[(units["obs_id"] == unit["obs_id"]) & (units["end_s"] > first) & (units["start_s"] < last)]
+        # Windows overlap, so each tab covers only the time until the next one starts.
+        starts = sorted(windows["start_s"])
+        marks = []
+        for w in store.records(windows.sort_values("start_s")):
+            later = [s for s in starts if s > w["start_s"]]
+            tab_end = min(w["end_s"], later[0] if later else last, last)
+            left = max(w["start_s"], first)
+            marks.append({**w, "left": 100 * (left - first) / (last - first),
+                          "width": 100 * (tab_end - left) / (last - first)})
+        start, end = max(unit["start_s"], first), min(unit["end_s"], last)
+        context.update(marks=marks, span_start=first, span_end=last,
+                       window={"left": 100 * (start - first) / (last - first), "width": 100 * (end - start) / (last - first)})
+    elif unit.get("bbox_x") is not None:
+        context["box"] = {k: 100 * unit[f"bbox_{k}"] for k in "xywh"}
+    if unit.get("score_breakdown"):
+        scores = {k: float(v) for k, v in unit["score_breakdown"].items() if v is not None}
+        top = max((abs(v) for v in scores.values()), default=1) or 1
+        context["scores"] = [{"name": k, "value": v, "size": 100 * abs(v) / top} for k, v in scores.items()]
+    known = {u["unit_id"]: u for u in store.records(units[units["unit_id"].isin(data.nearest(unit["unit_id"], unit.get("space")))])}
+    context["nearest"] = [{**u, "label": (data.observation(u["obs_id"]) or {}).get("label")} for u in known.values()]
+    return context
+
+
+def discovery_map(request, dataset_id: str):
+    data = _dataset(dataset_id)
+    missing = data.missing("clusters.parquet", "cases.json", "decisions.parquet")
+    if missing:
+        return _page(request, "map", data, "map", missing=missing)
+    clusters, units = data.file("clusters.parquet"), data.units()
+    spaces = [s for s in SPACE_NAMES if s in set(clusters["space"])]
+    space = request.GET.get("space")
+    if space not in spaces:
+        space = spaces[0] if spaces else None
+    cases = [c for c in _cases(data) if c["space"] == space]
+    chosen = next((c for c in cases if c["case_id"] == request.GET.get("case")), cases[0] if cases else None)
+
+    columns = units[["unit_id", "category", "species"]]
+    points = clusters[clusters["space"] == space].merge(columns, on="unit_id", how="left")
+    by_cluster = {c["cluster_id"]: c["case_id"] for c in cases}
+    picture = {
+        "points": [{"id": p["unit_id"], "x": p["umap_x"], "y": p["umap_y"], "category": p["category"],
+                    "species": list(p["species"])[0] if p["species"] is not None and len(p["species"]) else None,
+                    "case": by_cluster.get(p["cluster_id"])} for p in store.records(points)],
+        "cases": [{"id": c["case_id"], "confirmed": bool(c["action"] and c["action"].kind == CaseAction.CONFIRM),
+                   "rejected": bool(c["action"] and c["action"].kind == CaseAction.REJECT),
+                   "name": c["action"].name if c["action"] else ""} for c in cases],
+        "chosen": chosen["case_id"] if chosen else None,
+        "justConfirmed": request.GET.get("new") == "1",
+        "unitUrl": reverse("unit", args=[data.id, "UNIT"]),
+    }
+    return _page(request, "map", data, "map", cases=cases, chosen=chosen, picture=picture, space=space,
+                 spaces=[(s, SPACE_NAMES[s]) for s in spaces], error=request.GET.get("error"))
+
+
+@require_POST
+def decide_case(request, dataset_id: str, case_id: str, kind: str):
+    """Confirm or reject a case, or undo the last decision on it."""
+    data = _dataset(dataset_id)
+    case = next((c for c in data.file("cases.json") or [] if c["case_id"] == case_id), None)
+    if case is None or kind not in (CaseAction.CONFIRM, CaseAction.REJECT, "undo"):
+        raise Http404("No such case or action")
+    back = f"{reverse('map', args=[data.id])}?space={case['space']}&case={case_id}"
+    if kind == "undo":
+        action = CaseAction.current(data.id).get(case_id)
+        if action:
+            action.undone_at = timezone.now()
+            action.save(update_fields=["undone_at"])
+        return redirect(back)
+    name, reason = (request.POST.get(k, "").strip() for k in ("name", "reason"))
+    if not reason or (kind == CaseAction.CONFIRM and not name) or len(name) > 120 or len(reason) > 500:
+        return redirect(back + "&error=1")
+    points = data.file("clusters.parquet")
+    members = [] if points is None else list(
+        points.loc[(points["space"] == case["space"]) & (points["cluster_id"] == case["cluster_id"]), "unit_id"])
+    CaseAction.objects.create(dataset=data.id, case_id=case_id, kind=kind, reason=reason, unit_ids=members,
+                              name=name if kind == CaseAction.CONFIRM else "")
+    return redirect(back + ("&new=1" if kind == CaseAction.CONFIRM else ""))
+
+
+def evaluation(request, dataset_id: str):
+    data = _dataset(dataset_id)
+    report = data.file("eval.json")
+    context = {"missing": data.missing("eval.json"), "report": report}
+    if report:
+        context["experiments"] = []
+        for key, e in report.get("experiments", {}).items():
+            baseline = e.get("baseline") or {}
+            rows = [{"name": name.replace("_", " "), "value": value, "baseline": (baseline.get("metrics") or {}).get(name)}
+                    for name, value in (e.get("metrics") or {}).items()]
+            context["experiments"].append({"key": key, "title": key.partition("_")[2].replace("_", " ") or key,
+                                           "code": key.partition("_")[0], "space": SPACE_NAMES.get(e.get("space"), e.get("space")),
+                                           "n": e.get("n"), "notes": e.get("notes"), "rows": rows,
+                                           "baseline_name": (baseline.get("name") or "").replace("_", " ")})
+    return _page(request, "evaluation", data, "evaluation", **context)
+
+
+# --- media: always looked up by unit id, never by a path from the browser ---
+
+def _media(dataset_id: str, unit_id: str, unit_type: str | None = None):
+    data = _dataset(dataset_id)
+    unit = data.unit(unit_id)
+    obs = data.observation(unit["obs_id"]) if unit else None
+    path = data.media_path(obs) if obs else None
+    if path is None or not obs["readable"] or (unit_type and unit["unit_type"] != unit_type):
+        raise Http404("No such file")
+    return unit, obs, path
+
+
+def _cached(body: bytes, content_type: str) -> HttpResponse:
+    return HttpResponse(body, content_type=content_type, headers={"Cache-Control": "private, max-age=600"})
+
+
+def strip(request, dataset_id: str, unit_id: str):
+    unit, obs, path = _media(dataset_id, unit_id, "audio")
+    first, last = media.span(obs["duration_s"], unit["start_s"], unit["end_s"])
+    return _cached(media.spectrogram(path, path.stat().st_mtime_ns, first, last, 1600, 420), "image/png")
+
+
+def clip(request, dataset_id: str, unit_id: str):
+    unit, obs, path = _media(dataset_id, unit_id, "audio")
+    first, last = media.span(obs["duration_s"], unit["start_s"], unit["end_s"])
+    return _cached(media.wav_clip(path, first, last), "audio/wav")
+
+
+def photo(request, dataset_id: str, unit_id: str):
+    _, _, path = _media(dataset_id, unit_id, "image")
+    return _cached(media.photo(path, path.stat().st_mtime_ns, None, 1800), "image/jpeg")
+
+
+def thumb(request, dataset_id: str, unit_id: str):
+    """The unit itself, small: its stretch of sound or its crop."""
+    unit, _, path = _media(dataset_id, unit_id)
+    mtime = path.stat().st_mtime_ns
+    if unit["unit_type"] == "audio":
+        return _cached(media.spectrogram(path, mtime, unit["start_s"], unit["end_s"], 240, 120), "image/png")
+    box = tuple(unit[f"bbox_{k}"] for k in "xywh") if unit.get("bbox_x") is not None else None
+    return _cached(media.photo(path, mtime, box, 320), "image/jpeg")

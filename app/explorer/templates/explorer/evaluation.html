@@ -1,0 +1,15 @@
+{% extends "explorer/base.html" %}
+{% block title %}Evaluation, Canopy{% endblock %}
+{% block main %}
+{% if not report %}
+<section class="lead"><h1>No measurements yet</h1><p>Every number on this page comes from one file that the evaluation stage writes. Until it exists, we claim nothing.</p></section>
+{% include "explorer/_waiting.html" with what="The evaluation has not run for this dataset." %}
+{% else %}
+<section class="lead"><h1>How well it works, measured</h1><p>Held out of training: {{ report.holdout.test_species|join:", "|default:"nothing" }}.</p></section>
+{% for e in experiments %}<section class="block experiment"><h2>{{ e.title|capfirst }}</h2><p class="quiet">{{ e.code }}{% if e.space %}, {{ e.space|lower }}{% endif %}{% if e.n %}, {{ e.n }} tested{% endif %}</p>
+<div class="scroll"><table><thead><tr><th>Measure</th><th>Canopy</th>{% if e.baseline_name %}<th>{{ e.baseline_name|capfirst }}</th>{% endif %}</tr></thead><tbody>{% for r in e.rows %}<tr><td>{{ r.name }}</td><td class="num"><b>{{ r.value|floatformat:3|default:r.value|default:"not measured" }}</b></td>{% if e.baseline_name %}<td class="num">{{ r.baseline|floatformat:3|default:"not measured" }}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+{% if e.notes %}<p>{{ e.notes }}</p>{% endif %}</section>{% endfor %}
+{% if report.disclosures %}<section class="block"><h2>What to keep in mind</h2><ul>{% for d in report.disclosures %}<li>{{ d }}</li>{% endfor %}</ul></section>{% endif %}
+<p class="block quiet">Written {{ report.created_at }}, code version {{ report.git_sha }}.</p>
+{% endif %}
+{% endblock %}

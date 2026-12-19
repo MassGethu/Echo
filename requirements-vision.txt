@@ -3,10 +3,20 @@ torch==2.7.1
 torchvision==0.22.1
 torchaudio==2.7.1
 PytorchWildlife==1.3.1
+# PyTorch-Wildlife eagerly imports its bioacoustics package and YOLOv5's pkg_resources.
+soundfile==0.14.0
+librosa==0.11.0
+setuptools==80.9.0
 open_clip_torch==3.2.0
 transformers==4.53.3
+huggingface_hub==0.36.0
 opencv-python==4.11.0.86
 Pillow==10.4.0
-PyYAML==6.0.2
 tqdm==4.67.1
-pytest==8.4.1
+
+# Shared canopy.common dependencies. Gradio 4 requires pandas below 3.
+numpy==2.4.6
+pandas==2.3.3
+pyarrow==26.0.1
+PyYAML==6.0.5
+pytest==9.2.0

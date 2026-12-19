@@ -11,6 +11,14 @@ Review of AUD-01 and AUD-02: **merged.** Batching, caching and attribution are s
 - Noise gate: `canopy/audio/fit.py` fits logistic regression on `train` (noise vs known wildlife) and writes `models/noise_clf_perch.joblib`. `noise_prob` is filled for all windows.
 - ACCEPTANCE: a test proves test-split rows are embedded and that `fit` never receives them; full ESC-50 rerun; precision, recall and PR-AUC on `val` with clip and group counts; contract check passes.
 
+Review of AUD-03 (19 Dec): **merged.** Both fixes and the train-only fit are right. You were blocked only by the split, not by your work.
+
+## AUD-03b Finish the gate (Phase A, small)
+- `fit` raises `ValueError` when a dataset has no noise labels, which would stop the whole pipeline. Warn, remove any old noise model, leave `noise_prob` null and exit normally.
+- Report it the same way when only `val` lacks one of the two roles: fit, but say the metrics are unavailable.
+- Once BRN-01b is merged, run `python -m canopy.pipeline.run --config configs/proxy_audio.yaml --available` and report the real precision, recall and PR-AUC with counts.
+- ACCEPTANCE: a test for each missing-role case; real validation numbers in the worklog.
+
 ## AUD-04 Regional and field audio (Phase B)
 - INPUTS: your 215 Xeno-canto clips; `configs/nilgiris.yaml` from DAT-02; `configs/soundscape.yaml` from DAT-03.
 - Regional: extend to the shared species list in `configs/reference/nilgiris_species.csv`, about 40 recordings per species where they exist, frogs included. Ask for recordings dated from 2025-09-01 on as well, and report how many there are per species. Hand clips and metadata to Data, who owns the combined config.

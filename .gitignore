@@ -1,6 +1,6 @@
-# data and outputs
-data/
-artifacts/
+# data and outputs (top level only: scripts/data/ and tests/data/ are code)
+/data/
+/artifacts/
 models_cache/
 *.npy
 *.joblib
@@ -27,3 +27,6 @@ __pycache__/
 
 # keep committed split assignments
 !configs/splits/*.csv
+
+# Trial runs of the pipeline (--limit)
+configs/splits/*_limit*_splits.csv

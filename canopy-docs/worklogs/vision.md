@@ -69,3 +69,194 @@ The benchmark path in this run is the separate Caltech pilot JPEG for COCO image
 **KNOWN ISSUES / RISKS** Initial Python image requests failed certificate validation. Using the system CA bundle restored verified HTTPS. GCS and Azure downloads still encountered read or DNS errors. The PyPI retry resolved dependencies and then failed fetching a matplotlib wheel. Re-running the same image selection can reuse verified JPEGs after connectivity recovers.
 
 **TIME SPENT** Approximately 94 minutes elapsed from the first workspace check, including transfer waits. The 19:15 IST deadline had passed before that check.
+
+## VIS-01b, 20 Dec 2026 00:42 IST
+
+**TASK** VIS-01b / Get the models running
+
+**BRANCH** `vision/models-running`
+
+**STATUS** blocked by incomplete weights. The Vision environment, shared config check, and test suites are available.
+
+**WHAT CHANGED**
+
+- `requirements-vision.txt` pins the shared config dependencies and the packages required by the installed Vision model libraries.
+- `canopy/vision/benchmark.py` uses the shared config, supports CPU and synchronized Apple MPS timing, and identifies missing files in cache-only mode.
+- `scripts/sample_lila.py` and its test use the shared config loader. The sampler's selection and existing-file checks were sufficient to reuse all 245 JPEGs from VIS-01.
+- `canopy/vision/README.md` documents installs, weight cache handoff, benchmark invocations and the expanded Caltech sample.
+
+**HOW TO RUN AND ACCEPTANCE OUTPUT**
+
+```sh
+export UV_HTTP_TIMEOUT=900 UV_CONCURRENT_DOWNLOADS=2
+uv pip install --python .venv-vision/bin/python -r requirements-vision.txt
+export TORCH_HOME="$PWD/models_cache/torch" HF_HOME="$PWD/models_cache/huggingface"
+.venv-vision/bin/python -c 'from canopy.common import load_config; c=load_config("configs/proxy_image.yaml"); print(c.dataset_id, c.root, c["vision"])'
+.venv-vision/bin/python -m canopy.vision.benchmark --config configs/proxy_image.yaml --image data/raw/proxy_image/benchmark.jpg --threads 4 --device cpu
+.venv-vision/bin/python -m canopy.vision.benchmark --config configs/proxy_image.yaml --image data/raw/proxy_image/benchmark.jpg --threads 4 --device mps
+.venv-vision/bin/python -m canopy.vision.benchmark --config configs/proxy_image.yaml --image data/raw/proxy_image/benchmark.jpg --threads 4 --device cpu --offline
+.venv-vision/bin/python -m canopy.vision.benchmark --config configs/proxy_image.yaml --image data/raw/proxy_image/benchmark.jpg --threads 4 --device mps --offline
+SSL_CERT_FILE=/etc/ssl/cert.pem .venv-vision/bin/python -m scripts.sample_lila --config configs/proxy_image.yaml --metadata /private/tmp/canopy-caltech.zip --image-url https://lilawildlife.blob.core.windows.net/lila-wildlife/caltech-unzipped/cct_images --image-dir images --count 1200 --classes 12 --empty-count 240 --workers 8 --smoke-zip data/raw/proxy_image-smoke.zip
+```
+
+The config and test commands printed:
+
+```text
+proxy_image_v1 data/raw/proxy_image {'detector': 'MDV6-apa-rtdetr-c', 'det_threshold': 0.2, 'classifier': 'bioclip2', 'ssl_model': 'dinov2_small', 'crop_padding': 0.1, 'top_k': 5}
+```
+
+The first CPU and MPS invocations preceded completion of the model dependency installs and printed `ModuleNotFoundError: No module named 'torch'`. With PyTorch installed, the CPU run hit `MDV6-apa-rtdetr-c FAILED: ModuleNotFoundError: No module named 'soundfile'` and Hugging Face DNS failures. The sandboxed MPS command printed `benchmark.py: error: MPS is unavailable in this PyTorch environment`. Outside the sandbox MPS was available and reached all three offline cache checks. These were the final checks on one real Caltech image before any split:
+
+```text
+dataset=proxy_image_v1 device=cpu offline=True n_images=1 threads=4 repeats=3 image=data/raw/proxy_image/benchmark.jpg
+Loading MDV6-apa-rtdetr-c (license=Apache-2.0)
+MDV6-apa-rtdetr-c FAILED: FileNotFoundError: Missing detector files: /Users/prachi2k/Echo/models_cache/torch/hub/checkpoints/MDV6-apa-rtdetr-c.pth, /Users/prachi2k/Echo/models_cache/torch/hub/checkpoints/ResNet18_vd_pretrained_from_paddle.pth
+Loading bioclip2 (license=MIT)
+bioclip2 FAILED: FileNotFoundError: Missing cached files for imageomics/bioclip-2: open_clip_model.safetensors
+Loading dinov2_small (license=Apache-2.0)
+dinov2_small FAILED: FileNotFoundError: Missing cached files for facebook/dinov2-small: model.safetensors
+```
+
+The MPS offline command printed the same three errors with `device=mps`. Both commands exited 1. No CPU or MPS timings were produced.
+
+**OUTPUTS AND RESULTS**
+
+- `data/raw/proxy_image/metadata.csv` and the JPEG directory contain 705 verified images from 705 sequences and 87 camera locations, before splits. All 240 requested labeled empty frames arrived. The sampler exited 1 because 495 requested files did not download. Its final line was:
+
+  ```text
+  data/raw/proxy_image/metadata.csv: 705/1200 rows; {'coyote': 80, 'deer': 80, 'rabbit': 80, 'empty': 240, 'opossum': 80, 'raccoon': 49, 'bobcat': 22, 'cow': 27, 'dog': 21, 'squirrel': 12, 'fox': 14}
+  ```
+
+- The smoke ZIP was regenerated for the selected prefix. No stage artifacts were produced.
+- For Aadarsh's AirDrop or USB handoff, the four missing weight files are `MDV6-apa-rtdetr-c.pth`, `ResNet18_vd_pretrained_from_paddle.pth`, `imageomics/bioclip-2/open_clip_model.safetensors` and `facebook/dinov2-small/model.safetensors`. The two model configs and DINOv2 preprocessor config are already cached. See the README for cache layout.
+- The official Zenodo resume preserved 98,522,432 of 322,443,686 detector bytes. The alternate Zenodo API range failed to connect, and the resumed file transfer then timed out. The direct Hugging Face DINOv2 transfer preserved 9,738,059 of 88,249,960 bytes in `/private/tmp/canopy-vis01b-dinov2.safetensors.partial`. Its first Xet transfer had no completed blob. BioCLIP 2's alternate HTTP transfer reached 20 MiB in a partial blob before retries left the cache without a usable checkpoint. One tool approval review for the alternate BioCLIP request timed out and the authorized retry started. The remaining BioCLIP process was terminated when control returned after the cutoff.
+
+**CHOICES**
+
+- Kept the configured Apache-2.0 MegaDetector and BioCLIP 2 because the missing weights prevented a measured fallback comparison.
+- Matched the shared environment pins except pandas. PyTorch-Wildlife requires Gradio 4, whose package metadata requires pandas below 3. PyTorch-Wildlife eagerly imports its bioacoustics and YOLOv5 modules through the detection entry point. Added librosa and soundfile for the former. A subsequent import failed with `ModuleNotFoundError: No module named 'pkg_resources'`. Pinning setuptools to 80.9.0 restored that YOLOv5 import.
+
+**TESTS**
+
+```text
+$ .venv-vision/bin/python -m pytest -q -rs tests/test_contract.py tests/vision
+s.............................                                           [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_contract.py:20: got empty parameter set for (folder)
+29 passed, 1 skipped in 1.75s
+
+$ .venv-vision/bin/python -m canopy.common proxy_image_v1
+no artifacts at artifacts/proxy_image_v1
+
+$ .venv-vision/bin/python -c 'from PytorchWildlife.models.detection import MegaDetectorV6Apache; print(MegaDetectorV6Apache.__name__)'
+MegaDetectorV6Apache
+
+$ uv pip check --python .venv-vision/bin/python
+Checked 160 packages in 6ms
+All installed packages are compatible
+```
+
+**NOT TESTED** Successful model loading or inference, actual CPU/MPS speed, and a real artifact directory check. The 705-image manifest is a download inventory, before any split.
+
+**REVIEW FIRST** `canopy/vision/benchmark.py` device and cache checks, and the PyTorch-Wildlife import pins.
+
+**DOCS UPDATED** Vision README and this worklog.
+
+**CONTRACT** Shared config loaded in `.venv-vision`. No changes to artifact schemas.
+
+**DEPENDENCIES ADDED OR CHANGED** huggingface_hub==0.36.0, librosa==0.11.0, soundfile==0.14.0, setuptools==80.9.0, numpy==2.4.6, pandas==2.3.3, pyarrow==26.0.1, PyYAML==6.0.5 and pytest==9.2.0.
+
+**KNOWN ISSUES / RISKS** The download window elapsed without complete weights. PyTorch-Wildlife's RT-DETR constructor also fetches its pretrained backbone when it is absent from the Torch cache. The real artifact validator has no inputs until ingest and stage outputs exist.
+
+**TIME SPENT** Approximately 72 minutes elapsed through the worklog snapshot, including transfers and network waits. The model downloads remained incomplete at the 45-minute cutoff.
+
+## VIS-02, 20 Dec 2026 01:07 IST
+
+**TASK** VIS-02 / Detections, crops and quality
+
+**BRANCH** `vision/detections` from `origin/main` at `c399483`
+
+**STATUS** partial. Stage and fixture checks pass. The model handoff is pending.
+
+**WHAT CHANGED**
+
+- `canopy/vision/stage.py` reads image observations, corrects EXIF orientation, batches RT-DETR inference and writes detection rows, JPEG crops and quality measures.
+- `canopy/vision/detector.py` shares checkpoint handling with `benchmark.py`.
+- `tests/vision/test_stage.py` checks the batch adapter, rotated images, two-animal and empty rows, failure handling, caching and the contract.
+
+**HOW TO RUN**
+
+```sh
+export TORCH_HOME="$PWD/models_cache/torch" HF_HOME="$PWD/models_cache/huggingface"
+.venv-vision/bin/python -m canopy.vision.benchmark --config configs/proxy_image.yaml --image data/raw/proxy_image/benchmark.jpg --threads 4 --device cpu --offline
+.venv-vision/bin/python -m canopy.ingest.stage --config configs/proxy_image.yaml
+.venv-vision/bin/python -m canopy.vision.stage --config configs/proxy_image.yaml --offline
+.venv-vision/bin/python -m canopy.common proxy_image_v1
+```
+
+**OUTPUTS AND RESULTS**
+
+- The fixture run wrote `image_dets.parquet` with two animal rows for a test-split image and one all-null detection row ending in `_i-1` for a validation empty. It wrote two crops, logged the corrupt file, and reused the output on the second run. It rebuilt after removing a crop.
+- The existing 705 labeled Caltech images were snapshotted in `/private/tmp/canopy-vis02-review-lw0i2bx3`. The existing ingest and split CLIs produced real observations and split artifacts there, outside the checkout. No real inference ran.
+- Restarted the official Caltech download at the 1,200-image target, with all 240 requested empties already in the prior manifest. The background process was still running at the time of this entry.
+
+```text
+[ingest] proxy_image_vis02_review
+  metadata.csv: 705 of 705 rows matched 705 files
+[ingest] in=705 out=705 warnings=0 1.615s
+[split] proxy_image_vis02_review
+[split] in=705 out=705 warnings=0 0.062s
+artifacts/proxy_image_vis02_review/splits.parquet
+artifacts/proxy_image_vis02_review: contract OK
+```
+
+**CHOICES** Used the configured Apache RT-DETR wrapper's transform and model to batch decoded, oriented RGB frames. The upstream folder method runs a per-image loop. Coordinates refer to the oriented image and clipping precedes padded cropping. A decode or inference failure receives a warning and no row. Quality combines bounded image measurements and is not calibrated at this stage.
+
+**TESTS**
+
+```text
+$ .venv-vision/bin/python -m pytest -q -rs tests/test_contract.py tests/vision
+s.................................                                       [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_contract.py:20: got empty parameter set for (folder)
+33 passed, 1 skipped in 3.00s
+```
+
+The first combined run failed because the validator treated the freshness metadata under `logs/` as a stage log. Moving it out of that folder resolved the failure. `git diff --check` passed.
+
+**NOT TESTED** Offline benchmark with the handed-off weights, real VIS-02 inference, inspection of 20 real images, and validation false detections/missed animal totals.
+
+**REVIEW FIRST** `canopy/vision/stage.py` batch adapter, normalized boxes and cache behavior.
+
+**DOCS UPDATED** Vision README and this worklog.
+
+**CONTRACT** The fixture outputs pass the contract validator. A real detection output remains pending.
+
+**DEPENDENCIES ADDED** None.
+
+**KNOWN ISSUES / RISKS** The Apache detector checkpoint and its ResNet backbone, BioCLIP 2 and DINOv2-small weights were not present locally. The real review is gated on Aadarsh's handoff and the offline benchmark, in that order.
+
+**TIME SPENT** Approximately 8 elapsed minutes through the first worklog snapshot.
+
+### VIS-02 data update, 20 Dec 2026 01:23 IST
+
+The Google mirror finished at 1,193 JPEGs. Seven squirrel JPEGs failed transport or decode checks. The Azure retry reused verified files and completed the proxy target:
+
+```text
+data/raw/proxy_image/metadata.csv: 1200/1200 rows; {'coyote': 80, 'deer': 80, 'rabbit': 80, 'empty': 240, 'opossum': 80, 'raccoon': 80, 'bobcat': 80, 'cow': 80, 'dog': 80, 'squirrel': 80, 'cat': 80, 'skunk': 80, 'fox': 80}
+```
+
+All 1,200 manifest files decoded. Refreshed the same scratch snapshot and reran `canopy.ingest.stage --config config.yaml --force`, `canopy.split.stage --config config.yaml --force` and `canopy.common proxy_image_vis02_review` inside it. The commands reported:
+
+```text
+[ingest] proxy_image_vis02_review
+  metadata.csv: 1200 of 1200 rows matched 1200 files
+  decoded 1000/1200
+[ingest] in=1200 out=1200 warnings=0 2.671s
+[split] proxy_image_vis02_review
+[split] in=1200 out=1200 warnings=0 0.072s
+artifacts/proxy_image_vis02_review/splits.parquet
+artifacts/proxy_image_vis02_review: contract OK
+```
+
+The model handoff, offline benchmark, VIS-02 real-image inference, 20-image visual review, and validation detection counts are pending.

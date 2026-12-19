@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Canopy design board</title>
+<meta name="claude:search" content="A design board with three visual directions for Canopy, a biodiversity discovery app: a printed sonagram strip, a survey map with blank unsurveyed land, and a full-screen camera-trap frame. Each has an interactive opening screen, palette, type and notes.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Alegreya:ital,wght@1,500&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Familjen+Grotesk:wght@400;500;600;700&family=Sometype+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:52px}
+body{margin:0;background:#dcdedd;color:#1b1d1c;font:16px/1.5 "Familjen Grotesk",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #2457c5;outline-offset:2px}
+h1,h2,h3,p{margin:0}h1,h2{text-wrap:balance}p{text-wrap:pretty}canvas{display:block}
+.bar{position:sticky;top:0;z-index:20;background:#1b1d1c;color:#fff;display:flex;gap:4px;align-items:center;padding:0 20px;overflow-x:auto}
+.bar b{margin-right:auto;padding-right:20px;white-space:nowrap}.bar a{color:#fff;text-decoration:none;padding:12px 14px;white-space:nowrap}.bar a:hover{background:#3a3d3b}
+.intro{padding:40px 28px 32px;max-width:900px}.intro h1{font-size:34px;line-height:1.1;letter-spacing:-.02em;margin-bottom:10px}
+.screen{position:relative;overflow:hidden;min-height:min(860px,calc(100vh - 48px))}
+.nav{display:flex;flex-wrap:wrap;align-items:center;gap:2px 22px;padding:12px 28px;min-height:60px}.nav strong{margin-right:auto;font-size:20px}.nav span{padding:6px 0}
+.note{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:36px;padding:32px 28px 72px;background:#dcdedd}.note>*{min-width:0}
+.note h2{font-size:26px;line-height:1.15;margin-bottom:8px}.note h3{font-size:15px;margin:0 0 4px}.note p+h3,.note .sw+h3{margin-top:16px}.note a{color:inherit}
+.sw{display:flex;margin-top:4px}.sw i{flex:1;height:44px}
+/* 1 sonagram */
+#a .screen{--paper:#f1f3f2;--ink:#16181a;--faded:#5d6466;--marker:#f6e500;background:var(--paper);color:var(--ink);display:flex;flex-direction:column}
+#a .mono{font-family:"Sometype Mono",monospace;font-variant-numeric:tabular-nums}
+#a .nav{color:var(--faded)}#a .nav strong,#a .nav .on{color:var(--ink);font-weight:600}
+#a .head{padding:24px 28px 26px;display:flex;justify-content:space-between;align-items:end;gap:32px;flex-wrap:wrap}
+#a .head h2{font-size:clamp(32px,4.6vw,64px);line-height:1;letter-spacing:-.035em;font-weight:600;max-width:15ch}
+#a .head p{max-width:34ch;color:var(--faded)}
+#strip{position:relative;height:340px;width:100%;animation:print 1.6s cubic-bezier(.3,.6,.3,1) both}@keyframes print{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+#strip canvas{width:100%;height:100%}
+#strip button{position:absolute;top:0;bottom:0;mix-blend-mode:multiply;background:transparent;min-width:26px;transition:background-color .15s}
+#strip button:active{transform:none}#strip button.u{background:rgba(246,229,0,.5)}#strip button:hover{background:rgba(22,24,26,.1)}#strip button.u:hover,#strip button.u.sel{background:var(--marker)}#strip button.sel{box-shadow:inset 0 -6px var(--ink)}
+#a .hours{display:flex;justify-content:space-between;padding:8px 28px;color:var(--faded);font-size:13px}
+#a .read{padding:20px 28px 32px;display:grid;grid-template-columns:1.2fr 1.4fr auto;gap:40px;align-items:start}
+#a .read h3{font-size:24px;line-height:1.15;margin-bottom:6px}
+.why{display:grid;grid-template-columns:auto 1fr auto;gap:5px 14px;align-items:center;font-size:14px}.why i{height:12px;background:var(--ink);transform-origin:left;transition:transform .25s cubic-bezier(.16,1,.3,1)}
+#a .act{display:flex;flex-direction:column;gap:8px}#a .act button{min-height:46px;padding:0 20px;border:1.5px solid var(--ink);font-weight:600;text-align:left}#a .act button:first-child{background:var(--ink);color:var(--paper)}
+/* 2 survey sheet */
+#b .screen{--sheet:#f7f8f3;--wash:#c9dcae;--contour:#a35a2a;--water:#2c6fa8;--grid:#c8342b;--ink:#20241f;background:var(--sheet);color:var(--ink);font-family:"Alegreya Sans",sans-serif;display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto 1fr;font-size:17px}
+#b .nav{grid-column:1/-1;border-bottom:2px solid var(--ink)}#b .nav strong{font-weight:800;font-size:23px}#b .nav .on{font-weight:800;box-shadow:inset 0 -3px var(--grid)}
+#map{position:relative;min-height:600px;min-width:0;overflow:hidden}#map canvas{position:absolute;inset:0;width:100%;height:100%}
+#map .l{position:absolute;transform:translate(-50%,-50%);text-align:center;line-height:1.05;font-weight:700;font-size:17px;pointer-events:none;text-shadow:0 0 4px #fff,0 0 4px #fff;max-width:130px}
+#map .blank{font:italic 500 25px/1.1 Alegreya,serif;max-width:220px;transition:opacity .4s}#map .w{font:italic 500 17px/1.1 Alegreya,serif;color:var(--water)}
+#b aside{border-left:2px solid var(--ink);padding:24px;display:flex;flex-direction:column;gap:18px}
+#b aside h2{font-size:34px;line-height:1;font-weight:800;letter-spacing:-.01em}
+#b ol{list-style:none;margin:0;padding:0}#b li{display:grid;grid-template-columns:34px 1fr auto;padding:9px 0;border-top:1px solid #20241f40}#b li b{color:var(--grid)}#b li span:last-child{font-variant-numeric:tabular-nums}
+#survey{background:var(--grid);color:#fff;font-weight:700;font-size:18px;min-height:50px;padding:0 18px;border-radius:3px}
+/* 3 flash */
+#c .screen{--night:#0b0c0c;--flash:#f4f5f3;--blaze:#ff6a13;background:var(--night);color:var(--flash);font-family:Barlow,sans-serif;display:flex;flex-direction:column}
+#c .ph{position:absolute;inset:0 0 124px;background:#1a1c1c url("https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Binturong_%28Arctictis_binturong%29_camera_trapped_at_a_feeding_platform_on_a_fruiting_Ficus_at_Pakke_tiger_reserve.JPG/1920px-Binturong_%28Arctictis_binturong%29_camera_trapped_at_a_feeding_platform_on_a_fruiting_Ficus_at_Pakke_tiger_reserve.JPG") 50% 45%/cover;filter:grayscale(1) brightness(.72)}
+#c .fl{position:absolute;inset:0 0 124px;background:#fff;opacity:0;pointer-events:none}#c .go .fl{animation:fl .7s ease-out}#c .go .ph{animation:ex 1.1s ease-out}
+@keyframes fl{0%{opacity:0}12%{opacity:.95}100%{opacity:0}}@keyframes ex{0%{filter:grayscale(1) brightness(0)}15%{filter:grayscale(1) brightness(2.2)}100%{filter:grayscale(1) brightness(.72)}}
+#c .nav{position:relative;background:var(--night)}#c .nav strong,#c h2,#c .info{font-family:"Barlow Condensed",sans-serif}#c .nav strong{font-size:24px;font-weight:700}#c .nav span{opacity:.75}#c .nav .on{opacity:1;box-shadow:inset 0 -3px var(--flash)}
+#c .verdict{position:relative;margin:auto 0 0;background:var(--night);padding:24px 28px;max-width:500px}
+#c .verdict h2{font-size:clamp(44px,5vw,68px);line-height:.92;font-weight:700;margin-bottom:12px}
+#c .keys{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}#c .keys button{min-height:46px;padding:0 16px;background:#2a2d2d;font-weight:600}#c .keys button:first-child{background:var(--blaze);color:#170800}#c .keys button:hover{filter:brightness(1.15)}
+#c .foot{position:relative;background:var(--night);height:124px;padding:12px 28px}
+#c .night{display:flex;align-items:end;gap:2px;height:52px}#c .night i{flex:1;background:#6a6f6e;min-width:1px}#c .night i.u{background:var(--blaze)}
+#c .info{display:flex;gap:6px 28px;font-size:22px;font-weight:600;margin-top:10px;white-space:nowrap;overflow:hidden}
+#c .info span:last-child{margin-left:auto}
+@media(max-width:900px){.note,#a .read{grid-template-columns:1fr;gap:24px}#b .screen{grid-template-columns:1fr}#b aside{border-left:0;border-top:2px solid}#map{min-height:440px}#map .l{font-size:14px;max-width:84px}#map .blank{font-size:19px}.nav{gap:2px 14px;padding:10px 18px}.nav strong{width:100%}#c .info span:nth-child(n+3){display:none}#c .verdict{margin-top:300px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+<div class="bar"><b>Canopy design board</b><a href="#a">1 Sonagram</a><a href="#b">2 Survey sheet</a><a href="#c">3 Night frame</a></div>
+<header class="intro"><h1>Three looks for the same app</h1><p>Each is the opening screen of the real tool, for an ecologist who has to find the few recordings worth their time. You can click things. Every name, count and score here is sample content, not a result.</p></header>
+
+<section id="a"><div class="screen">
+<div class="nav"><strong>Canopy</strong><span class="on">Overview</span><span>Inspector</span><span>Discovery map</span><span>Evaluation</span></div>
+<div class="head"><h2>Four calls last night match nothing we know.</h2><p>One night at station 07, shortened to the parts with sound. Yellow marks the calls unfamiliar to our reference set.</p></div>
+<div id="strip"><canvas></canvas></div>
+<div class="hours mono"><span>18:00</span><span>21:00</span><span>00:00</span><span>03:00</span><span>06:00</span></div>
+<div class="read"><div><h3 id="at"></h3><p id="as"></p></div><div class="why mono" id="aw"></div><div class="act"><button>Open in Inspector</button><button>Play this call</button></div></div>
+</div>
+<div class="note"><div><h2>1. Sonagram</h2><p><b>Exact, quiet, inky.</b> The night is the interface: one long printed strip of sound, and a highlighter pen for what matters. The strip prints itself from left to right when the page opens.</p></div>
+<div><h3>Colours</h3><div class="sw"><i style="background:#f1f3f2"></i><i style="background:#5d6466"></i><i style="background:#16181a"></i><i style="background:#f6e500"></i></div><h3>Type</h3><p>Familjen Grotesk, with Sometype Mono for readings</p><h3>References</h3><p><a href="https://earbirding.com/blog/archives/1229">Sona-Graph printouts</a> and <a href="https://gizmodo.com/the-world-war-ii-tool-that-changed-how-we-listen-to-bir-1744906040">how they changed birdsong study</a></p></div>
+<div><h3>Good at</h3><p>Sound, time, and explaining a decision. Very readable on a projector.</p><h3>Weak at</h3><p>Photos feel like guests here. The Discovery map would need its own idea.</p></div></div></section>
+
+<section id="b"><div class="screen">
+<div class="nav"><strong>Canopy</strong><span>Overview</span><span>Inspector</span><span class="on">Discovery map</span><span>Evaluation</span></div>
+<div id="map"><canvas></canvas>
+<div class="l" style="left:19%;top:27%">Malabar whistling thrush</div><div class="l" style="left:24%;top:74%">Nilgiri langur</div><div class="l" style="left:47%;top:50%">Sambar</div><div class="l" style="left:82%;top:80%">Indian gaur</div><div class="l w" style="left:53%;top:87%">Rain and engines</div><div class="l blank" id="bl" style="left:73%;top:22%">Unsurveyed</div></div>
+<aside><h2 id="bt">One patch of this map is still blank</h2><p id="bp">14 detections sit together here, far from every species in our reference set. They came from 3 stations on 5 nights, and the artefact check found no shared fault.</p>
+<button id="survey">Survey it with 3 examples</button>
+<ol><li><b>C1</b><span>Two-note call before dawn</span><span>0.81</span></li><li><b>C2</b><span>Low trill near water</span><span>0.54</span></li><li><b>C3</b><span>Striped flank, one camera</span><span>0.37</span></li></ol><p style="font-size:15px">Candidate patterns, by priority score</p></aside>
+</div>
+<div class="note"><div><h2>2. Survey sheet</h2><p><b>Curious, open-air, grounded.</b> Known species are named hills. What we can't name is left as blank paper, the way old maps left unsurveyed land. Press the red button: confirm a pattern and its contours draw in.</p></div>
+<div><h3>Colours</h3><div class="sw"><i style="background:#f7f8f3"></i><i style="background:#c9dcae"></i><i style="background:#a35a2a"></i><i style="background:#2c6fa8"></i><i style="background:#c8342b"></i></div><h3>Type</h3><p>Alegreya Sans, with slanted Alegreya for water and blank land, as map lettering does</p><h3>References</h3><p><a href="https://surveyofindia.gov.in/documents/soichapter-vi.pdf">Survey of India handbook</a> and <a href="https://mymodernmet.com/sounds-of-the-forest-soundmap/">Sounds of the Forest map</a></p></div>
+<div><h3>Good at</h3><p>Our main idea, discovery, in one glance. It also gives the live demo a clear peak.</p><h3>Weak at</h3><p>The most work to build. It must say clearly that this is a map of similarity, not of places.</p></div></div></section>
+
+<section id="c"><div class="screen go" id="cs"><div class="ph" role="img" aria-label="Infrared camera-trap photo of a binturong at night"></div><div class="fl"></div>
+<div class="nav"><strong>Canopy</strong><span>Overview</span><span class="on">Inspector</span><span>Discovery map</span><span>Evaluation</span></div>
+<div class="verdict"><h2>Nothing in our set looks like this.</h2><p>Clear frame, one animal, nearest match too far away. Marked unfamiliar, not guessed.</p><div class="keys"><button>Add to a case</button><button>It's known</button><button id="next">Fire the flash again</button></div></div>
+<div class="foot"><div class="night" id="night" aria-hidden="true"></div><div class="info"><span>02:14:38</span><span>Station 07</span><span>11°C</span><span>Waning moon</span><span>Frame 187 of 312</span></div></div></div>
+<div class="note"><div><h2>3. Night frame</h2><p><b>Tense, direct, nocturnal.</b> One frame fills the screen and asks for one decision. The camera's own data strip becomes the navigation, with a bar for every frame of the night. The flash fires when a frame opens.</p></div>
+<div><h3>Colours</h3><div class="sw"><i style="background:#0b0c0c"></i><i style="background:#6a6f6e"></i><i style="background:#f4f5f3"></i><i style="background:#ff6a13"></i></div><h3>Type</h3><p>Barlow Condensed and Barlow</p><h3>References</h3><p>Camera-trap data strips. <a href="https://commons.wikimedia.org/wiki/File:Binturong_(Arctictis_binturong)_camera_trapped_at_a_feeding_platform_on_a_fruiting_Ficus_at_Pakke_tiger_reserve.JPG">Photo: Wikimedia Commons, CC BY-SA 3.0</a>, shown in black and white. Binturong, Pakke, not the Nilgiris.</p></div>
+<div><h3>Good at</h3><p>Instant impact, and reviewing photos quickly. The simplest to build.</p><h3>Weak at</h3><p>Depends on good photos. Sound and charts are harder to fit, and dark screens wash out on projectors.</p></div></div></section>
+<script>
+const $=s=>document.querySelector(s);let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function fit(c){const d=Math.min(devicePixelRatio||1,2),b=c.getBoundingClientRect();c.width=b.width*d;c.height=b.height*d;const x=c.getContext('2d');x.scale(d,d);return[x,b.width,b.height]}
+/* sonagram */
+const calls=[[.09,'k'],[.205,'n'],[.33,'u'],[.46,'k'],[.555,'u'],[.66,'u'],[.775,'k'],[.885,'u']];
+const info={u:['Unfamiliar call','Two rising notes, clear of rain. The nearest known call is the Malabar whistling thrush, and it is too far away to count as a match.',[['Distance',.9],['Species match',.22],['Noise',.08],['Quality',.83]]],k:['Malabar whistling thrush','Known. A close match to the reference calls, recorded at the hour we expect it.',[['Distance',.15],['Species match',.94],['Noise',.1],['Quality',.88]]],n:['Rain','Noise. Energy spread evenly across every pitch, with no call inside it.',[['Distance',.6],['Species match',.05],['Noise',.96],['Quality',.2]]]};
+const time=p=>{const m=Math.round(1080+p*720)%1440;return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+function pick(i){const[p,k]=calls[i],d=info[k];document.querySelectorAll('#strip button').forEach((b,j)=>{b.classList.toggle('sel',i==j);b.setAttribute('aria-pressed',i==j)});
+$('#at').textContent=d[0]+', '+time(p);$('#as').textContent=d[1];$('#aw').innerHTML=d[2].map(([n,v])=>`<span>${n}</span><i style="transform:scaleX(${v})"></i><span>${v.toFixed(2)}</span>`).join('')}
+function sona(){seed=7;const[x,w,h]=fit($('#strip canvas'));const dot=(a,X,Y,W,H)=>{x.fillStyle=`rgba(22,24,26,${a})`;x.fillRect(X,Y,W,H)};
+for(let i=0;i<w*14;i++)dot(R()*.13,R()*w,h*Math.pow(R(),.55),1+R()*3,1);
+for(let X=0;X<w;X+=2){const e=.35+.3*Math.sin(X/w*9);for(let j=0;j<4;j++)dot(R()*.5*e,X,h*.2+R()*7,2,1.5);if(X%6<3)dot(.28*R()+.05,X,h*.27+R()*5,2,3)}
+for(let i=0;i<w*9;i++){const X=w*(.205+(R()+R()-1)*.055);dot(R()*.4,X,R()*h,1,2+R()*7)}
+calls.forEach(([p,k])=>{if(k=='n')return;const n=k=='u'?4:7,W=w*.055;for(let s=0;s<n;s++)for(let H=1;H<=3;H++)for(let t=0;t<1;t+=.02){const X=w*p-W/2+(s+t*.72)*W/n,f=k=='u'?(s%2?.2+.1*t:.16+.05*t):.2+.07*Math.sin(t*6+s*1.7);const Y=h*(1-f*H);for(let q=0;q<3;q++)dot((.95-H*.24)*Math.sin(Math.PI*t)*(.6+R()*.4),X+R()*1.5,Y+(R()-.5)*9/H,2.2,2.4)}});
+for(let i=0;i<w*2;i++)dot(.35*R(),R()*w,h-R()*16,2+R()*5,1.4)}
+calls.forEach(([p,k],i)=>{const b=document.createElement('button');b.className=k=='u'?'u':'';b.style.cssText=`left:${p*100-3.1}%;width:6.2%`;b.setAttribute('aria-label',info[k][0]+' at '+time(p));b.onclick=()=>pick(i);$('#strip').append(b)});pick(2);
+/* survey sheet */
+const hills=[[.19,.27,.13,1],[.24,.74,.14,.95],[.47,.5,.11,.75],[.82,.8,.12,.85],[.36,.12,.1,.4],[.05,.52,.1,.5],[.6,.72,.07,.3]],cx=.73,cy=.33;let surveyed=0;
+const edge=(u,v)=>Math.hypot((u-cx)/.2,(v-cy)/.25)+.09*Math.sin(5*Math.atan2(v-cy,u-cx))+.05*Math.sin(9*Math.atan2(v-cy,u-cx)+1);
+function map(){const[x,w,h]=fit($('#map canvas')),g=6,nx=Math.ceil(w/g)+1,ny=Math.ceil(h/g)+1,F=new Float32Array(nx*ny);
+for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const u=i*g/w,v=j*g/h;let f=.1+.05*Math.sin(u*11+v*4)+.05*Math.sin(v*13-u*5);hills.forEach(([a,b,r,s])=>f+=s*Math.exp(-((u-a)**2+((v-b)*.85)**2)/(r*r)));f+=surveyed*.95*Math.exp(-((u-cx)**2+((v-cy)*.85)**2)/(.015));F[j*nx+i]=f}
+x.fillStyle='#f1f5e6';x.fillRect(0,0,w,h);[[.24,'#e0ebcd'],[.48,'#c9dcae'],[.78,'#b3cd92']].forEach(([L,col])=>{x.fillStyle=col;x.beginPath();for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const q=[[i,j,F[j*nx+i]],[i+1,j,F[j*nx+i+1]],[i+1,j+1,F[(j+1)*nx+i+1]],[i,j+1,F[(j+1)*nx+i]]],P=[];q.forEach((a,k)=>{const b=q[(k+1)%4];if(a[2]>=L)P.push([a[0],a[1]]);if(a[2]<L!=b[2]<L){const t=(L-a[2])/(b[2]-a[2]);P.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])])}});if(P.length>2){P.forEach((p,k)=>k?x.lineTo(p[0]*g,p[1]*g):x.moveTo(p[0]*g,p[1]*g));x.closePath()}}x.fill();x.strokeStyle=col;x.lineWidth=.6;x.stroke()});
+x.strokeStyle='#2c6fa8';x.lineWidth=2.5;x.beginPath();x.moveTo(w*.36,h);x.bezierCurveTo(w*.42,h*.72,w*.3,h*.55,w*.35,h*.36);x.bezierCurveTo(w*.4,h*.2,w*.54,h*.24,w*.5,0);x.stroke();x.fillStyle='#a9cbe4';x.beginPath();x.ellipse(w*.53,h*.87,w*.085,h*.05,-.1,0,7);x.fill();x.lineWidth=1.3;x.stroke();
+for(let n=1;n<24;n++){const L=n*.06;x.strokeStyle='#a35a2a';x.lineWidth=n%5?.7:1.6;x.beginPath();for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=F[j*nx+i],b=F[j*nx+i+1],c=F[(j+1)*nx+i+1],d=F[(j+1)*nx+i],P=[];if(a<L!=b<L)P.push([i+(L-a)/(b-a),j]);if(b<L!=c<L)P.push([i+1,j+(L-b)/(c-b)]);if(d<L!=c<L)P.push([i+(L-d)/(c-d),j+1]);if(a<L!=d<L)P.push([i,j+(L-a)/(d-a)]);for(let k=0;k+1<P.length;k+=2){x.moveTo(P[k][0]*g,P[k][1]*g);x.lineTo(P[k+1][0]*g,P[k+1][1]*g)}}x.stroke()}
+const ring=k=>{x.beginPath();for(let t=0;t<=6.3;t+=.05){let r=k;for(let q=0;q<4;q++)r=k-(edge(cx+.2*r*Math.cos(t),cy+.25*r*Math.sin(t))-r);const X=(cx+.2*r*Math.cos(t))*w,Y=(cy+.25*r*Math.sin(t))*h;t?x.lineTo(X,Y):x.moveTo(X,Y)}x.closePath()};
+if(surveyed<1){ring(1-surveyed);x.fillStyle='#fcfdfa';x.fill();x.setLineDash([9,6]);x.strokeStyle='#20241f';x.lineWidth=1.5;x.stroke();x.setLineDash([])}
+x.strokeStyle='rgba(200,52,43,.45)';x.lineWidth=1;x.fillStyle='#c8342b';x.font='700 14px "Alegreya Sans"';const s=Math.max(w/7,90);for(let i=1;i*s<w;i++){x.beginPath();x.moveTo(i*s,0);x.lineTo(i*s,h);x.stroke();x.fillText(String.fromCharCode(64+i),i*s+5,16)}for(let i=1;i*s<h;i++){x.beginPath();x.moveTo(0,i*s);x.lineTo(w,i*s);x.stroke();x.fillText(i,6,i*s-5)}
+seed=11;x.fillStyle='#c8342b';for(let i=0;i<14;i++){const t=i*2.4,r=.25+.5*R();x.beginPath();x.arc((cx+.15*r*Math.cos(t))*w,(cy+.07+.14*r*Math.sin(t))*h,4.5,0,7);x.fill()}}
+$('#survey').onclick=()=>{const on=surveyed<.5,T=matchMedia('(prefers-reduced-motion:reduce)').matches?1:900,t0=performance.now(),from=surveyed;$('#bl').style.opacity=0;
+$('#bt').textContent=on?'C1 is on the map now':'One patch of this map is still blank';$('#bp').textContent=on?'Learned from 3 examples a person confirmed. New detections that land on this hill will be recognised, and you can undo it.':'14 detections sit together here, far from every species in our reference set. They came from 3 stations on 5 nights, and the artefact check found no shared fault.';$('#survey').textContent=on?'Undo':'Survey it with 3 examples';
+(function f(n){const k=Math.min(1,Math.max(0,(n-t0)/T)),e=1-(1-k)**3;surveyed=from+((on?1:0)-from)*e;map();if(k<1)requestAnimationFrame(f);else{$('#bl').textContent=on?'C1, confirmed pattern':'Unsurveyed';$('#bl').style.opacity=1}})(t0)};
+/* night */
+seed=5;for(let i=0;i<156;i++){const b=document.createElement('i');b.style.height=(10+R()*(i>40&&i<115?85:35))+'%';if([38,71,93,94,121].includes(i))b.className='u';$('#night').append(b)}
+$('#next').onclick=()=>{const s=$('#cs');s.classList.remove('go');void s.offsetWidth;s.classList.add('go')};
+const draw=()=>{sona();map()};document.fonts.ready.then(draw);let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(draw,150)});
+</script></body></html>
