@@ -1,0 +1,64 @@
+api: https://api.gbif.org/v1
+cache: data/raw/nilgiris_api_cache
+root: data/raw/nilgiris
+reference: configs/reference/nilgiris_species.csv
+manifest: manifest.json
+photos_table: photos.csv
+audio_table: audio.csv
+noise_table: noise.csv
+coverage_table: coverage.csv
+review_file: human_review.json
+config: configs/nilgiris.yaml
+taxonomy_relative: ../../../configs/reference/nilgiris_species.csv
+seed: 42
+user_agent: Canopy-Data/1.0
+timeout_s: 35
+max_bytes: 5368709120
+max_file_bytes: 15728640
+workers: 6
+photos_per_species: 60
+recent_per_species: 20
+recent_after: '2025-09-01'
+observer_cap: 3
+page_limit: 300
+max_pages: 12
+region:
+  decimalLatitude: '8,14'
+  decimalLongitude: '74.5,78'
+nilgiris_evidence:
+  decimalLatitude: '11,12'
+  decimalLongitude: '76,77'
+classes: [Aves, Mammalia, Amphibia]
+licenses:
+  - CC0_1_0
+  - CC_BY_4_0
+  - CC_BY_NC_4_0
+excluded_basis: [PRESERVED_SPECIMEN, FOSSIL_SPECIMEN, LIVING_SPECIMEN, MATERIAL_SAMPLE]
+excluded_terms: [footprint, footprints, track, tracks, scat, droppings, drawing, illustration, specimen]
+excluded_media_url_terms: [spectrogram]
+# Names requested in AUD-02; actual 13 successful recording species await handoff.
+audio_candidates:
+  - Psilopogon viridis
+  - Iole indica
+  - Pycnonotus jocosus
+  - Copsychus saularis
+  - Psilopogon haemacephalus
+  - Centropus sinensis
+  - Dicrurus macrocercus
+  - Leptocoma zeylonica
+  - Halcyon smyrnensis
+  - Orthotomus sutorius
+  - Pycnonotus luteolus
+  - Acridotheres tristis
+  - Prinia socialis
+  - Eudynamys scolopaceus
+  - Oriolus xanthornus
+required_species:
+  - Semnopithecus johnii
+  - Hemitragus hylocrius
+  - Macaca silenus
+audio_tables: []
+noise_config: configs/proxy_audio.yaml
+noise_root: data/raw/proxy_audio/ESC-50-master
+noise_smoke_manifest: data/smoke/manifest.json
+noise_smoke_root: data/smoke

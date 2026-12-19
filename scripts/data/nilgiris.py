@@ -1,0 +1,399 @@
+"""Prepare DAT-02 reference taxonomy and attributed GBIF photos.
+
+All live responses are cached with source URLs. No absent record count, observer,
+date, coordinate or author is invented. Use --size 30 and hand off before --size 60.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import random
+import re
+import shutil
+import threading
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+from pathlib import Path
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, urlopen
+
+import yaml
+from PIL import Image
+from tqdm import tqdm
+
+from canopy.common import load_config
+
+
+def write_csv(path: Path, rows: list[dict]) -> None:
+    """Atomically write homogeneous dictionaries, leaving None cells empty."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix('.tmp')
+    with temporary.open('w', newline='') as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    temporary.replace(path)
+
+
+class Source:
+    """Bounded, retryable URL cache with provenance sidecars and a shared budget."""
+
+    def __init__(self, settings: dict) -> None:
+        self.settings = settings
+        self.cache = Path(settings['cache'])
+        self.cache.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.Lock()
+        self.used = sum(p.stat().st_size for p in self.cache.iterdir() if p.is_file())
+
+    def fetch(self, url: str, media: bool = False) -> Path:
+        """Download one public resource atomically; reuse successful cached bytes."""
+        key = hashlib.sha1(url.encode()).hexdigest()
+        path = self.cache / key
+        if path.is_file():
+            return path
+        partial = path.with_suffix('.part')
+        for attempt in range(3):
+            reserved = 0
+            try:
+                with urlopen(Request(url, headers={'User-Agent': self.settings['user_agent']}),
+                             timeout=self.settings['timeout_s']) as response, partial.open('wb') as out:
+                    limit = self.settings['max_file_bytes']
+                    while chunk := response.read(65536):
+                        with self.lock:
+                            if reserved + len(chunk) > limit or self.used + len(chunk) > self.settings['max_bytes']:
+                                raise ValueError('Configured download size cap reached')
+                            self.used += len(chunk)
+                            reserved += len(chunk)
+                        out.write(chunk)
+                if media:
+                    with Image.open(partial) as image:
+                        image.load()
+                partial.replace(path)
+                path.with_suffix('.json').write_text(json.dumps({'url': url, 'sha1': digest(path)}))
+                return path
+            except (OSError, ValueError) as error:
+                partial.unlink(missing_ok=True)
+                with self.lock:
+                    self.used -= reserved
+                print(f'Request attempt {attempt+1} failed: {url}: {error}', flush=True)
+                if attempt == 2 or isinstance(error, ValueError):
+                    raise
+                time.sleep(attempt + 1)
+        raise RuntimeError('Unreachable')
+
+    def api(self, endpoint: str, params: dict | None = None) -> tuple[dict, str]:
+        """Return a cached GBIF response and the exact request URL."""
+        url = self.settings['api'] + endpoint
+        if params:
+            url += '?' + urlencode(params, doseq=True)
+        return json.loads(self.fetch(url).read_text()), url
+
+
+def digest(path: Path) -> str:
+    """SHA-1 of the exact stored bytes."""
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha1').hexdigest()
+
+
+def common_name(records: list[dict]) -> str | None:
+    """Prefer explicitly preferred English names, then the most corroborated name."""
+    english = [r for r in records if r.get('language') in {'eng', 'en'}]
+    counts = Counter(r['vernacularName'].casefold() for r in english)
+    english.sort(key=lambda r: (not r.get('preferred', False),
+                               -counts[r['vernacularName'].casefold()], r['vernacularName']))
+    return english[0]['vernacularName'] if english else None
+
+
+def reference(source: Source, size: int) -> list[dict]:
+    """Resolve sourced candidates and regional species facets into reference rows."""
+    s = source.settings
+    candidates = []
+    for name in tqdm(s['audio_candidates'] + s['required_species'], desc='Resolve seed taxa'):
+        result, url = source.api('/species/match', {'name': name, 'rank': 'SPECIES', 'strict': 'true'})
+        key = result.get('acceptedUsageKey') or result.get('usageKey')
+        if key:
+            candidates.append((int(key), url))
+        else:
+            print(f'No exact taxonomy match: {name}', flush=True)
+    pools = []
+    for name in s['classes']:
+        taxon, _ = source.api('/species/match', {'name': name, 'rank': 'CLASS', 'strict': 'true'})
+        result, url = source.api('/occurrence/search', {**s['nilgiris_evidence'],
+                                   'classKey': taxon['usageKey'], 'mediaType': 'StillImage',
+                                   'limit': 0, 'facet': 'speciesKey', 'facetLimit': size})
+        pools.append([(int(v['name']), url) for v in result['facets'][0]['counts']])
+    # Round-robin additions retain a mix rather than filling entirely with birds.
+    for index in range(max(map(len, pools))):
+        candidates.extend(pool[index] for pool in pools if index < len(pool))
+    keys = list(dict.fromkeys(key for key, _ in candidates))
+    provenance = dict(candidates)
+
+    def describe(key: int) -> dict | None:
+        taxon, taxonomy_url = source.api(f'/species/{key}')
+        if taxon.get('rank') != 'SPECIES' or taxon.get('class') not in s['classes']:
+            return None
+        evidence, evidence_url = source.api('/occurrence/search', {**s['nilgiris_evidence'],
+                                                   'taxonKey': key, 'limit': 0, 'occurrenceStatus': 'PRESENT'})
+        if not evidence['count']:
+            return None
+        common, common_url = source.api(f'/species/{key}/vernacularNames', {'limit': 100})
+        counts = {}
+        count_urls = {}
+        for kind, media in [('photo_count', 'StillImage'), ('gbif_sound_count', 'Sound')]:
+            result, url = source.api('/occurrence/search', {**s['region'], 'taxonKey': key,
+                                      'mediaType': media, 'license': s['licenses'], 'limit': 0})
+            counts[kind], count_urls[kind] = result['count'], url
+        return {'scientific_name': taxon.get('canonicalName'), 'common_name': common_name(common.get('results', [])),
+                'genus': taxon.get('genus'), 'family': taxon.get('family'), 'order': taxon.get('order'),
+                'class': taxon.get('class'), 'gbif_key': key, **counts, 'recording_count': None,
+                'taxonomy_url': taxonomy_url, 'common_name_url': common_url,
+                'regional_evidence_count': evidence['count'], 'regional_evidence_url': evidence_url,
+                'photo_count_url': count_urls['photo_count'], 'gbif_sound_count_url': count_urls['gbif_sound_count'],
+                'candidate_source_url': provenance[key]}
+
+    rows = []
+    # Process small batches so the first handoff does not query all 60 taxa.
+    with ThreadPoolExecutor(max_workers=s['workers']) as pool:
+        for start in range(0, len(keys), s['workers']):
+            for result in pool.map(describe, keys[start:start+s['workers']]):
+                if result:
+                    rows.append(result)
+                    print(f'Reference {len(rows)}: {result["scientific_name"]}', flush=True)
+                if len(rows) == size:
+                    write_csv(Path(s['reference']), rows)
+                    return rows
+    raise ValueError(f'Only {len(rows)} verified candidates; need {size}')
+
+
+def license_open(value: str | None) -> bool:
+    """Accept explicit CC0/CC BY variants; never infer media rights from record rights."""
+    if not value:
+        return False
+    u = urlsplit(value)
+    return u.hostname in {'creativecommons.org', 'www.creativecommons.org'} and bool(
+        re.fullmatch(r'/(publicdomain/zero|licenses/by(?:-nc)?(?:-sa)?)/[0-9.]+/?', u.path))
+
+
+def photo_candidate(record: dict, settings: dict) -> dict | None:
+    """Reject specimens and declared non-animal subjects; retain only licensed media."""
+    if record.get('basisOfRecord') in settings['excluded_basis']:
+        return None
+    fields = ['occurrenceRemarks', 'organismRemarks', 'samplingProtocol', 'type', 'description']
+    description = ' '.join(str(record.get(k) or '') for k in fields).lower()
+    if any(re.search(r'\b' + re.escape(term) + r'\b', description) for term in settings['excluded_terms']):
+        return None
+    observer = record.get('recordedBy')
+    event = record.get('eventDate')
+    if not observer or not event:
+        return None
+    for media in record.get('media', []):
+        if media.get('type') != 'StillImage' or not license_open(media.get('license')):
+            continue
+        url = media.get('identifier')
+        if not url or urlsplit(url).scheme not in {'http', 'https'}:
+            continue
+        if any(term in url.lower() for term in settings.get('excluded_media_url_terms', [])):
+            continue
+        return {'filename': f'images/{record["key"]}.jpg', 'species': record.get('species'),
+                'record_id': str(record['key']), 'observer': observer, 'timestamp': event,
+                'lat': record.get('decimalLatitude'), 'lon': record.get('decimalLongitude'),
+                'site_id': record.get('locality'), 'session_id': json.dumps([observer, event[:10]], ensure_ascii=False),
+                'license': media['license'], 'author': media.get('creator') or None,
+                'rights_holder': media.get('rightsHolder'), 'source_url': url,
+                'source': 'GBIF', 'occurrence_url': f'https://www.gbif.org/occurrence/{record["key"]}'}
+    return None
+
+
+def photos(source: Source, taxa: list[dict]) -> list[dict]:
+    """Resume attributed photos, reserving recent records first and capping observers."""
+    s = source.settings
+    root = Path(s['root'])
+    root.mkdir(parents=True, exist_ok=True)
+    manifest = root / s['manifest']
+    existing = json.loads(manifest.read_text()) if manifest.exists() else []
+    existing = [r for r in existing if (root/r['filename']).is_file() and digest(root/r['filename']) == r['sha1']]
+    seen = {r['record_id'] for r in existing}
+    observers = Counter(r['observer'] for r in existing)
+    for taxon in taxa:
+        species = taxon['scientific_name']
+        chosen = [r for r in existing if r['species'] == species]
+        recent = sum(r['timestamp'][:10] >= s['recent_after'] for r in chosen)
+        for recent_only in (True, False):
+            for page in range(s['max_pages']):
+                if len(chosen) >= s['photos_per_species'] or (recent_only and recent >= s['recent_per_species']):
+                    break
+                params = {**s['region'], 'taxonKey': taxon['gbif_key'], 'mediaType': 'StillImage',
+                          'license': s['licenses'], 'occurrenceStatus': 'PRESENT',
+                          'limit': s['page_limit'], 'offset': page*s['page_limit']}
+                if recent_only:
+                    params['eventDate'] = s['recent_after'] + ',' + date.today().isoformat()
+                result, url = source.api('/occurrence/search', params)
+                candidates = []
+                for record in result.get('results', []):
+                    row = photo_candidate(record, s)
+                    if not row or row['record_id'] in seen or row['species'] != species:
+                        continue
+                    if observers[row['observer']] >= s['observer_cap']:
+                        continue
+                    if len(chosen) + len(candidates) >= s['photos_per_species']:
+                        break
+                    if recent_only and recent + len(candidates) >= s['recent_per_species']:
+                        break
+                    row['metadata_url'] = url
+                    candidates.append(row)
+                    observers[row['observer']] += 1
+                    seen.add(row['record_id'])
+
+                def download(row: dict) -> dict | None:
+                    try:
+                        cached = source.fetch(row['source_url'], media=True)
+                        dest = root/row['filename']
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(cached, dest)
+                        return {**row, 'sha1': digest(dest), 'bytes': dest.stat().st_size}
+                    except (OSError, ValueError) as error:
+                        print(f'Photo failed {row["record_id"]}: {error}', flush=True)
+                        return None
+
+                with ThreadPoolExecutor(max_workers=s['workers']) as pool:
+                    for row, downloaded in zip(candidates, tqdm(pool.map(download, candidates), total=len(candidates),
+                                                              desc=species, unit='photo')):
+                        if downloaded:
+                            existing.append(downloaded)
+                            chosen.append(downloaded)
+                            recent += downloaded['timestamp'][:10] >= s['recent_after']
+                        else:
+                            observers[row['observer']] -= 1
+                            seen.remove(row['record_id'])
+                manifest.write_text(json.dumps(existing, indent=2, ensure_ascii=False)+'\n')
+                if result.get('endOfRecords'):
+                    break
+        print(f'{species}: {len(chosen)} photos, {recent} recent', flush=True)
+        if existing:
+            write_csv(root/s['photos_table'], [{k:v for k,v in r.items() if k not in {'sha1','bytes'}} for r in existing])
+    return existing
+
+
+def assemble(settings: dict, taxa: list[dict]) -> None:
+    """Join available attributed audio and noise without inventing missing wildlife rows."""
+    root = Path(settings['root'])
+    root.mkdir(parents=True, exist_ok=True)
+    manifest = root/settings['manifest']
+    media = json.loads(manifest.read_text()) if manifest.exists() else []
+    if media:
+        write_csv(root/settings['photos_table'], [{k:v for k,v in row.items() if k not in {'sha1','bytes'}} for row in media])
+    fields = ['filename', 'species', 'recording_id', 'recordist', 'timestamp', 'site_id',
+              'lat', 'lon', 'license', 'source_url', 'source']
+    audio = []
+    for table in settings['audio_tables']:
+        path = Path(table)
+        with path.open() as stream:
+            for row in csv.DictReader(stream):
+                if row['species'] not in {r['scientific_name'] for r in taxa}:
+                    continue
+                origin = path.parent/'audio'/row['filename']
+                if not origin.is_file() or not row.get('license'):
+                    raise ValueError(f'Missing licensed source recording: {origin}')
+                filename = 'audio/'+row['filename']
+                dest = root/filename
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(origin, dest)
+                audio.append({**{k: row.get(k) for k in fields}, 'filename': filename, 'source': 'Xeno-canto'})
+    for name, rows in [(settings['audio_table'], audio)]:
+        if rows:
+            write_csv(root/name, rows)
+        else:
+            with (root/name).open('w', newline='') as stream:
+                csv.DictWriter(stream, fieldnames=fields).writeheader()
+    # Reuse the attributed real smoke noise if a full ESC-50 handoff is absent.
+    proxy = load_config(settings['noise_config'])
+    noise = []
+    noise_manifest = Path(settings['noise_smoke_manifest'])
+    if noise_manifest.exists():
+        for row in json.loads(noise_manifest.read_text())['files']:
+            if row.get('label') not in proxy['labels']['noise_labels'] or row.get('fixture'):
+                continue
+            origin = Path(settings['noise_smoke_root'])/row['file']
+            if digest(origin) != row['sha1']:
+                raise ValueError(f'Noise checksum mismatch: {origin}')
+            filename = 'noise/'+origin.name
+            dest = root/filename
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(origin, dest)
+            noise.append({'filename': filename, 'species': row['label'], 'session_id': row['session_id'],
+                          'license': row['license'], 'author': row['author'], 'source_url': row['source_url'],
+                          'source': 'ESC-50', 'sha1': row['sha1']})
+    if noise:
+        write_csv(root/settings['noise_table'], noise)
+    else:
+        raise ValueError('No attributed ESC-50 noise available')
+    # The reference records only actual handoff recordings, not GBIF sound counts.
+    for taxon in taxa:
+        taxon['recording_count'] = sum(r['species'] == taxon['scientific_name'] for r in audio) if settings['audio_tables'] else None
+    write_csv(Path(settings['reference']), taxa)
+    config = {'dataset_id': 'nilgiris_v1', 'root': str(root), 'device': 'cpu', 'seed': settings['seed'],
+              'files': {'audio_glob': ['audio/*.wav','noise/*.wav'], 'image_glob': ['images/*.jpg'], 'label_from': 'table'},
+              'tables': [
+                  {'path': settings['photos_table'], 'file_key': 'filename',
+                   'columns': {'label':'species','timestamp':'timestamp','session_id':'session_id',
+                               'site_id':'site_id','lat':'lat','lon':'lon'},
+                   'extra_columns': ['record_id','observer','license','author','source_url','source'], 'timezone':'Asia/Kolkata'},
+                  {'path': settings['audio_table'], 'file_key':'filename',
+                   'columns':{'label':'species','timestamp':'timestamp','session_id':'recording_id',
+                              'site_id':'site_id','lat':'lat','lon':'lon'},
+                   'extra_columns':['recordist','license','source_url','source'], 'timezone':'Asia/Kolkata'},
+                  {'path': settings['noise_table'],'file_key':'filename',
+                   'columns':{'label':'species','session_id':'session_id'},
+                   'extra_columns':['license','author','source_url','source']}],
+              'taxonomy': {'path':settings['taxonomy_relative'],
+                           'columns':{'species':'scientific_name','common':'common_name','genus':'genus',
+                                      'family':'family','order':'order','class':'class'}},
+              'labels':{'noise_labels':proxy['labels']['noise_labels']},
+              'linkage':{'method':'none'},
+              'evaluation':{'unseen_after':settings['recent_after']},
+              'split':{'holdout_species_per_set':4 if len(taxa)==30 else 10}}
+    Path(settings['config']).write_text(yaml.safe_dump(config, sort_keys=False))
+    load_config(settings['config'])
+    coverage = []
+    for taxon in taxa:
+        for modality, rows in [('image',media),('audio',audio)]:
+            selected = [r for r in rows if r['species']==taxon['scientific_name']]
+            stamps = [r.get('timestamp') for r in selected]
+            recent = sum(bool(v) and len(v)>=10 and v[:10]>=settings['recent_after'] for v in stamps)
+            older = sum(bool(v) and len(v)>=10 and v[:10]<settings['recent_after'] for v in stamps)
+            coverage.append({'species':taxon['scientific_name'],'modality':modality,'files':len(selected),
+                             'recent':recent,'older':older,'date_unknown':len(selected)-recent-older,
+                             'availability':'provided' if modality=='image' or settings['audio_tables'] else 'handoff_missing'})
+    write_csv(root/settings['coverage_table'], coverage)
+    print(json.dumps({'reference_species':len(taxa),'photos':len(media),'wildlife_audio':len(audio),
+                      'noise_files':len(noise),'config':'PASS','audio_handoff':bool(settings['audio_tables'])}))
+
+
+def main() -> None:
+    """Build a staged reference handoff or resume only its photo downloads."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--sources', type=Path, default=Path('scripts/data/nilgiris_sources.yaml'))
+    parser.add_argument('--size', type=int, choices=[30,60], default=30)
+    parser.add_argument('--photos', action='store_true')
+    parser.add_argument('--assemble', action='store_true')
+    args = parser.parse_args()
+    settings = yaml.safe_load(args.sources.read_text())
+    source = Source(settings)
+    if args.photos or args.assemble:
+        with Path(settings['reference']).open() as stream:
+            taxa = list(csv.DictReader(stream))
+        if len(taxa) != args.size:
+            raise ValueError('Reference size does not match requested handoff')
+        if args.photos:
+            photos(source, taxa)
+        assemble(settings, taxa)
+    else:
+        reference(source, args.size)
+
+
+if __name__ == '__main__':
+    main()

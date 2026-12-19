@@ -45,3 +45,12 @@ Sara Beery, Grant Van Horn and Pietro Perona, CDLA Permissive. No media may be
 committed. The ingest/profile pipeline is verified. Full model-pipeline runtime and actual
 grouped split assignment remain untested; the Brain split stage is not present
 in this checkout.
+
+## Nilgiris reference (DAT-02)
+
+`python -m scripts.data.nilgiris --size 30` builds the first sourced taxonomy
+handoff; `--photos` resumes licensed photos and `--assemble` joins available
+recordings/noise and writes `configs/nilgiris.yaml`. Read
+[NILGIRIS.md](NILGIRIS.md) for provenance, controls and current handoff limits.
+Wildlife and ESC-50 noise come from different sources; the noise gate may partly
+learn the source. No same-event linkage is asserted.

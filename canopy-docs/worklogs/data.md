@@ -768,3 +768,139 @@ canopy-docs/worklogs/data.md:748: trailing whitespace.
 ```
 Removed display-only trailing whitespace from captured table headings.
 Final `git diff --check` and `git diff --cached --check`: passed, no output.
+
+
+## DAT-02 first 30-species handoff, 20 Dec 2026 00:31 IST
+
+TASK: DAT-02 / Nilgiris reference, first handoff before expansion
+BRANCH: data/nilgiris
+STATUS: partial
+WHAT CHANGED: configs/reference/nilgiris_species.csv contains 30 sourced species; scripts/data/nilgiris.py and nilgiris_sources.yaml build taxonomy, resume attributed photos and assemble ingestion config; configs/nilgiris.yaml configures the 30-species stage; tests/data/test_nilgiris.py checks provenance rules; scripts/data/README.md and NILGIRIS.md document handoff and limits.
+HOW TO RUN: .venv-core/bin/python -m scripts.data.nilgiris --size 30 [--photos | --assemble]; network fetches use SSL_CERT_FILE=/etc/ssl/cert.pem. See commands/output below.
+OUTPUTS: 30-row configuration reference, with 19 Aves, 7 Mammalia and 4 Amphibia. The required Nilgiri langur, Nilgiri tahr and lion-tailed macaque are included. Photos are downloading locally under data/raw/nilgiris; coverage and media are not committed.
+CHOICES: Source taxonomy and names from GBIF; prefer explicitly preferred English common names, then corroborated names rather than API list order (which included abbreviations and unsuitable synonyms). Verify positive regional occurrence evidence in configured 11–12 N, 76–77 E bounding box; collect photos in DATA's wider region. Regional presence is not a verified distribution boundary. Prioritize the 15 scientific names requested in AUD-02; the exact 13 successful recordings are unavailable. GBIF accepted Acritillas indica replaces the requested synonym Iole indica; the GBIF key is authoritative. All counts have exact query URLs. recording_count is null pending Aryan's inventory; gbif_sound_count is separately measured GBIF Sound occurrence count. No labels, places or dates invented. Human review is pending and user agreed to inspect a sample. No expansion to 60 has occurred at this handoff.
+RESULTS: Reference checks passed; all common names and required taxonomy fields are sourced. 30 recording_count values remain null. Three real attributed ESC-50 rain clips are available, separately sourced; expanded noise and wildlife audio await the actual handoff.
+TESTS: Module and contract checks passed as captured below. This handoff does not claim completed photo acceptance.
+NOT TESTED: Full media quotas, final recent/older coverage, actual wildlife audio joining, manual photo review and final ingestion acceptance. These are outstanding, not fabricated successes.
+REVIEW FIRST: Reference URLs/count semantics, scripts/data/nilgiris.py media filtering and observer caps.
+DOCS UPDATED: scripts/data/README.md, scripts/data/NILGIRIS.md, public docstrings and this report.
+CONTRACT: compliant config via shared load_config; data remains unlinked; cutoff=2025-09-01; four held-out species per set while at 30 species.
+DEPENDENCIES ADDED: none.
+KNOWN ISSUES / RISKS: No recordings.csv or regional species inventory is tracked on origin/audio/perch-embed or origin/audio/noise-gate; .env is absent here. User directed checking GitHub, then waiting if absent. First photo attempt downloaded six valid images then encountered host/DNS errors. The host HEAD probe subsequently returned HTTP 200 and a resumed download is progressing. GBIF StillImage metadata can include spectrograms; the downloader now explicitly excludes those URLs. No spectrogram was retained in the downloaded six-photo checkpoint. Media licensing is checked independently of occurrence-record licensing.
+TIME SPENT: not measured.
+
+First reference command (exit 1):
+```sh
+SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -u -m scripts.data.nilgiris --size 30
+```
+```text
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 291, in <module>
+    main()
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 287, in main
+    reference(source, args.size)
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 154, in reference
+    for result in pool.map(describe, keys[start:start+s['workers']]):
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/concurrent/futures/_base.py", line 619, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/concurrent/futures/_base.py", line 317, in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 139, in describe
+    result, url = source.api('/occurrence/search', {**s['region'], 'taxonKey': key,
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 92, in api
+    return json.loads(self.fetch(url).read_text()), url
+                      ^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 62, in fetch
+    with urlopen(Request(url, headers={'User-Agent': self.settings['user_agent']}),
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 216, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 525, in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 634, in http_response
+    response = self.parent.error(
+               ^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 563, in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 496, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+```
+
+GBIF error diagnosis (public licence filter):
+```text
+400 Cannot parse http://creativecommons.org/licenses/by/4.0/ into a known License
+```
+Corrected request filters to GBIF licence enum identifiers; the actual media licence URLs remain in the manifest.
+
+Retry command: same reference command, exit 0. Final cached rerun after common-name selection correction (exit 0):
+```text
+
+Resolve seed taxa:   0%|          | 0/18 [00:00<?, ?it/s]
+Resolve seed taxa: 100%|██████████| 18/18 [00:00<00:00, 5842.55it/s]
+Reference 1: Psilopogon viridis
+Reference 2: Acritillas indica
+Reference 3: Pycnonotus jocosus
+Reference 4: Copsychus saularis
+Reference 5: Psilopogon haemacephalus
+Reference 6: Centropus sinensis
+Reference 7: Dicrurus macrocercus
+Reference 8: Leptocoma zeylonica
+Reference 9: Halcyon smyrnensis
+Reference 10: Orthotomus sutorius
+Reference 11: Pycnonotus luteolus
+Reference 12: Acridotheres tristis
+Reference 13: Prinia socialis
+Reference 14: Eudynamys scolopaceus
+Reference 15: Oriolus xanthornus
+Reference 16: Semnopithecus johnii
+Reference 17: Hemitragus hylocrius
+Reference 18: Macaca silenus
+Reference 19: Pavo cristatus
+Reference 20: Elephas maximus
+Reference 21: Duttaphrynus melanostictus
+Reference 22: Axis axis
+Reference 23: Rhacophorus malabaricus
+Reference 24: Spilornis cheela
+Reference 25: Macaca radiata
+Reference 26: Pseudophilautus wynaadensis
+Reference 27: Passer domesticus
+Reference 28: Bos frontalis
+Reference 29: Clinotarsus curtipes
+Reference 30: Saxicola caprata
+```
+
+`.venv-core/bin/python -m pytest tests/data tests/test_contract.py`:
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 42 items
+
+tests/data/test_make_smoke.py ......                                     [ 14%]
+tests/data/test_nilgiris.py ......                                       [ 28%]
+tests/test_contract.py ..............................                    [100%]
+
+============================== 42 passed in 1.04s ==============================
+```
