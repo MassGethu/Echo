@@ -101,4 +101,9 @@ Exit: 1
 no artifacts at artifacts/smoke
 ```
 
-
+Documentation commit follow-up: `git diff --check` initially reported
+`canopy-docs/worklogs/data.md:103: new blank line at EOF.` Removed the trailing
+blank line. `git add canopy-docs/worklogs/data.md scripts/data/README.md` exited 1
+because `scripts/data` matches the repository ignore rule. The worklog was staged
+and committed; the README is explicitly force-added as source documentation only.
+No data files are staged. Initial report push succeeded.
