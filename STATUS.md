@@ -1,0 +1,51 @@
+# STATUS.md — Live Team Status
+
+Updated by the manager at every checkpoint. Agents may append only inside their own role section.
+
+**Contract version:** 1.0
+**Current tag on main:** —
+**Smoke on main:** not yet run (no code yet)
+**Last updated:** 19 Dec 18:12 IST by manager
+
+## Roles
+
+| Role | Person | Codex | Owns |
+|---|---|---|---|
+| Integrator (+ lead) | Aadarsh | | common, ingest, ecology, pipeline, app |
+| Audio | Aryan | | audio, scripts (audio) |
+| Vision | Prachi | | vision, scripts (vision) |
+| Brain | Vani | | split, brain, evaluation |
+
+## Checkpoint log
+
+| Time | What works end-to-end | Red / blocked | Decisions |
+|---|---|---|---|
+| 19 Dec 18:12 | Docs and task briefs only | Nothing blocked; ecology prior interface undefined | D-012, D-013 |
+
+## Integrator
+- Current: INT-01 common + contract test (due 19:00)
+- Next: INT-02 ingest + profile (due 20:30)
+- Notes:
+
+## Audio
+- Current: AUD-01 env, model, data (due 19:15)
+- Next: AUD-02 windows + embeddings (due 21:00)
+- Notes:
+
+## Vision
+- Current: VIS-01 env, models, data (due 19:15)
+- Next: VIS-02 detections + crops (due 21:00)
+- Notes:
+
+## Brain
+- Current: BRN-01 grouped split (due 19:45)
+- Next: BRN-02 probes + predict (due 21:30)
+- Notes:
+
+## Fog challenge (verbatim, filled at 01:30)
+
+_(paste here)_
+
+## Demo script
+
+_(manager fills by 09:00)_
