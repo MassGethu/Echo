@@ -4,6 +4,7 @@ The audio stage reads `artifacts/<dataset_id>/observations.parquet` and writes `
 
 ```sh
 bash scripts/download_esc50.sh
+.venv-core/bin/python -m canopy.ingest.stage --config configs/proxy_audio.yaml
 uv venv --python 3.11 .venv-audio
 uv pip install --python .venv-audio/bin/python -r requirements-audio.txt
 export HF_HOME="$PWD/models_cache/huggingface"
@@ -22,6 +23,6 @@ After BRN-01b supplies `splits.parquet`, run `.venv-audio/bin/python -m canopy.a
 
 ## Proxy inputs
 
-ESC-50 metadata maps `category` to `label` and `src_file` to `session_id`. While ingestion is unavailable, use `.venv-audio/bin/python tests/audio/make_observations.py --config configs/proxy_audio.yaml`, with `--include-corrupt` to exercise decode failures. See the [worklog](../../canopy-docs/worklogs/audio.md) for the smoke ZIP command. Keep ESC-50 clips local. [ESC-50 by Karol J. Piczak, CC BY-NC 3.0](https://github.com/karolpiczak/ESC-50)
+ESC-50 metadata maps `category` to `label` and `src_file` to `session_id`. Run ingestion in the [core environment](../ingest/README.md) to generate `observations.parquet`. See the [worklog](../../canopy-docs/worklogs/audio.md) for the smoke ZIP command. Keep ESC-50 clips local. [ESC-50 by Karol J. Piczak, CC BY-NC 3.0](https://github.com/karolpiczak/ESC-50)
 
 For the regional proxy, set `XENO_CANTO_API_KEY` in the ignored `.env` and run `scripts/download_xeno_canto.py` with the region and scientific names. `--base-config configs/proxy_audio.yaml --output-config data/proxy_audio_xc.yaml` writes a combined config. Pass `--additional-subset` for another local subset. The downloader retains recordist, license, source URL and recording metadata, and caps clips at 60 seconds. The worklog lists the exact selection commands. [Xeno-canto API](https://xeno-canto.org/explore/api)

@@ -2,7 +2,6 @@
 
 import argparse
 from collections import defaultdict
-from datetime import datetime, timezone
 import fcntl
 import json
 from pathlib import Path
@@ -13,7 +12,7 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 from tqdm import tqdm
-from canopy.common import Config, load_config, write_json
+from canopy.common import Config, audio_unit_id, load_config, utc_now, write_json
 from canopy.common.schemas import arrow_schema
 
 from canopy.audio.windows import quality_metrics, window_starts
@@ -21,10 +20,6 @@ from canopy.audio.windows import quality_metrics, window_starts
 
 WINDOW_SCHEMA = arrow_schema("audio_windows")
 BATCH_SIZE = 16
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _signature(row: dict, root: Path) -> list:
@@ -66,7 +61,7 @@ def _prepare(row, root, rate, length, hop, model_name):
         sample = AudioSample(source=None)
         sample.data = perch_normalize(Audio(clip.astype(np.float32, copy=False), rate))
         yield {
-            "unit_id": f"{row['obs_id']}_a{index:04d}",
+            "unit_id": audio_unit_id(row["obs_id"], index),
             "obs_id": row["obs_id"],
             "start_s": start_s,
             "end_s": end_s,
@@ -104,7 +99,7 @@ def _load_model():
 
 
 def _run(config: Config, limit: int | None, force: bool) -> None:
-    started, clock = _now(), perf_counter()
+    started, clock = utc_now(), perf_counter()
     root, destination = config.root, config.artifacts
     settings = config["audio"]
     model_name = settings["model"]
@@ -116,15 +111,15 @@ def _run(config: Config, limit: int | None, force: bool) -> None:
         raise ValueError("audio.hop_fraction must be in (0, 1] and top_k must be positive")
 
     inputs = pq.read_table(
-    if limit is not None:
-        # Quick checks must not replace artifacts consumed by fit and predict.
-        destination = destination / "audio-preview" / str(limit)
-        (destination / "embeddings").mkdir(parents=True, exist_ok=True)
         destination / "observations.parquet",
         columns=["obs_id", "modality", "rel_path", "readable", "read_error"],
         filters=[("modality", "=", "audio")],
     ).to_pylist()
     inputs = inputs[:limit]
+    if limit is not None:
+        # Quick checks must not replace artifacts consumed by fit and predict.
+        destination = destination / "audio-preview" / str(limit)
+        (destination / "embeddings").mkdir(parents=True, exist_ok=True)
     signatures = {row["obs_id"]: _signature(row, root) for row in inputs}
     if len(signatures) != len(inputs):
         raise ValueError("observations contain duplicate audio obs_id values")
@@ -144,7 +139,7 @@ def _run(config: Config, limit: int | None, force: bool) -> None:
         if previous["settings"] == cache_settings:
             if previous["order"] == list(signatures) and previous["signatures"] == signatures:
                 write_json(log_path, {
-                    "started": started, "finished": _now(), "seconds": perf_counter() - clock,
+                    "started": started, "finished": utc_now(), "seconds": perf_counter() - clock,
                     "n_in": len(inputs), "n_out": previous["n_out"], "warnings": previous["warnings"],
                 })
                 print(f"audio: skipped ({previous['n_out']} cached windows)")
@@ -199,7 +194,7 @@ def _run(config: Config, limit: int | None, force: bool) -> None:
     embeddings = np.stack(vectors) if vectors else np.empty((0, dim), dtype=np.float32)
     sidecar = {
         "space": "perch", "model": model_name, "model_version": revision, "dim": dim,
-        "n": len(windows), "created_at": _now(), "normalised": False,
+        "n": len(windows), "created_at": utc_now(), "normalised": False,
     }
     with TemporaryDirectory(dir=destination) as temporary:
         staging = Path(temporary)
@@ -214,13 +209,13 @@ def _run(config: Config, limit: int | None, force: bool) -> None:
         "settings": cache_settings, "revision": revision, "signatures": signatures,
         "order": list(signatures), "n_out": len(windows), "warnings": warnings,
     })
-    if limit is not None:
-        print(f"audio preview: {destination}")
     write_json(log_path, {
-        "started": started, "finished": _now(), "seconds": perf_counter() - clock,
+        "started": started, "finished": utc_now(), "seconds": perf_counter() - clock,
         "n_in": len(inputs), "n_out": len(windows), "warnings": warnings,
     })
     print(f"audio: {len(windows)} windows from {len(inputs)} observations ({len(warnings)} skipped)")
+    if limit is not None:
+        print(f"audio preview: {destination}")
 
 
 def main() -> None:
