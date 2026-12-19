@@ -1,0 +1,328 @@
+# CONTRACT.md — Interfaces, Schemas, Layout
+
+**Contract version: 1.0** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+
+Everything here is binding. If code and this file disagree, the code is wrong.
+
+---
+
+## 1. Repository layout
+
+```
+.
+├── CONTEXT.md  CONTRACT.md  AGENTS.md  CLAUDE.md  EVALUATION.md  DATA.md
+├── FOG_RUNBOOK.md  STATUS.md  DECISIONS.md  README.md  .gitignore
+├── configs/
+│   ├── smoke.yaml               # tiny dataset, must run end-to-end in < 5 min
+│   ├── proxy_audio.yaml         # public audio proxy
+│   ├── proxy_image.yaml         # public image proxy
+│   ├── organiser.yaml           # written at the Fog
+│   └── splits/<dataset_id>_splits.csv   # committed split assignment (small)
+├── canopy/                      # python package
+│   ├── common/      # config loading, schemas, io helpers, ids, logging, paths   [Integrator]
+│   ├── ingest/      # file discovery, decoding checks, table joins, label mapping, dedup, profiler   [Integrator]
+│   ├── split/       # grouped splitting, holdout selection   [Brain]
+│   ├── audio/       # windowing, Perch/BirdNET embeddings, quality, noise clf, SSL head   [Audio]
+│   ├── vision/      # MegaDetector, crops, BioCLIP, DINOv2, quality, taxonomic zero-shot   [Vision]
+│   ├── brain/       # probes, calibration, distances, gates, fusion, clustering, priority, fewshot   [Brain]
+│   ├── ecology/     # ecological prior, plausibility, biodiversity stats   [Integrator]
+│   ├── evaluation/  # experiments, metrics, baselines, eval.json   [Brain]
+│   └── pipeline/    # run.py stage orchestrator   [Integrator]
+├── app/             # Streamlit dashboard   [Integrator]
+├── scripts/         # dataset download / sampling scripts   [owner of the modality]
+├── tests/           # pytest; fast tests only
+├── data/            # GITIGNORED — raw and interim data
+└── artifacts/       # GITIGNORED — all pipeline outputs, per dataset_id
+```
+
+Roles (`[Integrator]`, `[Audio]`, `[Vision]`, `[Brain]`) are owners of folders. The manager maps people to roles in `STATUS.md`. **An agent edits only folders owned by its role**, plus `tests/<its_module>/`. `canopy/common/` changes go through the Integrator.
+
+---
+
+## 2. Environments
+
+- Python **3.11**. Each modality may use its own venv if TensorFlow and PyTorch conflict:
+  - `.venv-audio` (TensorFlow/Perch or BirdNET, librosa, soundfile, scikit-learn, pandas, pyarrow)
+  - `.venv-vision` (torch, torchvision, PytorchWildlife, open_clip_torch, transformers/timm for DINOv2, opencv-python, pillow)
+  - `.venv-core` (pandas, pyarrow, numpy, scikit-learn, hdbscan or sklearn.cluster.HDBSCAN, umap-learn, pyyaml, streamlit, plotly, joblib)
+- Each venv has a pinned `requirements-<name>.txt` at repo root.
+- Because modules talk only through files, the orchestrator may call stages as subprocesses in different venvs.
+- CPU is the default device. Code must run without a GPU; use GPU/MPS only if available (`device: auto` in config).
+
+---
+
+## 3. Running
+
+Single entry point:
+
+```bash
+python -m canopy.pipeline.run --config configs/<name>.yaml \
+       --stages ingest,profile,split,audio,vision,fit,predict,decide,fuse,cluster,evaluate \
+       [--force] [--limit N]
+```
+
+- Every stage is **idempotent**: skips if its outputs exist and are newer than its inputs, unless `--force`.
+- Every stage can also run standalone: `python -m canopy.<module>.stage --config <cfg>`.
+- `--limit N` processes at most N observations per modality (for quick tests).
+- Each stage writes `artifacts/<dataset_id>/logs/<stage>.json` with `{started, finished, seconds, n_in, n_out, warnings[]}`.
+- Dashboard: `streamlit run app/main.py -- --dataset <dataset_id>`.
+
+---
+
+## 4. Config schema (`configs/*.yaml`)
+
+```yaml
+dataset_id: proxy_audio_v1          # folder name under artifacts/
+root: data/raw/proxy_audio          # all paths below relative to root
+device: auto                        # auto | cpu | cuda | mps
+seed: 42
+
+files:
+  audio_glob: ["**/*.wav", "**/*.mp3", "**/*.flac", "**/*.ogg"]
+  image_glob: ["**/*.jpg", "**/*.jpeg", "**/*.png"]
+  label_from: table                 # table | folder | filename_regex | none
+  label_regex: null                 # used if label_from = filename_regex
+
+tables:                             # zero or more metadata tables
+  - path: meta.csv
+    file_key: filename              # column that matches a file (basename or relative path)
+    id_key: null                    # or an observation/event id column
+    columns:                        # canonical_name: source_column (omit if absent)
+      label: species
+      timestamp: datetime
+      site_id: location
+      session_id: recorder_id
+      lat: latitude
+      lon: longitude
+      habitat: habitat
+      elevation_m: elevation
+    extra_columns: [temperature, rainfall, vegetation]   # kept in env_json
+    timestamp_format: null          # strftime or null for auto-parse
+    timezone: Asia/Kolkata
+
+taxonomy:                           # optional
+  path: taxonomy.csv
+  columns: {species: scientific_name, common: common_name, genus: genus, family: family, order: order, class: class}
+
+labels:
+  synonyms: {}                      # raw label -> canonical species name
+  noise_labels: [rain, wind, thunderstorm, water_drops, engine, chainsaw]  # canonical labels meaning non-biological
+  ignore_labels: []                 # dropped from training and evaluation
+
+linkage:
+  method: auto                      # auto | id | site_time | none
+  time_window_s: 300
+
+split:                              # see EVALUATION.md
+  group_priority: [session_id, site_date, source_file, obs_id]
+  holdout_val_species: auto         # list or auto
+  holdout_test_species: auto        # list or auto
+  holdout_min_units: 20
+  fractions: {train: 0.6, val: 0.2, test: 0.2}
+
+audio:
+  model: perch_v2                   # perch_v2 | birdnet
+  hop_fraction: 0.5                 # window overlap; window length comes from the model
+  top_k: 5
+
+vision:
+  detector: MDV6-yolov9-c           # any MegaDetector V6 variant name
+  det_threshold: 0.2
+  classifier: bioclip2              # bioclip2 | bioclip1
+  ssl_model: dinov2_small
+  crop_padding: 0.1
+  top_k: 5
+
+decide:
+  thresholds: auto                  # auto = fitted on val; or explicit dict
+  quality_min: auto
+  noise_hi: auto
+  noise_lo: auto
+
+fusion:
+  eco_lambda: 0.3
+
+cluster:
+  min_cluster_size: 5
+  min_samples: null
+  pca_dims: 32
+  umap: {n_neighbors: 15, min_dist: 0.1}
+
+priority_weights:
+  bio_reliability: 0.20
+  dissimilarity: 0.20
+  recurrence: 0.15
+  coherence: 0.15
+  source_diversity: 0.15
+  quality: 0.10
+  eco_unexpected: 0.05
+  noise_penalty: 0.20
+```
+
+Missing keys fall back to defaults in `canopy/common/config.py`. Unknown keys raise an error (no silent typos).
+
+---
+
+## 5. IDs and conventions
+
+- `obs_id` = first 16 hex chars of `sha1(dataset_id + "/" + rel_path)`. Table-only rows: `sha1(dataset_id + "/table/" + table_path + "#" + row_index)`.
+- `unit_id` = `"{obs_id}_a{idx:04d}"` for audio windows, `"{obs_id}_i{idx:02d}"` for image detections; empty images get `"{obs_id}_i-1"`.
+- `file_sha1` = sha1 of file bytes (exact-duplicate detection).
+- Times: `timestamp` stored as timezone-aware UTC (`datetime64[ns, UTC]`); original string kept in `timestamp_raw`.
+- Species names: canonical **scientific name** when taxonomy is available, else the canonical label. Lowercase-insensitive matching, stored as given in taxonomy.
+- Missing = `null`. **Never** fill missing values with fabricated defaults. Unknown categorical = `null`, not `"unknown"`.
+- Category enum (exact strings): `KNOWN`, `UNFAMILIAR`, `NOISE`, `AMBIGUOUS`.
+- Scores in `[0,1]` unless named `*_logit`, `*_dist`, or `*_db`.
+- JSON-in-parquet columns end in `_json` and hold UTF-8 JSON strings.
+
+---
+
+## 6. Embedding storage
+
+- File: `artifacts/<ds>/embeddings/<space>.npy`, `float32`, shape `(N, D)`, **raw (not normalised)**. Consumers L2-normalise at use.
+- Sidecar: `artifacts/<ds>/embeddings/<space>.json` = `{space, model, model_version, dim, n, created_at, normalised: false}`.
+- Tables reference rows via integer `*_emb_row` columns.
+- Spaces: `perch` (or `birdnet`), `audio_ssl`, `bioclip`, `dinov2`.
+
+---
+
+## 7. Artifact schemas
+
+All under `artifacts/<dataset_id>/`. Parquet via pyarrow. Column order not significant; names and types are.
+
+### 7.1 `observations.parquet` — Integrator (ingest)
+| column | type | notes |
+|---|---|---|
+| obs_id | str | §5 |
+| dataset_id | str | |
+| modality | str | `audio` \| `image` \| `table` |
+| rel_path | str \| null | relative to config root |
+| file_sha1 | str \| null | |
+| file_format | str \| null | detected from bytes where possible |
+| readable | bool | decoded successfully |
+| read_error | str \| null | |
+| duration_s | float \| null | audio |
+| sample_rate | int \| null | audio, native |
+| channels | int \| null | audio |
+| width, height | int \| null | image |
+| timestamp | datetime UTC \| null | |
+| timestamp_raw | str \| null | |
+| site_id | str \| null | |
+| session_id | str \| null | recorder/camera/deployment |
+| lat, lon | float \| null | |
+| elevation_m | float \| null | |
+| habitat | str \| null | |
+| env_json | str \| null | extra environmental columns |
+| label_raw | str \| null | as found |
+| label | str \| null | canonical after synonyms |
+| label_source | str | `table` \| `folder` \| `filename` \| `none` |
+| label_conflict | bool | sources disagreed |
+| is_noise_label | bool \| null | label ∈ noise_labels |
+| duplicate_of | str \| null | obs_id of first exact duplicate |
+| link_key | str \| null | linkage group (see DATA.md) |
+
+### 7.2 `profile.json` + `profile.md` — Integrator
+Counts by modality/format/readability; missing-value rate per column; duplicates; label counts (top + tail); label conflicts; time and site coverage; linkage summary (`n_link_groups`, `n_multimodal_groups`, method used); warnings list. `profile.md` is the human-readable version for the team and the demo.
+
+### 7.3 `splits.parquet` — Brain (split)
+| column | type | notes |
+|---|---|---|
+| obs_id | str | |
+| group_id | str | grouping key used |
+| split | str | `train` \| `val` \| `test` \| `holdout_val` \| `holdout_test` \| `unlabelled` \| `excluded` |
+| role | str | `known` \| `heldout` \| `noise` \| `unlabelled` \| `ignored` |
+
+Also written to `configs/splits/<dataset_id>_splits.csv` (committed) and `splits_summary.json`.
+
+### 7.4 `audio_windows.parquet` — Audio
+| column | type |
+|---|---|
+| unit_id, obs_id | str |
+| start_s, end_s | float |
+| model | str |
+| emb_row | int (row in `perch.npy`) |
+| ssl_emb_row | int \| null (row in `audio_ssl.npy`) |
+| rms_db, snr_db_est | float |
+| clipping_frac | float |
+| quality | float [0,1] |
+| noise_prob | float [0,1] \| null (filled after fit) |
+| pt_top_labels | list[str] (pretrained model labels) |
+| pt_top_scores | list[float] (model-native, uncalibrated) |
+
+Spectrogram images are **not** stored; app renders on demand from the file + window.
+
+### 7.5 `image_dets.parquet` — Vision
+| column | type |
+|---|---|
+| unit_id, obs_id | str |
+| det_idx | int (-1 = no detection) |
+| det_category | str `animal` \| `person` \| `vehicle` \| `empty` |
+| det_conf | float |
+| bbox_x, bbox_y, bbox_w, bbox_h | float, normalised [0,1] |
+| crop_path | str \| null (`artifacts/<ds>/crops/<unit_id>.jpg`) |
+| bioclip_emb_row, dino_emb_row | int \| null |
+| blur_var, brightness, contrast, bbox_area_frac | float |
+| quality | float [0,1] |
+| pt_top_labels, pt_top_scores | list (BioCLIP zero-shot over reference species list) |
+| taxo_json | str: `{"genus": [name, score], "family": [...], "order": [...]}` |
+
+### 7.6 `models/` — Brain (+ Audio for noise/SSL)
+`noise_clf_<space>.joblib`, `probe_<space>.joblib`, `temperature_<space>.json`, `prototypes_<space>.npy` + `.json` (class order), `knn_index_<space>.npy` (train row ids), `ssl_head.pt` (+ `ssl_head.json` with training stats), `thresholds.json`:
+
+```json
+{"<space>": {"quality_min": 0.0, "noise_hi": 0.0, "noise_lo": 0.0,
+             "p_min": 0.0, "margin_min": 0.0, "d_known": 0.0, "d_unknown": 0.0},
+ "fitted_on": "val", "objective": "…", "created_at": "…"}
+```
+
+`learned_classes.json` (few-shot registry): `[{name, source_cluster_id, support_unit_ids, space, prototype_row, added_at}]`.
+
+### 7.7 `predictions.parquet` — Brain (predict)
+`unit_id, obs_id, unit_type (audio|image), space, probe_top_labels (list), probe_top_probs (list, calibrated), margin, entropy, knn_dist, proto_dist, nearest_ref_unit_ids (list[3])`.
+
+### 7.8 `decisions.parquet` — Brain (decide)
+| column | type |
+|---|---|
+| unit_id, obs_id, unit_type, space | str |
+| category | enum §5 |
+| species | list[str] (≥1 when KNOWN; >1 = overlapping calls) |
+| confidence | float [0,1] |
+| fallback_rank, fallback_name | str \| null |
+| fallback_score | float \| null |
+| gate_trace_json | str: `[{"gate","value","threshold","passed"}]` |
+| score_breakdown_json | str: `{"probe":…, "distance":…, "quality":…, "noise":…, "ecology":…}` |
+| eco_plausibility | float \| null |
+| eco_flag | str `consistent` \| `unexpected` \| `no_data` |
+| reason | str (template-generated) |
+
+### 7.9 `fused.parquet` — Brain (fuse) / Integrator (ecology prior)
+`fusion_group_id, branch (linked|ecological|single), member_unit_ids (list), modalities (list), fused_category, fused_species (list), fused_confidence, weights_json, conflict (bool), conflict_resolution (str|null), reason`.
+
+### 7.10 `clusters.parquet` + `cases.json` — Brain (cluster)
+`clusters.parquet`: `unit_id, space, cluster_id (int, -1 = noise), membership_prob, umap_x, umap_y`.
+`cases.json`: list of
+```json
+{"case_id": "A-03", "space": "perch", "cluster_id": 3, "size": 17,
+ "status": "pattern|candidate|likely_artefact",
+ "coherence": 0.0, "stability": 0.0, "source_entropy": 0.0, "n_sources": 0,
+ "nearest_known": "…", "nearest_known_dist": 0.0,
+ "fallback": {"rank": "family", "name": "…", "score": 0.0},
+ "time_span": ["…","…"], "sites": ["…"],
+ "priority": 0.0, "priority_breakdown": {"bio_reliability": 0.0, "…": 0.0},
+ "representatives": ["unit_id", "…"], "contradictions": ["…"],
+ "next_step": "…"}
+```
+
+### 7.11 `eval.json` — Brain (evaluate). Schema in `EVALUATION.md` §6.
+
+---
+
+## 8. Single-file inference API (for upload + judges)
+
+`canopy.pipeline.infer.infer_file(path: str, dataset_id: str) -> dict` returns a dict shaped like one `decisions.parquet` row per unit plus `{"obs": {...}, "units": [...], "fused": {...}}`. Uses fitted models from `artifacts/<dataset_id>/models/`. Must not write to the main artifact tables (writes to `artifacts/<ds>/adhoc/`).
+
+---
+
+## 9. Contract tests
+
+`tests/test_contract.py` (Integrator) validates every artifact present for a dataset against the schemas above (column names, types, enum values, id formats, null policy). Every agent runs it before asking for review.
