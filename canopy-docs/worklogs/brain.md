@@ -82,6 +82,22 @@ DEPENDENCIES ADDED: None. Installed existing core requirements locally.
 KNOWN ISSUES / RISKS: Shared groups can constrain coverage and prevent exact per-stratum fractions.
 TIME SPENT: Not tracked.
 
+## BRN-02 calibration review follow-up
+
+- Branch `brain/calibration`. The bounded validation NLL search now includes its lower endpoint, temperature `0.5`. This fixed guardrail limits sharpening to twice the original logit scale. The bound was chosen without test or held-out test data.
+- The fit log warns on the floor and `temperature_<space>.json` records `temperature_min` and `temperature_min_reached`. The fit refreshes legacy reports.
+- Added a perfectly separable validation test. Before the fix, `.venv-core/bin/python -m pytest -p no:cacheprovider tests/brain/test_probes.py -k perfectly -q` reported `1 failed, 2 deselected` with `KeyError: 'temperature_min'`.
+- `.venv-core/bin/python -m pytest -p no:cacheprovider --ignore tests/vision -q` reported `133 passed in 20.41s`.
+- In a temporary workspace, ran `python -m tests.fixtures.make_artifacts`, `python -m canopy.brain.fit --config artifacts/fixture/fixture.yaml`, `python -m canopy.brain.predict --config artifacts/fixture/fixture.yaml`, and `python -m canopy.common fixture`. Fit reported `in=144 out=3 warnings=3`. All three floor flags were true. Predict reported `in=464 out=464 warnings=0`. The validator reported `artifacts/fixture: contract OK`.
+- Updated the Brain README. The fixture verifies the guardrail and artifact handling. Calibration on real embeddings remains untested.
+
+### PR 10 review revision
+
+- Merged `origin/main` into `brain/calibration` and applied the review's `0.1` minimum. The reviewer reported that the previous `0.5` minimum constrained the optimum on real Nilgiris photos. This run used fixture data only.
+- Updated the bound comment, README, and separable-validation assertion. Floor warnings, saved fields, and legacy cache refresh retain their existing behavior.
+- Core command `.venv-core/bin/python -m pytest -p no:cacheprovider --ignore tests/vision --ignore tests/brain/test_gates.py -q` reported `140 passed in 21.04s`. The additional ignore isolates the untracked BRN-03 work from PR 10.
+- The fixture generation, Brain fit, Brain predict, and fixture validator commands above succeeded again. Fit reported `in=144 out=3 warnings=3` and predict reported `in=464 out=464 warnings=0`. The validator printed `artifacts/fixture: contract OK`. Verified three persisted floor flags and three log warnings at `0.1`.
+
 ## BRN-02, 20 Dec 2026 02:55 IST
 
 TASK: BRN-02 / probes, calibration, and predict

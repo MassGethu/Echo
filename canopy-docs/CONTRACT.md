@@ -371,7 +371,7 @@ Brain provides the decision for it, in `.venv-core`:
 
 - `reference` is the dataset with the fitted models; `upload` is the dataset of one file, with `observations` and `audio_windows` or `image_dets` plus embeddings already written.
 - It writes `predictions`, `decisions` and `fused` for `upload`, using the probes, prototypes, kNN vectors and thresholds of `reference`. It never fits anything and never writes to `reference`.
-- `nearest_unit_ids` are units of `reference`. The upload has no `splits.parquet`, so nothing may need one.
+- `nearest_ref_unit_ids` are units of `reference`. The upload has no `splits.parquet`, so nothing may need one.
 
 Until that module and `models/thresholds.json` exist, the app shows what was measured and says that no decision was made.
 
