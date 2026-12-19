@@ -17,10 +17,10 @@ def main() -> None:
     if not args.clip.is_file():
         parser.error(f"audio file does not exist: {args.clip}")
 
-    model = bmz.Perch2ONNX()
+    model = bmz.Perch2(format="onnx", device="cpu")
     sample_rate = model.preprocessor.sample_rate
     window_seconds = model.preprocessor.sample_duration
-    providers = model.ort_session.get_providers()
+    providers = model.tf_model.session.get_providers()
     if providers != ["CPUExecutionProvider"]:
         raise RuntimeError(f"Expected ONNX Runtime CPU, got {providers}")
 
@@ -29,13 +29,15 @@ def main() -> None:
         names=["file", "start_time", "end_time"],
     )
     started = perf_counter()
-    embedding = model.embed(
+    outputs = model.forward(
         pd.DataFrame(index=bounds),
+        targets=("embedding",),
         raise_errors=True,
         return_dfs=False,
         progress_bar=False,
     )
     elapsed = perf_counter() - started
+    embedding = outputs["embedding"]
     if (
         embedding.ndim != 2
         or embedding.shape[0] != 1
