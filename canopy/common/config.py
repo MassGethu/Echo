@@ -35,6 +35,7 @@ DEFAULTS: dict[str, Any] = {
         "holdout_val_species": "auto",
         "holdout_test_species": "auto",
         "holdout_min_units": 20,
+        "holdout_species_per_set": 2,
         "fractions": {"train": 0.6, "val": 0.2, "test": 0.2},
     },
     "audio": {"model": "perch_v2", "hop_fraction": 0.5, "top_k": 5},
