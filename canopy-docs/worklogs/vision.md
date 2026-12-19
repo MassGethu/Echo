@@ -319,3 +319,15 @@ The first validator invocation used a misspelled temporary directory and reporte
 **KNOWN ISSUES / RISKS** Real model availability and timing are pending. Caltech's ambiguous labels lack species-level mappings.
 
 **TIME SPENT** Approximately 6 minutes through fixture verification.
+
+### Part B release handoff, 20 Dec 2026 04:16 IST
+
+**STATUS** blocked at the GitHub Release download. This Mac had 278 GiB available.
+
+```text
+$ gh release download vision-weights-v1 --repo MassGethu/Echo --dir models_cache/handoff
+To get started with GitHub CLI, please run:  gh auth login
+Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.
+```
+
+The command exited 4. Stopped at the download failure as requested. Neither checksum ran, and no weights were unpacked. The CPU and MPS benchmark, real detections, 20-image visual review, validation counts, and real embeddings remain pending. The requested PR also requires an authenticated GitHub session.
