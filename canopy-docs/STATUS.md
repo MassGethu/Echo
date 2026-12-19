@@ -6,8 +6,8 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 **Phase:** A, Foundation. Gate: Sun 20 Dec 13:00
 **Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
 **Current tag on main:** none
-**Smoke on main:** set merged; ingest and profile pass. Split runs with known faults (BRN-01c). Full run waits for the model stages
-**Last updated:** 20 Dec 00:35 IST by manager
+**Smoke on main:** set merged; ingest, profile and split pass. Full run waits for the model stages
+**Last updated:** 20 Dec 01:15 IST by manager
 
 ## Roles
 
@@ -38,18 +38,19 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 
 ## Audio
 - Done: AUD-01, AUD-02, AUD-03 (merged)
-- Current: AUD-03b, small; real noise-gate numbers wait for BRN-01b
+- Returned: PR 6 (`audio/review-fixes`), one fault to fix; see AUD-03b in `tasks/audio.md`. The split is ready, so real noise-gate numbers are no longer blocked
+- Also: GitHub Actions, under the rules in D-033
 - Next: AUD-04 regional and field audio
 
 ## Vision
-- Partial: VIS-01 (merged; models not yet run, 245 of 500 images)
-- Current: VIS-01b models running
+- Partial: VIS-01, VIS-01b (merged through PR 4; environment ready, 705 of 1,200 images, no model has run)
+- Current: model weights, being handed over outside Git; then the benchmark
 - Next: VIS-02 detections and crops
 
 ## Brain
-- On main: split stage BRN-01b (`b43db8a`, PR 3), merged before the four returned fixes were done. It runs, but do not train or report from its splits until BRN-01c lands
-- Current: BRN-01c, the four fixes in `tasks/brain.md`. Push to `brain/split`; the manager merges
-- Next: BRN-02 probes and predict
+- Done: BRN-01 split stage with all fixes (BRN-01c merged). Splits may now be used for training
+- Current: BRN-02 probes and predict
+- Next: BRN-03 gates and thresholds
 
 ## Fog challenge (parked; paste verbatim if it arrives)
 

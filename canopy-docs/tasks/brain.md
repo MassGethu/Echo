@@ -25,6 +25,8 @@ Review of BRN-01b at `b43db8a`. It reached `main` through PR 3 before these fixe
 4. `--limit` on the split stage exits with an error. Accept it and ignore it.
 - ACCEPTANCE: one new test per item, each seen failing first; the mixed-group test also runs the contract check; after merging `origin/main`, `python -m scripts.data.make_smoke` then `python -m canopy.pipeline.run --config configs/smoke.yaml --stages ingest,profile,split` finishes.
 
+Review of BRN-01c (20 Dec 01:15): **merged.** All four fixed, with a test each. Start BRN-02.
+
 ## BRN-02 Probes, calibration and predict (Phase A)
 - READ: CONTEXT §7 gate 3, CONTRACT §7.6–§7.7.
 - INPUTS: embeddings and unit tables. Aryan's ESC-50 artifacts are real and ready; ask for the zip.
