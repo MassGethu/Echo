@@ -15,10 +15,10 @@ Rules for every task: scripts resume after a failed download, cap the total size
 
 ## DAT-02 Nilgiris reference set (Phase A into B)
 - READ: DATA §2.2, §2.6; CONTRACT §4, §7.1.
-1. `configs/reference/nilgiris_species.csv`: 25–30 species that live in the Nilgiris, mixed birds, mammals and frogs, with scientific and common name, genus, family, order, class, GBIF key, and photo and recording counts. Prefer species with both. Include Nilgiri langur, Nilgiri tahr and lion-tailed macaque. Start from Aryan's 13 species.
-2. About 60 openly licensed photos per species from GBIF, at most 3 per observer, with date, coordinates, observer, licence and record id. Skip specimens, tracks, droppings and drawings where the record says so.
-3. `configs/nilgiris.yaml`, joining photos with Aryan's recordings. Group by observer and date for photos, recording id for audio. Set `linkage: none`.
-- ACCEPTANCE: 20 random photos opened and checked by a person; licences present for every file; no file over the cap; ingest runs once INT-02 merges.
+1. `configs/reference/nilgiris_species.csv`: 60 species that live in the Nilgiris, mixed birds, mammals and frogs, with scientific and common name, genus, family, order, class, GBIF key, and photo and recording counts. Prefer species with both. Include Nilgiri langur, Nilgiri tahr and lion-tailed macaque. Start from Aryan's 13 species. **Finish and hand over the first 30 before adding the rest**, so nobody waits.
+2. About 60 openly licensed photos per species from GBIF, at least 20 of them dated on or after 2025-09-01 where they exist (DATA §2.6), at most 3 per observer, with date, coordinates, observer, licence and record id. Skip specimens, tracks, droppings and drawings where the record says so.
+3. `configs/nilgiris.yaml`, joining photos with Aryan's recordings. Group by observer and date for photos, recording id for audio. Set `linkage.method: none`, `evaluation.unseen_after: 2025-09-01`, and `split.holdout_species_per_set: 10` (4 while there are only 30 species).
+- ACCEPTANCE: 20 random photos opened and checked by a person; licences present for every file; a table of recent and older files per species and modality;  ingest runs once INT-02 merges.
 - Start the download before you sleep. Share the folder with Prachi.
 
 ## DAT-03 Linked and field data (Phase B)

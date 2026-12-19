@@ -13,7 +13,7 @@ Review of AUD-01 and AUD-02: **merged.** Batching, caching and attribution are s
 
 ## AUD-04 Regional and field audio (Phase B)
 - INPUTS: your 215 Xeno-canto clips; `configs/nilgiris.yaml` from DAT-02; `configs/soundscape.yaml` from DAT-03.
-- Regional: extend to the shared species list in `configs/reference/nilgiris_species.csv`, about 40 recordings per species where they exist, frogs included. Hand clips and metadata to Data, who owns the combined config.
+- Regional: extend to the shared species list in `configs/reference/nilgiris_species.csv`, about 40 recordings per species where they exist, frogs included. Ask for recordings dated from 2025-09-01 on as well, and report how many there are per species. Hand clips and metadata to Data, who owns the combined config.
 - Field: embed an 8–10 hour sample of the Kenya soundscapes, chosen by recording, not by what scores well. Run it overnight.
 - Check whether focal recordings carry the recordist's voice or long silence; report how many windows are near-silent and what `quality` gives them.
 - ACCEPTANCE: both sets embedded; seconds per audio minute reported; a second run skips.

@@ -48,6 +48,8 @@ Public audio and camera-trap data joined by location and time (`REFERENCES.md` Â
 
 Not used: no public Western Ghats camera-trap image set was found. BirdCLEF 2024 has 8,444 unlabelled Western Ghats soundscapes, but needs a Kaggle account and its licence is unchecked; only Aadarsh can decide to accept its terms.
 
+**Files the models cannot have seen.** Perch 2.0 and BioCLIP 2 were published by August 2025. Photos and recordings made from 1 Sep 2025 on cannot be in their training data. The Nilgiris box has openly licensed photo records since then of 4,004 mammals, 40,879 birds and 2,931 amphibians (checked 19 Dec 2026); recent Xeno-canto counts are not checked. Set `evaluation.unseen_after: 2025-09-01` for `nilgiris_v1`.
+
 GBIF records are opportunistic. Observer effort differs by place, month and hour, so compare a species with all records of its class in the same context, never raw counts. Keep the licence and credit of every media file.
 
 ### 2.7 Disclosure

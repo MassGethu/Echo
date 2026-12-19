@@ -156,6 +156,9 @@ cluster:
   pca_dims: 32
   umap: {n_neighbors: 15, min_dist: 0.1}
 
+evaluation:
+  unseen_after: null                # YYYY-MM-DD; files dated on or after this are reported separately (E16)
+
 priority_weights:
   bio_reliability: 0.20
   dissimilarity: 0.20

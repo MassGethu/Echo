@@ -55,6 +55,7 @@ DEFAULTS: dict[str, Any] = {
         "pca_dims": 32,
         "umap": {"n_neighbors": 15, "min_dist": 0.1},
     },
+    "evaluation": {"unseen_after": None},
     "priority_weights": {
         "bio_reliability": 0.20,
         "dissimilarity": 0.20,
