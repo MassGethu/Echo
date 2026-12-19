@@ -67,6 +67,6 @@ def test_recording_weights_are_equal_per_observation():
 def test_temperature_stays_bounded_with_perfectly_separable_validation():
     scores = np.array([[2.0, 0.0], [0.0, 2.0], [3.0, 0.0], [0.0, 3.0]])
     report = fit.calibrate(scores, np.array([0, 1, 0, 1]), np.ones(4))
-    assert report["temperature"] == report["temperature_min"] == 0.5
+    assert report["temperature"] == report["temperature_min"] == 0.1
     assert report["temperature_min_reached"] is True
     assert np.all(softmax(scores / report["temperature"], axis=1).max(axis=1) < 1)

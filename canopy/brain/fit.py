@@ -15,8 +15,8 @@ from canopy.common import Config, is_fresh, load_config, read_json, stage_parser
 
 from .spaces import Space, discover, normalise
 
-# At most double the raw logit scale when validation favours sharpening.
-MIN_TEMPERATURE = 0.5
+# Allow up to tenfold logit sharpening while bounding the separable-val collapse.
+MIN_TEMPERATURE = 0.1
 
 
 def known_assignments(config: Config, split: str) -> pd.DataFrame:
