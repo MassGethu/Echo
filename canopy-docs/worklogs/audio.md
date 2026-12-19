@@ -216,3 +216,35 @@ DEPENDENCIES ADDED: Pinned Model Zoo 0.14.3 source archive at the commit above, 
 KNOWN ISSUES / RISKS: The pinned ONNX API is from an upstream commit ahead of the latest published release. Proxy metrics require a real grouped split after BRN-01b merges.
 
 TIME SPENT: About 7 minutes by the workspace clock.
+
+## DAT-02 handoff, 20 Dec 2026 02:26 IST
+
+TASK: Publish the AUD-02 regional audio for Data
+
+BRANCH: audio/review-fixes
+
+STATUS: done
+
+OUTPUTS: [Nilgiris audio v1](https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v1) lists `nilgiris_audio_v1.zip` (647,470,481 bytes). SHA-1: `7680e7502e5a0a4ce666180c3f3c62e617da0723`. The uploaded asset's SHA-256 matched the local ZIP (`b75aa4dd040c507f63235ea7cfb2b202db5323fe84a2a2e2bcf99a69e9edf392`).
+
+RESULTS: Published 215 of 215 source rows, matching the AUD-02 worklog. The original subsets contain 155 and 60 clips respectively. One recording (`Orthotomus sutorius`) is dated 2025-09-01 or later, and one recording has an unavailable date. Zero files or rows were excluded.
+
+| Species | Clips |
+|---|---:|
+| Acridotheres tristis | 12 |
+| Centropus sinensis | 8 |
+| Dicrurus macrocercus | 11 |
+| Eudynamys scolopaceus | 20 |
+| Halcyon smyrnensis | 20 |
+| Leptocoma zeylonica | 20 |
+| Oriolus xanthornus | 20 |
+| Orthotomus sutorius | 20 |
+| Prinia socialis | 20 |
+| Psilopogon haemacephalus | 4 |
+| Psilopogon viridis | 20 |
+| Pycnonotus jocosus | 20 |
+| Pycnonotus luteolus | 20 |
+
+CHECKS: Matched every row to the recording ID and WAV, decoded every file, and checked duration, recordist, source URL and allowed licence. ZIP integrity test passed. The 218 ZIP entries are the 215 WAVs, two `recordings.csv` files beside their respective `audio/` folders, and `CREDITS.txt`. The file and metadata checks found no secrets, ESC-50 or unrelated files. Original data and CSVs stayed local; only this worklog entered Git.
+
+TESTS: The first `gh release create` attempt returned `read: connection reset by peer` during upload. The unfinished draft disappeared, and a fresh run of the same command succeeded. `gh release view data-nilgiris-audio-v1 --repo MassGethu/Echo` returned `draft: false` and `asset: nilgiris_audio_v1.zip`. No merge or pull request was made.
