@@ -8,13 +8,8 @@ from pathlib import Path
 from statistics import median
 from time import perf_counter
 
-_DETECTORS = {
-    "MDV6-apa-rtdetr-c": (
-        "MegaDetectorV6Apache", "Apache-2.0",
-        ("MDV6-apa-rtdetr-c.pth", "ResNet18_vd_pretrained_from_paddle.pth"),
-    ),
-    "MDV6-mit-yolov9-c": ("MegaDetectorV6MIT", "MIT", ("MDV6-mit-yolov9-c.ckpt", "config_v9s.yaml")),
-}
+from .detector import DETECTORS, load_megadetector
+
 _CLASSIFIERS = {
     "bioclip2": ("imageomics/bioclip-2", "MIT", "open_clip_model.safetensors"),
     "bioclip1": ("imageomics/bioclip", "MIT", "open_clip_pytorch_model.bin"),
@@ -33,23 +28,7 @@ def _cached_snapshot(repo_id: str, filenames: tuple[str, ...]) -> Path:
 
 
 def _detector(settings: dict, path: Path, device: str, offline: bool) -> Callable[[], str]:
-    import torch
-
-    version = settings["detector"]
-    factory, _, cache_files = _DETECTORS[version]
-    weights = None
-    if offline:
-        cache = Path(torch.hub.get_dir()) / "checkpoints"
-        missing = [str(cache / name) for name in cache_files if not (cache / name).is_file()]
-        if missing:
-            raise FileNotFoundError(f"Missing detector files: {', '.join(missing)}")
-        weights = str(cache / cache_files[0])
-
-    from PytorchWildlife.models import detection
-
-    detector = getattr(detection, factory)(device=device, version=version, weights=weights)
-    if factory == "MegaDetectorV6Apache":
-        detector.model.eval()
+    detector = load_megadetector(settings["detector"], device, offline=offline)
 
     def run() -> str:
         result = detector.single_image_detection(
@@ -139,7 +118,7 @@ def main() -> int:
     random.seed(config["seed"])
     torch.manual_seed(config["seed"])
     models = {
-        "detector": (_detector, _DETECTORS),
+        "detector": (_detector, DETECTORS),
         "classifier": (_bioclip, _CLASSIFIERS),
         "ssl_model": (_dinov2, _SSL_MODELS),
     }
