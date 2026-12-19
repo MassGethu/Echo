@@ -45,3 +45,35 @@ Sara Beery, Grant Van Horn and Pietro Perona, CDLA Permissive. No media may be
 committed. The ingest/profile pipeline is verified. Full model-pipeline runtime and actual
 grouped split assignment remain untested; the Brain split stage is not present
 in this checkout.
+
+## Nilgiris reference (DAT-02)
+
+`python -m scripts.data.nilgiris --size 30` builds the first sourced taxonomy
+handoff; `--photos` resumes licensed photos and `--assemble` joins available
+recordings/noise and writes `configs/nilgiris.yaml`. Read
+[NILGIRIS.md](NILGIRIS.md) for provenance, controls and current handoff limits.
+Wildlife and ESC-50 noise come from different sources; the noise gate may partly
+learn the source. No same-event linkage is asserted.
+
+Aryan’s released handoff is available: run `python -m scripts.data.import_audio_handoff`
+after the release download, then assemble with `--size 60 --assemble`. The importer
+verifies fingerprints, safely resumes extraction and decodes all 215 WAV recordings.
+Audio globs are derived from actual suffixes. Current local set: 3,228 photos,
+215 wildlife recordings and 1,120 ESC-50 noise clips. DAT-02 remains partial:
+The user approved the saved 20-photo sample; photo quotas have documented shortfalls.
+
+Xeno-canto sessions group by recordist and source date, with recording-ID fallback
+for unavailable dates; recording_id is retained separately. Split priority starts
+with session_id. The rebuilt 215 recordings form 162 wildlife audio groups; nine
+audio species satisfy the current 20-recording/three-group holdout eligibility.
+The real automatic split attempt stalled in exhaustive holdout selection and was
+interrupted; ingest/profile pass, but no completed split is claimed.
+
+DAT-02 handoff: the full 60-species rebuild uses the manager-approved explicit
+holdout lists in nilgiris_sources.yaml; the initial 30-species handoff still uses
+automatic selection. Run
+`.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split`
+then `.venv-core/bin/python -m canopy.common nilgiris_v1`.
+The validated split has 4,563 rows, disjoint heldouts, 1,191 train photos
+(40 known species) and 65 train wildlife recordings (9 known species).
+The 13 accepted photo shortages remain documented in NILGIRIS.md.

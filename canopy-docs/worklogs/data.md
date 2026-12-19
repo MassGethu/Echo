@@ -1002,3 +1002,1071 @@ tests/test_contract.py .............................                     [100%]
 Default regional_strength=20.0, hour_strength=10.0, and hour_min_groups=20 are configured conservative pseudo-count/support choices, not optimized values. Rejected unsmoothed sparse ratios because they yield unsupported zero/one extremes. Four coarse cells keep the live lookup to 48 month/cell queries and reduce sparsity; finer habitat-scale inference is not claimed.
 
 Final staged/working diff whitespace checks passed with no output. Git author/committer uses configured MassGethu identity; no AI trailers, raw responses, private ledgers, media, environments or artifacts are included. Only requested aggregate count configuration tables are committed.
+## DAT-02 first 30-species handoff, 20 Dec 2026 00:31 IST
+
+TASK: DAT-02 / Nilgiris reference, first handoff before expansion
+BRANCH: data/nilgiris
+STATUS: partial
+WHAT CHANGED: configs/reference/nilgiris_species.csv contains 30 sourced species; scripts/data/nilgiris.py and nilgiris_sources.yaml build taxonomy, resume attributed photos and assemble ingestion config; configs/nilgiris.yaml configures the 30-species stage; tests/data/test_nilgiris.py checks provenance rules; scripts/data/README.md and NILGIRIS.md document handoff and limits.
+HOW TO RUN: .venv-core/bin/python -m scripts.data.nilgiris --size 30 [--photos | --assemble]; network fetches use SSL_CERT_FILE=/etc/ssl/cert.pem. See commands/output below.
+OUTPUTS: 30-row configuration reference, with 19 Aves, 7 Mammalia and 4 Amphibia. The required Nilgiri langur, Nilgiri tahr and lion-tailed macaque are included. Photos are downloading locally under data/raw/nilgiris; coverage and media are not committed.
+CHOICES: Source taxonomy and names from GBIF; prefer explicitly preferred English common names, then corroborated names rather than API list order (which included abbreviations and unsuitable synonyms). Verify positive regional occurrence evidence in configured 11–12 N, 76–77 E bounding box; collect photos in DATA's wider region. Regional presence is not a verified distribution boundary. Prioritize the 15 scientific names requested in AUD-02; the exact 13 successful recordings are unavailable. GBIF accepted Acritillas indica replaces the requested synonym Iole indica; the GBIF key is authoritative. All counts have exact query URLs. recording_count is null pending Aryan's inventory; gbif_sound_count is separately measured GBIF Sound occurrence count. No labels, places or dates invented. Human review is pending and user agreed to inspect a sample. No expansion to 60 has occurred at this handoff.
+RESULTS: Reference checks passed; all common names and required taxonomy fields are sourced. 30 recording_count values remain null. Three real attributed ESC-50 rain clips are available, separately sourced; expanded noise and wildlife audio await the actual handoff.
+TESTS: Module and contract checks passed as captured below. This handoff does not claim completed photo acceptance.
+NOT TESTED: Full media quotas, final recent/older coverage, actual wildlife audio joining, manual photo review and final ingestion acceptance. These are outstanding, not fabricated successes.
+REVIEW FIRST: Reference URLs/count semantics, scripts/data/nilgiris.py media filtering and observer caps.
+DOCS UPDATED: scripts/data/README.md, scripts/data/NILGIRIS.md, public docstrings and this report.
+CONTRACT: compliant config via shared load_config; data remains unlinked; cutoff=2025-09-01; four held-out species per set while at 30 species.
+DEPENDENCIES ADDED: none.
+KNOWN ISSUES / RISKS: No recordings.csv or regional species inventory is tracked on origin/audio/perch-embed or origin/audio/noise-gate; .env is absent here. User directed checking GitHub, then waiting if absent. First photo attempt downloaded six valid images then encountered host/DNS errors. The host HEAD probe subsequently returned HTTP 200 and a resumed download is progressing. GBIF StillImage metadata can include spectrograms; the downloader now explicitly excludes those URLs. No spectrogram was retained in the downloaded six-photo checkpoint. Media licensing is checked independently of occurrence-record licensing.
+TIME SPENT: not measured.
+
+First reference command (exit 1):
+```sh
+SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -u -m scripts.data.nilgiris --size 30
+```
+```text
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 291, in <module>
+    main()
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 287, in main
+    reference(source, args.size)
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 154, in reference
+    for result in pool.map(describe, keys[start:start+s['workers']]):
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/concurrent/futures/_base.py", line 619, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/concurrent/futures/_base.py", line 317, in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 139, in describe
+    result, url = source.api('/occurrence/search', {**s['region'], 'taxonKey': key,
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 92, in api
+    return json.loads(self.fetch(url).read_text()), url
+                      ^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 62, in fetch
+    with urlopen(Request(url, headers={'User-Agent': self.settings['user_agent']}),
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 216, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 525, in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 634, in http_response
+    response = self.parent.error(
+               ^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 563, in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 496, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+```
+
+GBIF error diagnosis (public licence filter):
+```text
+400 Cannot parse http://creativecommons.org/licenses/by/4.0/ into a known License
+```
+Corrected request filters to GBIF licence enum identifiers; the actual media licence URLs remain in the manifest.
+
+Retry command: same reference command, exit 0. Final cached rerun after common-name selection correction (exit 0):
+```text
+
+Resolve seed taxa:   0%|          | 0/18 [00:00<?, ?it/s]
+Resolve seed taxa: 100%|██████████| 18/18 [00:00<00:00, 5842.55it/s]
+Reference 1: Psilopogon viridis
+Reference 2: Acritillas indica
+Reference 3: Pycnonotus jocosus
+Reference 4: Copsychus saularis
+Reference 5: Psilopogon haemacephalus
+Reference 6: Centropus sinensis
+Reference 7: Dicrurus macrocercus
+Reference 8: Leptocoma zeylonica
+Reference 9: Halcyon smyrnensis
+Reference 10: Orthotomus sutorius
+Reference 11: Pycnonotus luteolus
+Reference 12: Acridotheres tristis
+Reference 13: Prinia socialis
+Reference 14: Eudynamys scolopaceus
+Reference 15: Oriolus xanthornus
+Reference 16: Semnopithecus johnii
+Reference 17: Hemitragus hylocrius
+Reference 18: Macaca silenus
+Reference 19: Pavo cristatus
+Reference 20: Elephas maximus
+Reference 21: Duttaphrynus melanostictus
+Reference 22: Axis axis
+Reference 23: Rhacophorus malabaricus
+Reference 24: Spilornis cheela
+Reference 25: Macaca radiata
+Reference 26: Pseudophilautus wynaadensis
+Reference 27: Passer domesticus
+Reference 28: Bos frontalis
+Reference 29: Clinotarsus curtipes
+Reference 30: Saxicola caprata
+```
+
+`.venv-core/bin/python -m pytest tests/data tests/test_contract.py`:
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 42 items
+
+tests/data/test_make_smoke.py ......                                     [ 14%]
+tests/data/test_nilgiris.py ......                                       [ 28%]
+tests/test_contract.py ..............................                    [100%]
+
+============================== 42 passed in 1.04s ==============================
+```
+
+
+## DAT-02 expansion and running media job, 20 Dec 2026 00:48 IST
+
+TASK: DAT-02 / 60-species expansion after first-30 handoff
+BRANCH: data/nilgiris
+STATUS: partial
+WHAT CHANGED: Expanded reference to 60 species after bca59b0 was pushed; added source synonym preservation for future audio joins, photo review sample/gallery support, strict audit, audio SHA-1 manifest, duplicate filtering and input-boundary tests. Fixed CSV output to LF after git's CRLF whitespace check. Kept all media and raw metadata outside Git.
+HOW TO RUN: `.venv-core/bin/python -m scripts.data.nilgiris --size 60 --photos`, then `--assemble`, pipeline ingest/profile, common validator, pytest and `--audit`. Source settings and full commands are in scripts/data/NILGIRIS.md. Active first-30 job uses --size 30; its queued continuation refreshes the 60-row reference before resuming --size 60 --photos, so only one photo-manifest writer runs at a time.
+OUTPUTS: 60-row reference with 27 Aves, 18 Mammalia and 15 Amphibia; all common names/taxonomy fields are sourced. First 30 GBIF keys/order retained; candidate_source_url for some rows now points to the expanded facet query. Latest assembly snapshot below: 920 downloaded photos, no supplied wildlife audio, three attributed ESC-50 rain clips. No false zero recording availability is written: reference recording_count remains null until the handoff arrives. Local coverage.csv has species/modality rows with recent, older, undated and handoff availability fields. Review sample has 20 random records from the first 260 downloads; full-size gallery and SHA-1s are local under data/raw/nilgiris/.
+CHOICES: Never infer species from images or pretend GBIF Sound counts are Aryan's recordings. User asked checking remote branches; neither origin/audio/perch-embed nor origin/audio/noise-gate tracks recordings.csv or the actual successful-species inventory. Wait for the real handoff as instructed. Missing/unlicensed source recordings are logged and skipped. Code joins GBIF-verified seed synonyms (e.g. Iole indica to Acritillas indica) while retaining the source spelling. Exact duplicate photographs found in different source records will be excluded on the queued resume pass; duplicate provenance is retained and reviewed sample copies preserved. Observer cap is global by supplied observer name. Exact dates are required for observer/day grouping; intervals/partial dates are skipped. Spectrogram URLs are explicitly excluded. Media budget is 5 GiB plus dataset copies, per-file cap 15 MiB. No sources, labels, dates, author names or places invented.
+RESULTS: Strict interim audit examined 740 photos: all 740 have explicit open media licences; zero missing authors; max three per observer. It correctly exits 1 for incomplete quotas, exact byte duplicates awaiting cleanup, missing wildlife-audio handoff and pending human review. Current media job continues; no final media count or success is claimed. Unit/contract suite: 45 passed. Interim ingest/profile finished and common validator passed on the generated artifact snapshot; final checks are queued after downloads.
+TESTS: Exact acceptance commands and output below, including failures. Synthetic temporary fixtures test the missing audio handoff boundary only; they never enter the real dataset. No recognition or evaluation numbers produced; split unassigned.
+NOT TESTED: Completed photo targets/recent quotas, deduplication on the complete real set, actual wildlife audio join, final whole-set licence/coverage audit and completed human review. User asked how to review without expertise; clarified that human acceptance checks obvious data quality, not expert species identification. No human approval is recorded. Reference species labels remain source-provided, not independently expert-verified.
+REVIEW FIRST: nilgiris.py::photos / audit / assemble; reference count semantics; source_names aliases.
+DOCS UPDATED: scripts/data/README.md, scripts/data/NILGIRIS.md and this append-only worklog.
+CONTRACT: config validates against shared loader; linkage none; cutoff 2025-09-01; ten held-out species per set at 60 species. Only Data-owned files edited.
+DEPENDENCIES ADDED: none.
+KNOWN ISSUES / RISKS: DAT-02 is not done while required media/human/audio acceptance remains incomplete. Queued continuation runs locally under the active execution session; machine/process interruption requires resuming the documented CLI. Logs: /private/tmp/dat02-photos30-retry.log and /private/tmp/dat02-followup.log. Downloads/coverage update locally as the job progresses. Source scarcity or the byte cap can produce explicit deficits; no quota or observer limit is silently relaxed. Folder for Prachi is data/raw/nilgiris; Git contains the reproducible preparation code/reference only, not the photo payload.
+TIME SPENT: not measured.
+
+### Expanded reference command (exit 0)
+
+```sh
+.venv-core/bin/python -m scripts.data.nilgiris --size 60
+```
+```text
+
+Resolve seed taxa:   0%|          | 0/18 [00:00<?, ?it/s]
+Resolve seed taxa: 100%|██████████| 18/18 [00:00<00:00, 7403.89it/s]
+Reference 1: Psilopogon viridis
+Reference 2: Acritillas indica
+Reference 3: Pycnonotus jocosus
+Reference 4: Copsychus saularis
+Reference 5: Psilopogon haemacephalus
+Reference 6: Centropus sinensis
+Reference 7: Dicrurus macrocercus
+Reference 8: Leptocoma zeylonica
+Reference 9: Halcyon smyrnensis
+Reference 10: Orthotomus sutorius
+Reference 11: Pycnonotus luteolus
+Reference 12: Acridotheres tristis
+Reference 13: Prinia socialis
+Reference 14: Eudynamys scolopaceus
+Reference 15: Oriolus xanthornus
+Reference 16: Semnopithecus johnii
+Reference 17: Hemitragus hylocrius
+Reference 18: Macaca silenus
+Reference 19: Pavo cristatus
+Reference 20: Elephas maximus
+Reference 21: Duttaphrynus melanostictus
+Reference 22: Axis axis
+Reference 23: Rhacophorus malabaricus
+Reference 24: Spilornis cheela
+Reference 25: Macaca radiata
+Reference 26: Pseudophilautus wynaadensis
+Reference 27: Passer domesticus
+Reference 28: Bos frontalis
+Reference 29: Clinotarsus curtipes
+Reference 30: Saxicola caprata
+Reference 31: Ratufa indica
+Reference 32: Raorchestes signatus
+Reference 33: Pycnonotus cafer
+Reference 34: Rusa unicolor
+Reference 35: Rhacophorus lateralis
+Reference 36: Spilopelia chinensis
+Reference 37: Semnopithecus priam
+Reference 38: Pedostibes tuberculosus
+Reference 39: Panthera tigris
+Reference 40: Raorchestes akroparallagi
+Reference 41: Motacilla maderaspatensis
+Reference 42: Sus scrofa
+Reference 43: Raorchestes ponmudi
+Reference 44: Dinopium benghalense
+Reference 45: Cuon alpinus
+Reference 46: Raorchestes ochlandrae
+Reference 47: Acridotheres fuscus
+Reference 48: Panthera pardus
+Reference 49: Uperodon triangularis
+Reference 50: Ardeola grayii
+Reference 51: Semnopithecus hypoleucos
+Reference 52: Polypedates occidentalis
+Reference 53: Cyornis tickelliae
+Reference 54: Herpestes vitticollis
+Reference 55: Raorchestes anili
+Reference 56: Merops orientalis
+Reference 57: Micrixalus saxicola
+Reference 58: Muntiacus muntjak
+Reference 59: Ghatixalus variabilis
+Reference 60: Melursus ursinus
+```
+
+First-30 preservation check (CSV rows compared against `git show bca59b0:configs/reference/nilgiris_species.csv`):
+```text
+First 30 GBIF keys and order preserved in the 60-species reference.
+Changed columns within first 30: ['candidate_source_url']
+```
+The later source_names column records exact candidate names from the sourced GBIF match responses; it is not a new biological assertion.
+
+### First photo download failed (exit 1)
+
+```sh
+SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -u -m scripts.data.nilgiris --size 30 --photos
+```
+Successful download progress bars omitted below; warnings/failures and the traceback are retained. Full local log is /private/tmp/dat02-photos30.log.
+```text
+Psilopogon viridis:   5%|▌         | 1/20 [00:05<01:35,  5.00s/photo]Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/608861708/original.jpg: <urlopen error [Errno 54] Connection reset by peer>
+Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/605918033/original.jpg: The read operation timed out
+Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/606318159/original.jpg: The read operation timed out
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/605918033/original.jpg: <urlopen error [Errno 65] No route to host>
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/606318159/original.jpg: <urlopen error [Errno 65] No route to host>
+Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/605918033/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/606318159/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6131185659: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6129823372: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Psilopogon viridis:  10%|█         | 2/20 [01:38<17:10, 57.23s/photo]Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/611207782/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/610669018/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/611207782/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/610669018/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/610577885/original.jpg: The read operation timed out
+Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/611207782/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6133111819: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/610669018/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6131688786: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/611214445/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/612707433/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/608861708/original.jpg: The read operation timed out
+Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/609430811/original.jpg: The read operation timed out
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/610577885/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/611214445/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/612707433/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/609165845/original.jpg: The read operation timed out
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/609430811/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/609165845/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/608861708/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6130716102: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Psilopogon viridis:  35%|███▌      | 7/20 [01:43<02:33, 11.82s/photo]Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/612711467/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/610577885/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6131443582: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 1 failed: https://xeno-canto.org/sounds/spectrograms/VZRTPXKNMZ/1071997/colour.png: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/611214445/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6133180231: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/612707433/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6133433784: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/651252640/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 1 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/677375742/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/612711467/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/609430811/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6131354186: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 2 failed: https://xeno-canto.org/sounds/spectrograms/VZRTPXKNMZ/1071997/colour.png: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/677375742/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/609165845/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>Request attempt 2 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/651252640/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6130895396: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Psilopogon viridis:  40%|████      | 8/20 [01:45<01:59,  9.98s/photo]Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/612711467/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6133449924: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Psilopogon viridis:  85%|████████▌ | 17/20 [01:46<00:09,  3.01s/photo]Request attempt 3 failed: https://xeno-canto.org/sounds/spectrograms/VZRTPXKNMZ/1071997/colour.png: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6243892371: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Psilopogon viridis:  90%|█████████ | 18/20 [01:47<00:05,  2.79s/photo]Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/651252640/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>Request attempt 3 failed: https://inaturalist-open-data.s3.amazonaws.com/photos/677375742/original.jpg: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6400139615: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Photo failed 6251555509: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 1 failed: https://api.gbif.org/v1/occurrence/search?decimalLatitude=8%2C14&decimalLongitude=74.5%2C78&taxonKey=7796884&mediaType=StillImage&license=CC0_1_0&license=CC_BY_4_0&license=CC_BY_NC_4_0&occurrenceStatus=PRESENT&limit=300&offset=300&eventDate=2025-09-01%2C2026-12-20: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 2 failed: https://api.gbif.org/v1/occurrence/search?decimalLatitude=8%2C14&decimalLongitude=74.5%2C78&taxonKey=7796884&mediaType=StillImage&license=CC0_1_0&license=CC_BY_4_0&license=CC_BY_NC_4_0&occurrenceStatus=PRESENT&limit=300&offset=300&eventDate=2025-09-01%2C2026-12-20: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Request attempt 3 failed: https://api.gbif.org/v1/occurrence/search?decimalLatitude=8%2C14&decimalLongitude=74.5%2C78&taxonKey=7796884&mediaType=StillImage&license=CC0_1_0&license=CC_BY_4_0&license=CC_BY_NC_4_0&occurrenceStatus=PRESENT&limit=300&offset=300&eventDate=2025-09-01%2C2026-12-20: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Traceback (most recent call last):
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 1361, in do_open
+    h.request(req.get_method(), req.selector, req.data, headers,
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/http/client.py", line 1351, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/http/client.py", line 1397, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/http/client.py", line 1346, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/http/client.py", line 1106, in _send_output
+    self.send(msg)
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/http/client.py", line 1044, in send
+    self.connect()
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/http/client.py", line 1516, in connect
+    super().connect()
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/http/client.py", line 1010, in connect
+    self.sock = self._create_connection(
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/socket.py", line 839, in create_connection
+    for res in getaddrinfo(host, port, 0, SOCK_STREAM):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/socket.py", line 974, in getaddrinfo
+    for res in _socket.getaddrinfo(host, port, family, type, proto, flags):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+socket.gaierror: [Errno 8] nodename nor servname provided, or not known
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 388, in <module>
+    main()
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 381, in main
+    photos(source, taxa)
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 225, in photos
+    result, url = source.api('/occurrence/search', params)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 93, in api
+    return json.loads(self.fetch(url).read_text()), url
+                      ^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/scripts/data/nilgiris.py", line 62, in fetch
+    with urlopen(Request(url, headers={'User-Agent': self.settings['user_agent']}),
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 216, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 519, in open
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 536, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 496, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 1404, in https_open
+    return self.do_open(http.client.HTTPSConnection, req,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/.local/share/uv/python/cpython-3.11.18-macos-aarch64-none/lib/python3.11/urllib/request.py", line 1364, in do_open
+    raise URLError(err)
+urllib.error.URLError: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+```
+
+Host recovery check:
+```sh
+curl -fILsS --max-time 20 https://inaturalist-open-data.s3.amazonaws.com/photos/608861708/original.jpg
+```
+Returned exit 0, HTTP 200, Content-Length 2297886, Content-Type image/jpeg. Retrying the same photo build successfully resumed cached files; that job is still running, so no completion code is invented.
+
+### Interim acceptance checks
+
+`.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile` (exit 0, interim snapshot while photos are being collected):
+```text
+
+=== ingest: canopy.ingest.stage
+[ingest] nilgiris_v1
+  photos.csv: 360 of 360 rows matched 360 files
+  audio.csv: 0 of 0 rows matched 0 files
+  noise.csv: 3 of 3 rows matched 3 files
+  warning: 2 exact duplicate file(s)
+[ingest] in=363 out=363 warnings=1 1.072s
+
+=== profile: canopy.ingest.profile
+[profile] nilgiris_v1
+[profile] in=363 out=2 warnings=0 0.019s
+
+ingest    done            1.35s
+profile   done            0.23s
+
+All requested stages finished; artifacts match the contract.
+```
+
+`.venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble` (exit 0):
+```text
+{"reference_species": 60, "photos": 920, "wildlife_audio": 0, "noise_files": 3, "config": "PASS", "audio_handoff": false}
+```
+
+`.venv-core/bin/python -m canopy.common nilgiris_v1` (exit 0):
+```text
+artifacts/nilgiris_v1: contract OK
+```
+
+`.venv-core/bin/python -m pytest tests/data tests/test_contract.py` (exit 0):
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 45 items
+
+tests/data/test_make_smoke.py ......                                     [ 13%]
+tests/data/test_nilgiris.py ........                                     [ 31%]
+tests/test_contract.py ...............................                   [100%]
+
+============================== 45 passed in 1.11s ==============================
+```
+
+`.venv-core/bin/python -m scripts.data.nilgiris --size 60 --audit` (exit 1, correctly incomplete):
+```text
+{
+  "reference_species": 60,
+  "photos": 740,
+  "licensed_files": 740,
+  "missing_authors": 0,
+  "max_per_observer": 3,
+  "media_bytes": 1005790849,
+  "photo_deficits": {
+    "Prinia socialis": 40,
+    "Eudynamys scolopaceus": 60,
+    "Oriolus xanthornus": 60,
+    "Semnopithecus johnii": 60,
+    "Hemitragus hylocrius": 60,
+    "Macaca silenus": 60,
+    "Pavo cristatus": 60,
+    "Elephas maximus": 60,
+    "Duttaphrynus melanostictus": 60,
+    "Axis axis": 60,
+    "Rhacophorus malabaricus": 60,
+    "Spilornis cheela": 60,
+    "Macaca radiata": 60,
+    "Pseudophilautus wynaadensis": 60,
+    "Passer domesticus": 60,
+    "Bos frontalis": 60,
+    "Clinotarsus curtipes": 60,
+    "Saxicola caprata": 60,
+    "Ratufa indica": 60,
+    "Raorchestes signatus": 60,
+    "Pycnonotus cafer": 60,
+    "Rusa unicolor": 60,
+    "Rhacophorus lateralis": 60,
+    "Spilopelia chinensis": 60,
+    "Semnopithecus priam": 60,
+    "Pedostibes tuberculosus": 60,
+    "Panthera tigris": 60,
+    "Raorchestes akroparallagi": 60,
+    "Motacilla maderaspatensis": 60,
+    "Sus scrofa": 60,
+    "Raorchestes ponmudi": 60,
+    "Dinopium benghalense": 60,
+    "Cuon alpinus": 60,
+    "Raorchestes ochlandrae": 60,
+    "Acridotheres fuscus": 60,
+    "Panthera pardus": 60,
+    "Uperodon triangularis": 60,
+    "Ardeola grayii": 60,
+    "Semnopithecus hypoleucos": 60,
+    "Polypedates occidentalis": 60,
+    "Cyornis tickelliae": 60,
+    "Herpestes vitticollis": 60,
+    "Raorchestes anili": 60,
+    "Merops orientalis": 60,
+    "Micrixalus saxicola": 60,
+    "Muntiacus muntjak": 60,
+    "Ghatixalus variabilis": 60,
+    "Melursus ursinus": 60
+  },
+  "recent_below_target": {
+    "Eudynamys scolopaceus": 0,
+    "Oriolus xanthornus": 0,
+    "Semnopithecus johnii": 0,
+    "Hemitragus hylocrius": 0,
+    "Macaca silenus": 0,
+    "Pavo cristatus": 0,
+    "Elephas maximus": 0,
+    "Duttaphrynus melanostictus": 0,
+    "Axis axis": 0,
+    "Rhacophorus malabaricus": 0,
+    "Spilornis cheela": 0,
+    "Macaca radiata": 0,
+    "Pseudophilautus wynaadensis": 0,
+    "Passer domesticus": 0,
+    "Bos frontalis": 0,
+    "Clinotarsus curtipes": 0,
+    "Saxicola caprata": 0,
+    "Ratufa indica": 0,
+    "Raorchestes signatus": 0,
+    "Pycnonotus cafer": 0,
+    "Rusa unicolor": 0,
+    "Rhacophorus lateralis": 0,
+    "Spilopelia chinensis": 0,
+    "Semnopithecus priam": 0,
+    "Pedostibes tuberculosus": 0,
+    "Panthera tigris": 0,
+    "Raorchestes akroparallagi": 0,
+    "Motacilla maderaspatensis": 0,
+    "Sus scrofa": 0,
+    "Raorchestes ponmudi": 0,
+    "Dinopium benghalense": 0,
+    "Cuon alpinus": 0,
+    "Raorchestes ochlandrae": 0,
+    "Acridotheres fuscus": 0,
+    "Panthera pardus": 0,
+    "Uperodon triangularis": 0,
+    "Ardeola grayii": 0,
+    "Semnopithecus hypoleucos": 0,
+    "Polypedates occidentalis": 0,
+    "Cyornis tickelliae": 0,
+    "Herpestes vitticollis": 0,
+    "Raorchestes anili": 0,
+    "Merops orientalis": 0,
+    "Micrixalus saxicola": 0,
+    "Muntiacus muntjak": 0,
+    "Ghatixalus variabilis": 0,
+    "Melursus ursinus": 0
+  },
+  "errors": [
+    "Exact duplicate photo bytes remain",
+    "Aryan wildlife recording handoff missing",
+    "Human 20-photo review pending"
+  ]
+}
+```
+
+The generated configuration CSV initially used CRLF line endings; `git diff --cached --check` reported trailing whitespace on configs/reference/nilgiris_species.csv rows 1–31. Corrected write_csv to emit LF; subsequent `git diff --check` passed with no output. This changed formatting only, not species/source values.
+
+### Queued continuation
+
+Observed startup output:
+```text
+Waiting for first-30 download PID 52021 before continuing to all 60; no concurrent manifest writer.
+```
+After that process exits, /private/tmp/dat02_followup.py runs, in order:
+```sh
+.venv-core/bin/python -u -m scripts.data.nilgiris --size 60
+.venv-core/bin/python -u -m scripts.data.nilgiris --size 60 --photos
+.venv-core/bin/python -u -m scripts.data.nilgiris --size 60 --assemble
+.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile --force
+.venv-core/bin/python -m canopy.common nilgiris_v1
+.venv-core/bin/python -m pytest tests/data tests/test_contract.py
+.venv-core/bin/python -m scripts.data.nilgiris --size 60 --audit
+```
+All commands log their real exit codes in /private/tmp/dat02-followup.log. Those future checks are queued, not reported as passed here.
+
+### Pre-review rebase checkpoint
+
+Rebased onto refreshed origin/main; D-032 concerns app design and does not change DAT-02. The split stage is now present on main, superseding older absence notes; no split or fitting run is part of this Data task.
+
+`.venv-core/bin/python -m pytest tests/data tests/test_contract.py` (exit 0):
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 45 items
+
+tests/data/test_make_smoke.py ......                                     [ 13%]
+tests/data/test_nilgiris.py ........                                     [ 31%]
+tests/test_contract.py ...............................                   [100%]
+
+============================== 45 passed in 1.39s ==============================
+```
+
+`.venv-core/bin/python -m canopy.common nilgiris_v1` (exit 0; interim artifact snapshot):
+```text
+artifacts/nilgiris_v1: contract OK
+```
+
+### Environmental-noise completion work and group safety
+
+The earlier note about waiting for expanded ESC-50 noise is superseded: the source is publicly reproducible, so a separate bounded `--noise` job was started for every configured noise label. The metadata selected 1,120 clips across the 28 configured labels; only its actual completed records are counted. A separate 1 GiB noise-cache cap applies, preserving the 5 GiB photo/API budget. Original authors and original clip licence codes are parsed from ESC-50 LICENSE, with dataset licence, source URLs and SHA-1s retained. No recording date/place is invented for ESC-50.
+
+Command (still running; no completion code claimed):
+```sh
+SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -u -m scripts.data.nilgiris --size 60 --noise
+```
+The observed checkpoint was 437 completed noise records; the target is produced by metadata filtering, not estimated. Photos at the same checkpoint: 1,220 across 21 species.
+
+Session IDs now namespace the source plus original recording ID to prevent an unrelated ESC-50 source and Xeno-canto recording with the same number sharing a split group. Original IDs remain in metadata. Audio date-only values fall back to the provided source date, not fabricated midnight/time. A temporary synthetic fixture verifies alias joining, unchanged missing coordinates/dates, group identity, attribution and output SHA-1; it does not stand in for the missing real recording handoff.
+
+The strict audit now also verifies supporting audio provenance/checksums and flags an incomplete ESC-50 subset. Basic human review remains pending and is not replaced by expert species claims.
+
+Latest assembly command, `.venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble` (exit 0; running-download snapshot):
+```text
+{"reference_species": 60, "photos": 1220, "wildlife_audio": 0, "noise_files": 395, "config": "PASS", "audio_handoff": false}
+```
+
+Latest `.venv-core/bin/python -m pytest tests/data tests/test_contract.py` (exit 0):
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 45 items
+
+tests/data/test_make_smoke.py ......                                     [ 13%]
+tests/data/test_nilgiris.py ........                                     [ 31%]
+tests/test_contract.py ...............................                   [100%]
+
+============================== 45 passed in 1.16s ==============================
+```
+
+
+TASK: DAT-02 / released recording handoff resumption (2026-12-20)
+BRANCH: data/nilgiris
+STATUS: partial
+WHAT CHANGED: scripts/data/import_audio_handoff.py verifies the published archive, safely resumes bounded extraction, validates licences/recordists and fully decodes recordings; source settings register actual CSVs. nilgiris.py derives globs from actual suffixes, preserves unavailable dates as null and resolves one noise credit typo via its unique original source recording ID. Reference recording counts now reflect the supplied inventory. Config retains raw audio date/time columns. Tests and module docs updated.
+HOW TO RUN: download release below, run importer, assemble, ingest/profile, validator, audit and tests as recorded below.
+OUTPUTS: ignored data/raw/nilgiris_audio_handoff/ release and extraction; data/raw/nilgiris/ contains 3,228 photos, 215 wildlife recordings and 1,120 noise clips; coverage.csv records all 60 species by modality. artifacts/nilgiris_v1 contains 4,563 ingested rows and profile outputs. No media or artifacts committed.
+CHOICES: Release fingerprint verification precedes extraction; source CSVs remain unchanged. All released clips actually decode as WAV, so WAV globs are correct; builder now follows actual extensions for future handoffs. Raw unavailable date is retained but normalized timestamp stays null. No broadened observer cap or guessed date/place/label. Unique ESC-50 source-ID credit fallback rejects ambiguous matches. Wildlife/noise sources differ and can confound the noise gate.
+RESULTS: No fitted model or split metrics. Supplied wildlife inventory: 13 species, 215 recordings (1 recent, 213 older, 1 unknown date). Ingest reports two exact duplicates, not silent deletion. Photo observer maximum is 3; all 3,228 photos have licences and authors. Strict audit remains failed: human review pending, with photo/recent quotas below target as listed below. User explicitly replied “Review not completed yet”; no human approval file created.
+TESTS: 49 data/contract tests pass; ingest/profile and artifact validator pass. Strict audit exits 1. Development attempt failed with missing PurePosixPath import, fixed before successful assembly; evidence below.
+NOT TESTED: Human photo quality check; independent expert species identification; full model pipeline and evaluation. No claim that all source quotas are obtainable.
+REVIEW FIRST: import_audio_handoff.py; noise_attribution; source_timestamp; coverage.csv and review.html (local ignored files).
+DOCS UPDATED: scripts/data/README.md, scripts/data/NILGIRIS.md and public helper docstrings.
+CONTRACT: compliant; no linkage asserted, source grouping preserved.
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: DAT-02 remains partial until human review; 13 species below photo target and 18 below recent target. Existing ecology worktree left unchanged. Pre-existing untracked .agents/ and .claude/ excluded.
+TIME SPENT: not measured
+
+GitHub verification:
+`gh release view data-nilgiris-audio-v1 --repo MassGethu/Echo --json tagName,isDraft,assets,url` confirmed published (not draft), uploaded asset nilgiris_audio_v1.zip, 647470481 bytes.
+`gh release download data-nilgiris-audio-v1 --repo MassGethu/Echo --pattern nilgiris_audio_v1.zip --dir data/raw/nilgiris_audio_handoff` exited 0.
+Release: https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v1
+
+`.venv-core/bin/python -u -m scripts.data.import_audio_handoff` (exit 0):
+```text
+{
+  "release_url": "https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v1",
+  "archive": "data/raw/nilgiris_audio_handoff/nilgiris_audio_v1.zip",
+  "size_bytes": 647470481,
+  "sha1": "7680e7502e5a0a4ce666180c3f3c62e617da0723",
+  "sha256": "b75aa4dd040c507f63235ea7cfb2b202db5323fe84a2a2e2bcf99a69e9edf392",
+  "recordings": 215,
+  "species": {
+    "Psilopogon viridis": 20,
+    "Pycnonotus jocosus": 20,
+    "Psilopogon haemacephalus": 4,
+    "Centropus sinensis": 8,
+    "Dicrurus macrocercus": 11,
+    "Leptocoma zeylonica": 20,
+    "Halcyon smyrnensis": 20,
+    "Orthotomus sutorius": 20,
+    "Pycnonotus luteolus": 20,
+    "Acridotheres tristis": 12,
+    "Prinia socialis": 20,
+    "Eudynamys scolopaceus": 20,
+    "Oriolus xanthornus": 20
+  },
+  "extensions": {
+    ".wav": 215
+  },
+  "decoded_formats": {
+    "WAV": 215
+  },
+  "audio_tables": [
+    "data/raw/nilgiris_audio_handoff/extracted/xeno_canto/recordings.csv",
+    "data/raw/nilgiris_audio_handoff/extracted/xeno_canto_extra/recordings.csv"
+  ]
+}
+```
+
+`.venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble` (exit 0):
+```text
+{"reference_species": 60, "photos": 3228, "wildlife_audio": 215, "noise_files": 1120, "config": "PASS", "audio_handoff": true}
+```
+
+`.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile --force` (exit 0):
+```text
+=== ingest: canopy.ingest.stage
+[ingest] nilgiris_v1
+  photos.csv: 3228 of 3228 rows matched 3228 files
+  audio.csv: 215 of 215 rows matched 215 files
+  noise.csv: 1120 of 1120 rows matched 1120 files
+  decoded 1000/4563
+  decoded 2000/4563
+  decoded 3000/4563
+  decoded 4000/4563
+  warning: 2 exact duplicate file(s)
+[ingest] in=4563 out=4563 warnings=1 9.608s
+
+=== profile: canopy.ingest.profile
+[profile] nilgiris_v1
+[profile] in=4563 out=2 warnings=0 0.023s
+
+ingest    done           10.54s
+profile   done            0.36s
+
+All requested stages finished; artifacts match the contract.
+```
+
+`.venv-core/bin/python -m pytest tests/data tests/test_contract.py` (exit 0):
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 49 items
+
+tests/data/test_make_smoke.py ......                                     [ 12%]
+tests/data/test_nilgiris.py ............                                 [ 36%]
+tests/test_contract.py ...............................                   [100%]
+
+============================== 49 passed in 1.28s ==============================
+```
+
+`.venv-core/bin/python -m scripts.data.nilgiris --size 60 --audit` (exit 1):
+```text
+{
+  "reference_species": 60,
+  "photos": 3228,
+  "licensed_files": 3228,
+  "supporting_audio_files": 1335,
+  "noise_target": 1120,
+  "missing_authors": 0,
+  "max_per_observer": 3,
+  "media_bytes": 4996409171,
+  "photo_deficits": {
+    "Raorchestes signatus": 26,
+    "Pedostibes tuberculosus": 22,
+    "Raorchestes akroparallagi": 5,
+    "Raorchestes ponmudi": 34,
+    "Raorchestes ochlandrae": 44,
+    "Uperodon triangularis": 31,
+    "Semnopithecus hypoleucos": 1,
+    "Herpestes vitticollis": 12,
+    "Raorchestes anili": 42,
+    "Micrixalus saxicola": 54,
+    "Muntiacus muntjak": 13,
+    "Ghatixalus variabilis": 56,
+    "Melursus ursinus": 32
+  },
+  "recent_below_target": {
+    "Raorchestes signatus": 8,
+    "Rhacophorus lateralis": 18,
+    "Semnopithecus priam": 10,
+    "Pedostibes tuberculosus": 5,
+    "Panthera tigris": 4,
+    "Sus scrofa": 18,
+    "Raorchestes ponmudi": 8,
+    "Cuon alpinus": 7,
+    "Raorchestes ochlandrae": 5,
+    "Panthera pardus": 8,
+    "Uperodon triangularis": 12,
+    "Semnopithecus hypoleucos": 6,
+    "Herpestes vitticollis": 4,
+    "Raorchestes anili": 2,
+    "Micrixalus saxicola": 1,
+    "Muntiacus muntjak": 4,
+    "Ghatixalus variabilis": 2,
+    "Melursus ursinus": 5
+  },
+  "errors": [
+    "Human 20-photo review pending"
+  ]
+}
+```
+
+.venv-core/bin/python -m canopy.common nilgiris_v1 (exit 0):
+```text
+artifacts/nilgiris_v1: contract OK
+```
+
+Failed development attempt: `.venv-core/bin/python -m scripts.data.nilgiris --size 60 --noise` repaired the missing noise attribution, then assembly failed (Python exit 1; the enclosing shell’s later ls masked that status). Real output excerpt from /private/tmp/dat02-noise-repair.log:
+```text
+{"noise_target": 1120, "noise_files": 1120, "noise_labels": 28}
+```
+The missing PurePosixPath import was added; the successful assembly and tests above follow that fix.
+
+Post-rebase verification: `git fetch origin` and `git rebase origin/main` exited 0 (four commits replayed without conflicts). `.venv-core/bin/python -m pytest tests/data tests/test_contract.py` exited 0 after rebase:
+```text
+collected 49 items
+tests/data/test_make_smoke.py ...... [12%]
+tests/data/test_nilgiris.py ............ [36%]
+tests/test_contract.py ............................... [100%]
+49 passed in 1.17s
+```
+`git diff --check` exited 0.
+
+
+TASK: DAT-02 / Xeno-canto recordist-day grouping (2026-12-20)
+BRANCH: data/nilgiris
+STATUS: partial (grouping complete; split blocked)
+WHAT CHANGED: scripts/data/nilgiris.py builds session_id from [Xeno-canto, recordist, source date], falling back to [Xeno-canto, recording_id] for missing/invalid dates; recording_id remains its own column. Source settings and generated config explicitly put session_id before site_date, source_file, obs_id. Focused tests cover same-day/different-person/different-day cases, missing/zero dates and recording-ID preservation.
+HOW TO RUN: commands and real output below.
+OUTPUTS: rebuilt ignored audio.csv/audio_manifest.json, coverage and observations/profile for nilgiris_v1. No successful new splits artifact; no data files committed.
+CHOICES: Use original supplied date, without fabricating unavailable dates. XC778578 has source date 0000-00-00 and session_id ["Xeno-canto", "778578"]. Keep automatic holdout settings unchanged; do not edit Brain-owned splitter. A question about explicit sets was sent, but no approval assumed.
+RESULTS: 215 wildlife recordings produce 162 sessions. All 13 audio species have at least three groups; nine satisfy the additional holdout_min_units=20 requirement. Across modalities 56 species meet those basic criteria. Eligibility counts are metadata diagnostics, not final selected holdouts or evaluation metrics. Cross-species group conflicts still constrain selection.
+TESTS: 53 data/contract tests pass; artifact validator passes; assembly, ingest and profile pass. Split was run and interrupted after 225.291s in the automatic holdout combination search; it failed with exit -2. The enclosing command returned 0 because its final command was cat; this is not a pipeline pass. An initial sandboxed ps probe failed with operation not permitted; an escalated targeted probe then identified only this split process for interruption.
+NOT TESTED: Successful final split allocation; model metrics. Human photo review is still pending.
+REVIEW FIRST: audio_session_id and tests/data/test_nilgiris.py. Brain handoff: _auto_holdouts in canopy/split/splitter.py enumerates test combinations without pruning group conflicts and did not finish for this real grouping.
+DOCS UPDATED: scripts/data/README.md, scripts/data/NILGIRIS.md, helper docstring and this worklog.
+CONTRACT: compliant; existing grouping priority preserved explicitly.
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: Automatic split search blocked; existing DAT-02 human-review and photo-quota limitations remain. Ecology worktree untouched.
+TIME SPENT: not measured
+
+`.venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble`:
+```text
+{"reference_species": 60, "photos": 3228, "wildlife_audio": 215, "noise_files": 1120, "config": "PASS", "audio_handoff": true}
+```
+
+`.venv-core/bin/python -m pytest tests/data tests/test_contract.py`:
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 53 items
+
+tests/data/test_make_smoke.py ......                                     [ 11%]
+tests/data/test_nilgiris.py ................                             [ 41%]
+tests/test_contract.py ...............................                   [100%]
+
+============================== 53 passed in 1.08s ==============================
+```
+
+`.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split --force`:
+```text
+=== ingest: canopy.ingest.stage
+[ingest] nilgiris_v1
+  photos.csv: 3228 of 3228 rows matched 3228 files
+  audio.csv: 215 of 215 rows matched 215 files
+  noise.csv: 1120 of 1120 rows matched 1120 files
+  decoded 1000/4563
+  decoded 2000/4563
+  decoded 3000/4563
+  decoded 4000/4563
+  warning: 2 exact duplicate file(s)
+[ingest] in=4563 out=4563 warnings=1 9.766s
+
+=== profile: canopy.ingest.profile
+[profile] nilgiris_v1
+[profile] in=4563 out=2 warnings=0 0.024s
+
+=== split: canopy.split.stage
+[split] nilgiris_v1
+[split] in=4563 out=0 warnings=1 225.291s
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/Users/massgethu/sarvamayam/canopy/split/stage.py", line 44, in <module>
+    main()
+  File "/Users/massgethu/sarvamayam/canopy/split/stage.py", line 40, in main
+    print(run_stage(args.config, force=args.force))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/canopy/split/stage.py", line 25, in run_stage
+    result = build_splits(observations, cfg)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/canopy/split/splitter.py", line 201, in build_splits
+    val_species, test_species, mode = _holdouts(frame[frame.role == "known"], settings, warnings)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/canopy/split/splitter.py", line 129, in _holdouts
+    return _auto_holdouts(known, settings, warnings)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/massgethu/sarvamayam/canopy/split/splitter.py", line 119, in _auto_holdouts
+    test_groups = set().union(*(groups[x] for x in test))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt
+
+STOPPED: stage 'split' failed (canopy.split.stage, exit code -2). Full output: artifacts/nilgiris_v1/logs/output/canopy.split.stage.log
+
+ingest    done           10.60s
+profile   done            0.31s
+split     failed          0.00s
+```
+
+`.venv-core/bin/python -m canopy.common nilgiris_v1`:
+```text
+artifacts/nilgiris_v1: contract OK
+```
+
+Metadata check: group ingested rel_path starting audio/ by label, count obs_id and unique session_id; eligible requires units >= shared config holdout_min_units and groups >= 3. Across modalities exclude unreadable/noise/unlabelled source observations. Output:
+```json
+{
+  "wildlife_audio_recordings": 215,
+  "wildlife_audio_groups": 162,
+  "audio_eligible_species": [
+    "Eudynamys scolopaceus",
+    "Halcyon smyrnensis",
+    "Leptocoma zeylonica",
+    "Oriolus xanthornus",
+    "Orthotomus sutorius",
+    "Prinia socialis",
+    "Psilopogon viridis",
+    "Pycnonotus jocosus",
+    "Pycnonotus luteolus"
+  ],
+  "all_modality_eligible_species": 56,
+  "holdout_min_units": 20,
+  "group_priority": [
+    "session_id",
+    "site_date",
+    "source_file",
+    "obs_id"
+  ],
+  "groups_by_audio_species": {
+    "Acridotheres tristis": {
+      "recordings": 12,
+      "groups": 8
+    },
+    "Centropus sinensis": {
+      "recordings": 8,
+      "groups": 8
+    },
+    "Dicrurus macrocercus": {
+      "recordings": 11,
+      "groups": 10
+    },
+    "Eudynamys scolopaceus": {
+      "recordings": 20,
+      "groups": 19
+    },
+    "Halcyon smyrnensis": {
+      "recordings": 20,
+      "groups": 14
+    },
+    "Leptocoma zeylonica": {
+      "recordings": 20,
+      "groups": 15
+    },
+    "Oriolus xanthornus": {
+      "recordings": 20,
+      "groups": 13
+    },
+    "Orthotomus sutorius": {
+      "recordings": 20,
+      "groups": 19
+    },
+    "Prinia socialis": {
+      "recordings": 20,
+      "groups": 17
+    },
+    "Psilopogon haemacephalus": {
+      "recordings": 4,
+      "groups": 4
+    },
+    "Psilopogon viridis": {
+      "recordings": 20,
+      "groups": 14
+    },
+    "Pycnonotus jocosus": {
+      "recordings": 20,
+      "groups": 19
+    },
+    "Pycnonotus luteolus": {
+      "recordings": 20,
+      "groups": 15
+    }
+  }
+}
+```
+
+Git follow-up: `git fetch origin` and `git rebase origin/main` passed. Ordinary `git push origin data/nilgiris` was rejected (non-fast-forward) after rebase; use force-with-lease against the previously fetched branch to protect concurrent changes. Post-rebase `.venv-core/bin/python -m pytest tests/data tests/test_contract.py` passed:
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/massgethu/sarvamayam
+configfile: pytest.ini
+plugins: platformdirs-4.16.0
+collected 53 items
+
+tests/data/test_make_smoke.py ......                                     [ 11%]
+tests/data/test_nilgiris.py ................                             [ 41%]
+tests/test_contract.py ...............................                   [100%]
+
+============================== 53 passed in 1.08s ==============================
+```
+
+
+TASK: DAT-02 / user photo approval
+BRANCH: data/nilgiris
+STATUS: partial
+WHAT CHANGED: Recorded explicit user confirmation “I checked the 20 pics. It is fine” in ignored human_review.json with reviewer identified as the user in this chat. Verified all 20 saved sample file SHA-1s before recording checked=true; sample unchanged, originally drawn from 260 photos. Updated module documentation.
+HOW TO RUN: .venv-core/bin/python -m scripts.data.nilgiris --size 60 --audit
+OUTPUTS: Local human_review.json only; no raw data committed.
+CHOICES: Preserve the actual reviewed sample; do not generate a replacement sample or infer expert species verification.
+RESULTS: Human-review/provenance errors now empty. Audit still exits 1 for photo deficits in 13 species; recent quotas below target in 18. Existing automatic split-search blocker remains.
+TESTS: Audit output below. git diff --check passes; no code changed, no additional unit-test run.
+NOT TESTED: Expert species identification; successful automatic split.
+REVIEW FIRST: Local human_review.json and saved review_sample.json.
+DOCS UPDATED: scripts/data/README.md, scripts/data/NILGIRIS.md.
+CONTRACT: compliant
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: DAT-02 remains partial for documented quotas and split blocker; ecology worktree untouched.
+TIME SPENT: not measured
+
+Actual approval registration output:
+```text
+Recorded user approval for 20 unchanged sample files; original population 260.
+```
+Audit output (exit 1):
+```json
+{
+  "reference_species": 60,
+  "photos": 3228,
+  "licensed_files": 3228,
+  "supporting_audio_files": 1335,
+  "noise_target": 1120,
+  "missing_authors": 0,
+  "max_per_observer": 3,
+  "media_bytes": 4996409171,
+  "photo_deficits": {
+    "Raorchestes signatus": 26,
+    "Pedostibes tuberculosus": 22,
+    "Raorchestes akroparallagi": 5,
+    "Raorchestes ponmudi": 34,
+    "Raorchestes ochlandrae": 44,
+    "Uperodon triangularis": 31,
+    "Semnopithecus hypoleucos": 1,
+    "Herpestes vitticollis": 12,
+    "Raorchestes anili": 42,
+    "Micrixalus saxicola": 54,
+    "Muntiacus muntjak": 13,
+    "Ghatixalus variabilis": 56,
+    "Melursus ursinus": 32
+  },
+  "recent_below_target": {
+    "Raorchestes signatus": 8,
+    "Rhacophorus lateralis": 18,
+    "Semnopithecus priam": 10,
+    "Pedostibes tuberculosus": 5,
+    "Panthera tigris": 4,
+    "Sus scrofa": 18,
+    "Raorchestes ponmudi": 8,
+    "Cuon alpinus": 7,
+    "Raorchestes ochlandrae": 5,
+    "Panthera pardus": 8,
+    "Uperodon triangularis": 12,
+    "Semnopithecus hypoleucos": 6,
+    "Herpestes vitticollis": 4,
+    "Raorchestes anili": 2,
+    "Micrixalus saxicola": 1,
+    "Muntiacus muntjak": 4,
+    "Ghatixalus variabilis": 2,
+    "Melursus ursinus": 5
+  },
+  "errors": []
+}
+```
+
+TASK: DAT-02 / approved explicit holdouts and handoff
+BRANCH: data/nilgiris
+STATUS: done
+WHAT CHANGED: Merged origin/main without rebasing; configs/nilgiris.yaml and scripts/data/nilgiris_sources.yaml carry the manager-approved lists. scripts/data/nilgiris.py preserves them on full rebuild; tests/data/test_nilgiris.py checks generated values. Committed generated split assignment.
+HOW TO RUN: .venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split
+OUTPUTS: artifacts/nilgiris_v1/{observations.parquet,profile.json,profile.md,splits.parquet,splits_summary.json}; configs/splits/nilgiris_v1_splits.csv; 4,563 observation/split rows.
+CHOICES: Metadata-only manager-approved disjoint sets avoid the unfinished automatic search; initial 30-species handoff retains automatic selection. Accepted 13 photo shortages remain in NILGIRIS.md; licence and observer restrictions unchanged.
+RESULTS: ingest 4,563 rows, 2 exact duplicates; split disjoint, no warnings, 124 mixed-group companions excluded. Train known images 1,191 / 40 species; audio 65 / 9 species. No recognition metrics computed.
+TESTS: .venv-core/bin/python -m canopy.common nilgiris_v1 => contract OK. .venv-core/bin/python -m pytest -q --ignore tests/vision => 174 passed in 12.16s. git diff --check => passed.
+NOT TESTED: Model inference, expert species identification, full real-data rebuild/download.
+REVIEW FIRST: explicit holdouts and generated split.
+DOCS UPDATED: scripts/data/README.md; shortages retained in scripts/data/NILGIRIS.md.
+CONTRACT: compliant
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: Rare-species and recent-photo shortages accepted; proxy source/domain limitations still apply.
+TIME SPENT: not measured

@@ -1,0 +1,131 @@
+api: https://api.gbif.org/v1
+cache: data/raw/nilgiris_api_cache
+root: data/raw/nilgiris
+dataset_id: nilgiris_v1
+timezone: Asia/Kolkata
+reference: configs/reference/nilgiris_species.csv
+manifest: manifest.json
+duplicates_file: duplicates.json
+photos_table: photos.csv
+audio_table: audio.csv
+noise_table: noise.csv
+coverage_table: coverage.csv
+review_file: human_review.json
+review_sample: review_sample.json
+review_sheet: review_sheet.jpg
+review_count: 20
+review_seed: 42
+config: configs/nilgiris.yaml
+taxonomy_relative: ../../../configs/reference/nilgiris_species.csv
+seed: 42
+user_agent: Canopy-Data/1.0
+timeout_s: 35
+max_bytes: 5368709120
+max_file_bytes: 15728640
+workers: 6
+photos_per_species: 60
+recent_per_species: 20
+recent_after: '2025-09-01'
+observer_cap: 3
+page_limit: 300
+max_pages: 12
+region:
+  decimalLatitude: 8,14
+  decimalLongitude: 74.5,78
+nilgiris_evidence:
+  decimalLatitude: 11,12
+  decimalLongitude: 76,77
+classes:
+- Aves
+- Mammalia
+- Amphibia
+licenses:
+- CC0_1_0
+- CC_BY_4_0
+- CC_BY_NC_4_0
+excluded_basis:
+- PRESERVED_SPECIMEN
+- FOSSIL_SPECIMEN
+- LIVING_SPECIMEN
+- MATERIAL_SAMPLE
+excluded_terms:
+- footprint
+- footprints
+- track
+- tracks
+- scat
+- droppings
+- drawing
+- illustration
+- specimen
+excluded_media_url_terms:
+- spectrogram
+audio_candidates:
+- Psilopogon viridis
+- Iole indica
+- Pycnonotus jocosus
+- Copsychus saularis
+- Psilopogon haemacephalus
+- Centropus sinensis
+- Dicrurus macrocercus
+- Leptocoma zeylonica
+- Halcyon smyrnensis
+- Orthotomus sutorius
+- Pycnonotus luteolus
+- Acridotheres tristis
+- Prinia socialis
+- Eudynamys scolopaceus
+- Oriolus xanthornus
+required_species:
+- Semnopithecus johnii
+- Hemitragus hylocrius
+- Macaca silenus
+audio_tables:
+- data/raw/nilgiris_audio_handoff/extracted/xeno_canto/recordings.csv
+- data/raw/nilgiris_audio_handoff/extracted/xeno_canto_extra/recordings.csv
+noise_config: configs/proxy_audio.yaml
+noise_root: data/raw/proxy_audio/ESC-50-master
+noise_smoke_manifest: data/smoke/manifest.json
+noise_smoke_root: data/smoke
+audio_manifest: audio_manifest.json
+noise_manifest: noise_manifest.json
+noise_sources: scripts/data/smoke_sources.yaml
+noise_cache: data/raw/nilgiris_noise_cache
+noise_max_bytes: 1073741824
+audio_release:
+  repository: MassGethu/Echo
+  tag: data-nilgiris-audio-v1
+  asset: nilgiris_audio_v1.zip
+  url: https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v1
+  archive: data/raw/nilgiris_audio_handoff/nilgiris_audio_v1.zip
+  extract_root: data/raw/nilgiris_audio_handoff/extracted
+  max_extract_bytes: 2147483648
+  size_bytes: 647470481
+  sha1: 7680e7502e5a0a4ce666180c3f3c62e617da0723
+  sha256: b75aa4dd040c507f63235ea7cfb2b202db5323fe84a2a2e2bcf99a69e9edf392
+
+group_priority: [session_id, site_date, source_file, obs_id]
+
+# Manager-approved metadata-only holdouts for the complete 60-species set.
+holdout_val_species:
+- Ardeola grayii
+- Copsychus saularis
+- Duttaphrynus melanostictus
+- Eudynamys scolopaceus
+- Macaca radiata
+- Macaca silenus
+- Pavo cristatus
+- Polypedates occidentalis
+- Psilopogon viridis
+- Ratufa indica
+holdout_test_species:
+- Cuon alpinus
+- Herpestes vitticollis
+- Leptocoma zeylonica
+- Orthotomus sutorius
+- Passer domesticus
+- Pycnonotus cafer
+- Raorchestes signatus
+- Spilopelia chinensis
+- Sus scrofa
+- Uperodon triangularis
