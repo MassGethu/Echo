@@ -6,8 +6,7 @@ images. Run from the repository root with the core environment:
 ```sh
 SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -m scripts.data.make_smoke
 .venv-core/bin/python -m scripts.data.make_smoke --verify-only
-.venv-core/bin/python -m canopy.ingest.stage --config configs/smoke.yaml
-.venv-core/bin/python -m canopy.ingest.profile --config configs/smoke.yaml
+.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --stages ingest,profile
 .venv-core/bin/python -m canopy.common smoke
 .venv-core/bin/python -m pytest tests/data tests/test_contract.py
 ```
@@ -43,5 +42,6 @@ Use a dedicated output folder: unexpected files are rejected, never deleted.
 Credits/licences: [ESC-50](https://github.com/karolpiczak/ESC-50), Karol J. Piczak,
 CC BY-NC 3.0 dataset plus original clip licences; [Caltech Camera Traps](https://lila.science/datasets/caltech-camera-traps),
 Sara Beery, Grant Van Horn and Pietro Perona, CDLA Permissive. No media may be
-committed. Full pipeline runtime and actual grouped split assignment require the
-Integrator and Brain stages, absent from this checkout when DAT-01 was run.
+committed. The ingest/profile pipeline is verified. Full model-pipeline runtime and actual
+grouped split assignment remain untested; the Brain split stage is not present
+in this checkout.

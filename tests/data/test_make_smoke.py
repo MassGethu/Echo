@@ -18,6 +18,13 @@ def test_selection_rejects_repeated_source_groups() -> None:
         select_rows(rows, ['fixture'], 3, 'label', 'session', random.Random(42))
 
 
+def test_noise_selection_excludes_animal_sessions() -> None:
+    rows = [{'label': 'noise-fixture', 'session': s} for s in ['animal', 'noise']]
+    chosen = select_rows(rows, ['noise-fixture'], 1, 'label', 'session',
+                         random.Random(42), excluded={'animal'})
+    assert chosen[0]['session'] == 'noise'
+
+
 def test_multilabel_images_are_not_given_a_single_label() -> None:
     metadata = {'categories': [{'id': 1, 'name': 'fixture-a'}, {'id': 2, 'name': 'fixture-b'}],
                 'images': [{'id': 'both', 'file_name': 'both.jpg'}, {'id': 'one', 'file_name': 'one.jpg'}],

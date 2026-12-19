@@ -66,12 +66,12 @@ class Downloader:
 
 
 def select_rows(rows: list[dict], labels: list[str], count: int, label_key: str,
-                session_key: str, rng: random.Random) -> list[dict]:
+                session_key: str, rng: random.Random, excluded: set | None = None) -> list[dict]:
     """Select distinct real source sessions per label, deterministically."""
     ordered = list(rows)
     rng.shuffle(ordered)
     chosen = []
-    used = set()
+    used = set(excluded or ())
     for label in labels:
         selected = []
         for row in ordered:
@@ -130,9 +130,8 @@ def build(config_path: Path, sources_path: Path, output: Path | None = None) -> 
         selected = select_rows(source_rows, spec['classes'], settings['per_class'],
                                label_key, spec['session_key'], rng)
         animal_sessions = {row[spec['session_key']] for row in selected}
-        noise_rows = [row for row in source_rows if row.get(spec['session_key']) not in animal_sessions]
-        selected += select_rows(noise_rows, [spec['noise_label']], settings['noise_count'],
-                                label_key, spec['session_key'], rng)
+        selected += select_rows(source_rows, [spec['noise_label']], settings['noise_count'],
+                                label_key, spec['session_key'], rng, excluded=animal_sessions)
         for index, source in enumerate(selected, 1):
             relative = PurePosixPath(source[spec['file_key']])
             if relative.is_absolute() or '..' in relative.parts or '\\' in str(relative):
