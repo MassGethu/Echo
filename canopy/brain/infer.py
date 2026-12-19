@@ -1,0 +1,29 @@
+"""Apply the reference dataset's fitted Brain models to one upload."""
+
+from canopy.common import Config, read_json, write_table
+
+from .decide import decision_rows
+from .fit import model_paths
+from .fusion_rows import single_rows
+from .predict import score_space
+from .spaces import discover
+
+
+def decide_upload(reference: Config, upload: Config) -> None:
+    """Write upload predictions, decisions and single-source fusion using fitted reference models."""
+    root = reference.artifacts.resolve()
+    outputs = [(upload.artifacts / f"{name}.parquet").resolve()
+               for name in ("predictions", "decisions", "fused")]
+    if any(path.is_relative_to(root) and not path.is_relative_to(root / "adhoc") for path in outputs):
+        raise ValueError("Upload outputs must be outside the reference dataset tables")
+    thresholds = read_json(reference.artifacts / "models" / "thresholds.json")
+    reference_spaces = {(space.name, space.unit_type): space for space in discover(reference)}
+    predictions = []
+    for query in discover(upload):
+        fitted = reference_spaces.get((query.name, query.unit_type))
+        if fitted is not None and all(path.is_file() for path in model_paths(reference, fitted.name).values()):
+            predictions.extend(score_space(reference, fitted, query, exclude_train_group=False))
+    rows = decision_rows(upload, predictions, thresholds)
+    write_table(upload, "predictions", predictions)
+    write_table(upload, "decisions", rows)
+    write_table(upload, "fused", single_rows(rows))
