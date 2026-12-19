@@ -13,27 +13,13 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 from tqdm import tqdm
-import yaml
+from canopy.common import Config, load_config, write_json
+from canopy.common.schemas import arrow_schema
 
 from canopy.audio.windows import quality_metrics, window_starts
 
 
-WINDOW_SCHEMA = pa.schema([
-    ("unit_id", pa.string()),
-    ("obs_id", pa.string()),
-    ("start_s", pa.float64()),
-    ("end_s", pa.float64()),
-    ("model", pa.string()),
-    ("emb_row", pa.int64()),
-    ("ssl_emb_row", pa.int64()),
-    ("rms_db", pa.float64()),
-    ("snr_db_est", pa.float64()),
-    ("clipping_frac", pa.float64()),
-    ("quality", pa.float64()),
-    ("noise_prob", pa.float64()),
-    ("pt_top_labels", pa.list_(pa.string())),
-    ("pt_top_scores", pa.list_(pa.float64())),
-])
+WINDOW_SCHEMA = arrow_schema("audio_windows")
 BATCH_SIZE = 16
 
 
@@ -91,11 +77,9 @@ def _prepare(row, root, rate, length, hop, model_name):
 
 def _predict(model, pending, top_k, dim):
     windows, samples = zip(*pending)
-    outputs = model.batch_forward(
-        samples, targets=[model.embedding_outputs_key, model.class_outputs_key]
-    )
-    embedding = np.asarray(outputs[model.embedding_outputs_key], dtype=np.float32)
-    scores = outputs[model.class_outputs_key]
+    outputs = model.batch_forward(samples, targets=("embedding", "label"))
+    embedding = np.asarray(outputs["embedding"], dtype=np.float32)
+    scores = outputs["label"]
     classes = np.asarray(model.classes)
     if embedding.shape != (len(windows), dim) or scores.shape != (len(windows), len(classes)):
         raise RuntimeError("Perch returned an unexpected embedding or score shape")
@@ -109,22 +93,25 @@ def _predict(model, pending, top_k, dim):
     return windows, embedding
 
 
-def _atomic_json(path: Path, value: dict) -> None:
-    with TemporaryDirectory(dir=path.parent) as temporary:
-        staged = Path(temporary) / path.name
-        staged.write_text(json.dumps(value, indent=2) + "\n")
-        staged.replace(path)
+def _load_model():
+    from bioacoustics_model_zoo import Perch2
+    from bioacoustics_model_zoo.perch_v2 import PERCH2_ONNX_HF_HANDLES
+
+    model = Perch2(format="onnx", device="cpu")
+    if model.tf_model.session.get_providers() != ["CPUExecutionProvider"]:
+        raise RuntimeError("Perch must use the ONNX Runtime CPU provider")
+    return model, PERCH2_ONNX_HF_HANDLES["with_classifier"]["revision"]
 
 
-def _run(config: dict, destination: Path, limit: int | None, force: bool) -> None:
+def _run(config: Config, limit: int | None, force: bool) -> None:
     started, clock = _now(), perf_counter()
-    root = Path(config["root"])
-    settings = config.get("audio", {})
-    model_name = settings.get("model", "perch_v2")
-    hop_fraction = float(settings.get("hop_fraction", 0.5))
-    top_k = int(settings.get("top_k", 5))
-    if model_name != "perch_v2" or config.get("device", "cpu") not in {"cpu", "auto"}:
-        raise ValueError("AUD-02 supports Perch 2.0 ONNX on CPU (device cpu or auto)")
+    root, destination = config.root, config.artifacts
+    settings = config["audio"]
+    model_name = settings["model"]
+    hop_fraction = float(settings["hop_fraction"])
+    top_k = int(settings["top_k"])
+    if model_name != "perch_v2" or config["device"] not in {"cpu", "auto"}:
+        raise ValueError("Audio supports Perch 2.0 ONNX on CPU (device cpu or auto)")
     if not 0 < hop_fraction <= 1 or top_k < 1:
         raise ValueError("audio.hop_fraction must be in (0, 1] and top_k must be positive")
 
@@ -133,23 +120,16 @@ def _run(config: dict, destination: Path, limit: int | None, force: bool) -> Non
         columns=["obs_id", "modality", "rel_path", "readable", "read_error"],
         filters=[("modality", "=", "audio")],
     ).to_pylist()
-    split_store = destination / "splits.parquet"
-    if split_store.is_file():
-        excluded = pq.read_table(
-            split_store, columns=["obs_id"], filters=[("split", "in", ["test", "holdout_test"])]
-        )
-        test_ids = set(excluded["obs_id"].to_pylist())
-        inputs = [row for row in inputs if row["obs_id"] not in test_ids]
     inputs = inputs[:limit]
     signatures = {row["obs_id"]: _signature(row, root) for row in inputs}
     if len(signatures) != len(inputs):
         raise ValueError("observations contain duplicate audio obs_id values")
-    cache_settings = [2, str(root.resolve()), model_name, hop_fraction, top_k]
+    cache_settings = [3, str(root.resolve()), model_name, hop_fraction, top_k]
 
     table_path = destination / "audio_windows.parquet"
     embedding_path = destination / "embeddings/perch.npy"
     sidecar_path = embedding_path.with_suffix(".json")
-    cache_path = destination / "logs/audio_cache.json"
+    cache_path = destination / "embeddings/.perch_cache.json"
     log_path = destination / "logs/audio.json"
     warnings = []
     previous = {}
@@ -159,7 +139,7 @@ def _run(config: dict, destination: Path, limit: int | None, force: bool) -> Non
         previous = json.loads(cache_path.read_text())
         if previous["settings"] == cache_settings:
             if previous["order"] == list(signatures) and previous["signatures"] == signatures:
-                _atomic_json(log_path, {
+                write_json(log_path, {
                     "started": started, "finished": _now(), "seconds": perf_counter() - clock,
                     "n_in": len(inputs), "n_out": previous["n_out"], "warnings": previous["warnings"],
                 })
@@ -169,17 +149,11 @@ def _run(config: dict, destination: Path, limit: int | None, force: bool) -> Non
             for window in pq.read_table(table_path, schema=WINDOW_SCHEMA).to_pylist():
                 cached_windows[window["obs_id"]].append(window)
 
-    from bioacoustics_model_zoo import Perch2ONNX
-    from bioacoustics_model_zoo.perch_v2_onnx import PERCH2_ONNX_HF_HANDLES
-
-    model = Perch2ONNX()
-    if model.ort_session.get_providers() != ["CPUExecutionProvider"]:
-        raise RuntimeError("Perch must use the ONNX Runtime CPU provider")
+    model, revision = _load_model()
     rate = model.preprocessor.sample_rate
     length = round(model.preprocessor.sample_duration * rate)
     hop = max(1, round(length * hop_fraction))
     dim = model.embedding_size
-    revision = PERCH2_ONNX_HF_HANDLES["with_classifier"]["revision"]
     rows_by_obs = defaultdict(list)
     pending = []
 
@@ -215,6 +189,7 @@ def _run(config: dict, destination: Path, limit: int | None, force: bool) -> Non
     for obs_id in signatures:
         for window, vector in rows_by_obs[obs_id]:
             window["emb_row"] = len(vectors)
+            window["noise_prob"] = None
             windows.append(window)
             vectors.append(vector)
     embeddings = np.stack(vectors) if vectors else np.empty((0, dim), dtype=np.float32)
@@ -231,11 +206,11 @@ def _run(config: dict, destination: Path, limit: int | None, force: bool) -> Non
         for path in (embedding_path, sidecar_path, table_path):
             (staging / path.name).replace(path)
 
-    _atomic_json(cache_path, {
+    write_json(cache_path, {
         "settings": cache_settings, "revision": revision, "signatures": signatures,
         "order": list(signatures), "n_out": len(windows), "warnings": warnings,
     })
-    _atomic_json(log_path, {
+    write_json(log_path, {
         "started": started, "finished": _now(), "seconds": perf_counter() - clock,
         "n_in": len(inputs), "n_out": len(windows), "warnings": warnings,
     })
@@ -251,15 +226,15 @@ def main() -> None:
     args = parser.parse_args()
     if args.limit is not None and args.limit < 0:
         parser.error("--limit must be nonnegative")
-    config = yaml.safe_load(args.config.read_text())
-    destination = Path("artifacts") / config["dataset_id"]
+    config = load_config(args.config)
+    destination = config.artifacts
     if not (destination / "observations.parquet").is_file():
         parser.error(f"missing input: {destination / 'observations.parquet'}")
     (destination / "logs").mkdir(exist_ok=True)
     (destination / "embeddings").mkdir(exist_ok=True)
     with (destination / "logs/.audio.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        _run(config, destination, args.limit, args.force)
+        _run(config, args.limit, args.force)
 
 
 if __name__ == "__main__":

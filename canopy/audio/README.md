@@ -14,7 +14,11 @@ export HF_HOME="$PWD/models_cache/huggingface"
 
 The first model load downloads the checkpoint and labels. Set `HF_HUB_DISABLE_XET=1` if the Xet transfer fails, or `HF_HUB_OFFLINE=1` once the model is cached. The probe times one model window after model load. Omit `--limit` to process the complete input and use `--force` to rebuild embeddings.
 
-The stage reads `dataset_id`, `root`, `device`, `audio.model`, `audio.hop_fraction` and `audio.top_k`. It derives dimensions from Perch 2.0 and batches ONNX inference on CPU. It logs decode failures and reuses windows for unchanged inputs. Evaluation-only clips are excluded when split assignments exist. RMS, clipping and energy-contrast SNR are calculated before model normalization. The quality score is heuristic, pretrained scores are uncalibrated sigmoid values, and later tasks populate noise and SSL fields.
+The stage uses the shared config loader and reads `dataset_id`, `root`, `device`, `audio.model`, `audio.hop_fraction` and `audio.top_k`. It derives dimensions from Perch 2.0 and batches ONNX inference on CPU for readable recordings in every split. It logs decode failures and reuses windows for unchanged inputs. RMS, clipping and energy-contrast SNR are calculated before model normalization. Quality is heuristic, and pretrained scores are uncalibrated sigmoid values.
+
+## Noise gate
+
+After BRN-01b supplies `splits.parquet`, run `.venv-audio/bin/python -m canopy.audio.fit --config configs/proxy_audio.yaml`. The seeded logistic regression uses L2-normalized Perch embeddings from the `noise` and `known` roles in `train`. It writes `models/noise_clf_perch.joblib` and fills `noise_prob` for all windows. The report averages window probabilities per validation clip and prints precision and recall at the classifier's 0.5 boundary, trapezoidal PR-AUC, and clip/group counts. Both train and validation need embedded clips in both roles.
 
 ## Proxy inputs
 

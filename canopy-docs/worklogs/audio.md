@@ -149,3 +149,70 @@ DEPENDENCIES ADDED: Explicitly pinned installed `pyyaml==6.0.5`, `tqdm==4.70.2`,
 KNOWN ISSUES / RISKS: Pretrained sigmoid scores saturate on this proxy. Use them as supporting evidence. Several Xeno-canto media responses failed decoding and were bypassed during sampling. Local ONNX inference ran outside Codex's execution sandbox, as in AUD-01. Fixture-backed verification started after the original 21:00 deadline.
 
 TIME SPENT: About 16 minutes by the workspace clock.
+
+## AUD-03, 19 Dec 2026 23:37 IST
+
+TASK: AUD-03 / Align the stage, then the noise gate
+
+BRANCH: audio/noise-gate
+
+STATUS: partial — alignment verified, real fit blocked on BRN-01b and split artifacts
+
+WHAT CHANGED:
+- `canopy/audio/stage.py` embeds all readable observations, loads shared config and schema, uses the new ONNX constructor, and stores its private cache manifest outside the contract log directory.
+- `canopy/audio/probe.py` uses the same Perch ONNX constructor and embedding output.
+- `canopy/audio/fit.py` implements train-only logistic regression, validation metrics and all-window probability writes.
+- `tests/audio/test_noise_split.py` verifies both evaluation splits are embedded, only train rows reach the estimator's fit method, and all windows receive predictions.
+- `requirements-audio.txt` pins the upstream Model Zoo archive and the fit dependencies. Updated `canopy/audio/README.md`.
+
+HOW TO RUN:
+```sh
+uv pip install --python .venv-audio/bin/python -r requirements-audio.txt
+export HF_HOME="$PWD/models_cache/huggingface" HF_HUB_OFFLINE=1
+.venv-audio/bin/python -m canopy.audio.probe data/raw/proxy_audio/ESC-50-master/audio/1-100032-A-0.wav
+.venv-audio/bin/python -m canopy.audio.stage --config configs/proxy_audio.yaml --force
+.venv-audio/bin/python -m canopy.audio.stage --config configs/proxy_audio.yaml
+.venv-audio/bin/python -m canopy.audio.fit --config configs/proxy_audio.yaml
+.venv-audio/bin/python -m pytest tests/test_contract.py
+.venv-audio/bin/python -m pytest tests/audio/
+.venv-audio/bin/python -m canopy.common proxy_audio_v1
+```
+
+OUTPUTS: Updated the local ESC-50 `audio_windows.parquet`, `embeddings/perch.npy` and sidecar with 2,000 rows, plus its stage log. The run used real clips and an existing unassigned observation fixture. The real classifier artifact and noise probabilities are pending.
+
+CHOICES: PyPI 0.14.2 does not expose `Perch2(format="onnx")`. Pin upstream commit `46558928349c53434dcae0024d0b6f55b62258de` (0.14.3 source build) and reuse the classifier-enabled Hugging Face checkpoint. Normalize vectors with `canopy.common.read_embeddings`. Use split roles for labels and config seed for fitting. Validation averages window scores per clip, uses the classifier's 0.5 decision boundary and reports trapezoidal PR-AUC plus clip and group counts. Fixture tests use an estimator spy and do not report synthetic metrics.
+
+RESULTS:
+```text
+provider=CPUExecutionProvider
+sample_rate_hz=32000
+window_seconds=5
+embedding_size=1536
+seconds_per_clip=0.130
+audio: 2000 windows from 2000 observations (0 skipped)
+audio: skipped (2000 cached windows)
+```
+Probe timing covers one real ESC-50 clip after model load. Full ESC-50 rerun covers the unsplit proxy. Real train/val clip and group counts, precision, recall and PR-AUC are unavailable. The fit CLI returned `FileNotFoundError: missing input: artifacts/proxy_audio_v1/splits.parquet`. BRN-01b was absent from `origin/main` after the final fetch, so no real fit was attempted on a substitute split.
+
+TESTS:
+```text
+pytest tests/test_contract.py: 30 passed, 27 warnings in 1.57s
+pytest tests/audio/: 8 passed, 2 warnings in 1.42s
+artifacts/proxy_audio_v1: contract OK
+uv pip check: Checked 121 packages in 8ms; All installed packages are compatible
+```
+Two early combined runs returned `3 failed, 35 passed` and `1 failed, 37 passed`. The first caught the cache being treated as a stage log (`logs/audio_cache.json: missing keys ['finished', 'n_in', 'seconds', 'started']`) and a fixture call reaching a missing log directory. Shared JSON writes and relocation of the manifest resolved both. The second caught `audio_windows.noise_prob: NaN or infinity; missing values must be null` in the embedding fixture; Arrow row reads preserved its nulls. The first installation attempt failed with `fatal: early EOF` during Git fetch. The first archive URL then failed uv's file-extension check. The commit-addressed GitHub URL ending in `.tar.gz` installed successfully. Pandas timezone deprecation and sandboxed Arrow CPU-information warnings were nonfatal.
+
+NOT TESTED: Real classifier training, model artifact on real data, real all-split probabilities and validation metrics. Integration with BRN-01b is pending.
+
+REVIEW FIRST: `_labelled`, `_fit_train` and `run` in `canopy/audio/fit.py`.
+
+DOCS UPDATED: `canopy/audio/README.md` and new fit entry-point docstrings.
+
+CONTRACT: Audio output passed the shared validator, and fixture tests verified feature and fit split boundaries. Real fit acceptance remains blocked.
+
+DEPENDENCIES ADDED: Pinned Model Zoo 0.14.3 source archive at the commit above, `joblib==1.6.0`, `scikit-learn==1.9.1`.
+
+KNOWN ISSUES / RISKS: The pinned ONNX API is from an upstream commit ahead of the latest published release. Proxy metrics require a real grouped split after BRN-01b merges.
+
+TIME SPENT: About 7 minutes by the workspace clock.
