@@ -39,3 +39,45 @@ CONTRACT: compliant with v1.3 §4 and §7.3; contract suite passes.
 DEPENDENCIES ADDED: none.
 KNOWN ISSUES / RISKS: An explicit holdout configuration whose species share a group falls back to automatic non-conflicting selection and warns; a future config validator could reject that ambiguity earlier.
 TIME SPENT: 47 minutes
+
+## BRN-01c, 20 Dec 2026 IST
+
+TASK: BRN-01c / last split fixes
+BRANCH: brain/split
+STATUS: done
+WHAT CHANGED: `canopy/split/splitter.py` excludes holdout companions, counts the newly excluded rows, and assigns whole groups using quotas per known species and noise modality. `canopy/split/stage.py` accepts `--limit` and uses the complete ingest artifact. `tests/split/test_brn01c.py` covers each review item, including writing and validating mixed-group artifacts.
+HOW TO RUN: `.venv-core/bin/python -m scripts.data.make_smoke` followed by `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --stages ingest,profile,split`.
+OUTPUTS: Smoke `splits.parquet` and `configs/splits/smoke_splits.csv` (32 rows each), `splits_summary.json`, and `logs/split.json`.
+CHOICES: Round quotas by largest remainder and aim for coverage of nonzero fractions where groups permit. Reserve rare known-label groups first and preserve existing assignments when another label or modality shares the group.
+RESULTS: The smoke builder reported `metadata_rows: 32`, with 16 audio and 16 image files, and `PASS: real media, provenance, sessions, noise, empty, unreadable, duplicate, missing metadata`. The split summary reported 31 groups and 0 newly excluded holdout companions. Each modality contributed 1 noise row to each of train, val, and test.
+TESTS: Before the fix, `.venv-core/bin/python -m pytest tests/split/test_brn01c.py -q --tb=short` produced `4 failed, 2 warnings in 0.99s`. Pytest reported:
+
+```text
+canopy.common.validate.ContractError: splits: holdout splits contain rows that are not held-out species
+E     {'val': 1} != {'val': 4}
+E     {'train': 18} != {'train': 12}
+E     {'test': 1} != {'test': 4}
+E   AssertionError: assert {'train', 'val'} == {'test', 'train', 'val'}
+E   SystemExit: split does not accept --limit because it can invalidate group boundaries
+```
+
+After the fix, `.venv-core/bin/python -m pytest -p no:cacheprovider tests/split tests/test_contract.py -q` reported `45 passed in 2.78s`. The first two smoke build attempts stopped at `ModuleNotFoundError: No module named 'PIL'` and `ModuleNotFoundError: No module named 'soundfile'`. Installing the existing pinned `requirements-core.txt` resolved both imports.
+
+The smoke pipeline reported:
+
+```text
+[ingest] in=32 out=32 warnings=2 0.107s
+[profile] in=32 out=2 warnings=0 0.038s
+[split] in=32 out=32 warnings=0 0.06s
+All requested stages finished; artifacts match the contract.
+```
+
+Ingest warned about one exact duplicate and one unreadable file, both declared by the smoke builder. A validator call with the wrong dataset ID returned `no artifacts at artifacts/smoke_v1`. The corrected `.venv-core/bin/python -m canopy.common smoke` reported `artifacts/smoke: contract OK`. The same pytest command then reported `46 passed in 2.26s` with smoke included.
+
+NOT TESTED: Model training and model quality.
+REVIEW FIRST: Holdout masks and shared-group quota assignment in `canopy/split/splitter.py`.
+DOCS UPDATED: `canopy/split/README.md`.
+CONTRACT: Split tests and contract suite pass.
+DEPENDENCIES ADDED: None. Installed existing core requirements locally.
+KNOWN ISSUES / RISKS: Shared groups can constrain coverage and prevent exact per-stratum fractions.
+TIME SPENT: Not tracked.
