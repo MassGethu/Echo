@@ -7,7 +7,7 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 **Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
 **Current tag on main:** none
 **Smoke on main:** set merged; ingest, profile and split pass. Full run waits for the model stages
-**Last updated:** 20 Dec 03:20 IST by manager
+**Last updated:** 20 Dec 03:42 IST by manager
 
 ## Roles
 
@@ -31,7 +31,7 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Done: INT-04 up to the decision. Photos and recordings can be uploaded, the real models run, and the page shows what they found. The smoke pipeline ran with both real models up to `predict`
 - Waiting: the verdict itself needs `decide_upload` (BRN-03, CONTRACT §8). Until then uploads say "No decision yet"
 - Current: INT-05 app. The other pages work on made-up sample decisions; not yet seen with real ones
-- To review: `brain/calibration` (draft), `data/ecology`
+- To review: `data/nilgiris`, `data/ecology`
 
 ## Data
 - Done: DAT-01 smoke set (merged)
@@ -52,9 +52,9 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 ## Brain
 - Done: BRN-01 split stage with all fixes (BRN-01c merged). Splits may now be used for training
 - Done: BRN-02 probes and predict (merged through PR 9), tested on fixtures only
-- Returned: PR 10 (`brain/calibration`), lower the temperature bound to 0.1; see `tasks/brain.md`
-- Current: that fix, then BRN-03 gates and thresholds
-- Next: BRN-04
+- Done: temperature floor (merged through PR 10)
+- Current: BRN-03 gates, thresholds, fuse stub and `decide_upload`. **Upload to verdict waits on this, gate Sun 23:00**
+- Next: BRN-04 clusters and cases, BRN-05 evaluation
 
 ## Fog challenge (parked; paste verbatim if it arrives)
 
