@@ -9,14 +9,27 @@ from statistics import median
 from time import perf_counter
 
 _DETECTORS = {
-    "MDV6-apa-rtdetr-c": ("MegaDetectorV6Apache", "Apache-2.0", ("MDV6-apa-rtdetr-c.pth",)),
+    "MDV6-apa-rtdetr-c": (
+        "MegaDetectorV6Apache", "Apache-2.0",
+        ("MDV6-apa-rtdetr-c.pth", "ResNet18_vd_pretrained_from_paddle.pth"),
+    ),
     "MDV6-mit-yolov9-c": ("MegaDetectorV6MIT", "MIT", ("MDV6-mit-yolov9-c.ckpt", "config_v9s.yaml")),
 }
 _CLASSIFIERS = {
-    "bioclip2": ("hf-hub:imageomics/bioclip-2", "MIT"),
-    "bioclip1": ("hf-hub:imageomics/bioclip", "MIT"),
+    "bioclip2": ("imageomics/bioclip-2", "MIT", "open_clip_model.safetensors"),
+    "bioclip1": ("imageomics/bioclip", "MIT", "open_clip_pytorch_model.bin"),
 }
 _SSL_MODELS = {"dinov2_small": ("facebook/dinov2-small", "Apache-2.0")}
+
+
+def _cached_snapshot(repo_id: str, filenames: tuple[str, ...]) -> Path:
+    from huggingface_hub import try_to_load_from_cache
+
+    paths = [try_to_load_from_cache(repo_id, filename) for filename in filenames]
+    missing = [name for name, path in zip(filenames, paths) if not isinstance(path, str)]
+    if missing:
+        raise FileNotFoundError(f"Missing cached files for {repo_id}: {', '.join(missing)}")
+    return Path(paths[0]).parent
 
 
 def _detector(settings: dict, path: Path, device: str, offline: bool) -> Callable[[], str]:
@@ -48,18 +61,16 @@ def _detector(settings: dict, path: Path, device: str, offline: bool) -> Callabl
 
 
 def _bioclip(settings: dict, path: Path, device: str, offline: bool) -> Callable[[], str]:
-    from huggingface_hub import hf_hub_download
+    repo_id, _, checkpoint = _CLASSIFIERS[settings["classifier"]]
+    model_id = f"hf-hub:{repo_id}"
+    if offline:
+        snapshot = _cached_snapshot(repo_id, ("open_clip_config.json", checkpoint))
+        model_id = f"local-dir:{snapshot}"
+
     import open_clip
     from PIL import Image
 
-    model_id, _ = _CLASSIFIERS[settings["classifier"]]
-    if offline:
-        repo_id = model_id.removeprefix("hf-hub:")
-        config_path = hf_hub_download(repo_id, "open_clip_config.json", local_files_only=True)
-        model_id = f"local-dir:{Path(config_path).parent}"
-    model, _, preprocess = open_clip.create_model_and_transforms(
-        model_id, device=device, require_pretrained=True
-    )
+    model, preprocess = open_clip.create_model_from_pretrained(model_id, device=device)
     model.eval()
 
     def run() -> str:
@@ -72,14 +83,20 @@ def _bioclip(settings: dict, path: Path, device: str, offline: bool) -> Callable
 
 
 def _dinov2(settings: dict, path: Path, device: str, offline: bool) -> Callable[[], str]:
+    model_id, _ = _SSL_MODELS[settings["ssl_model"]]
+    model_source = _cached_snapshot(
+        model_id, ("config.json", "preprocessor_config.json", "model.safetensors")
+    ) if offline else model_id
+
     from PIL import Image
     from transformers import AutoImageProcessor, Dinov2Model
 
-    model_id, _ = _SSL_MODELS[settings["ssl_model"]]
     preprocess = AutoImageProcessor.from_pretrained(
-        model_id, use_fast=False, local_files_only=offline
+        model_source, use_fast=False, local_files_only=offline
     )
-    model = Dinov2Model.from_pretrained(model_id, local_files_only=offline).to(device).eval()
+    model = Dinov2Model.from_pretrained(
+        model_source, local_files_only=offline, use_safetensors=True
+    ).to(device).eval()
 
     def run() -> str:
         with Image.open(path) as source:
