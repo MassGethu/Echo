@@ -26,7 +26,7 @@ Run in this order. Seeded (`config.seed`). Output: `splits.parquet`, `configs/sp
    - `holdout_val_species` — used to tune unknown-detection thresholds.
    - `holdout_test_species` — used **only** in final evaluation.
    Prefer mid-frequency species (not the most common, not singletons), spread across taxonomic families where possible. Target ≥ 2 species per set; if there are too few species for disjoint sets, use one shared set split by group and **mark the summary `holdout_mode: shared_species_weaker`**.
-6. **Mixed groups.** A group with any held-out row goes wholly to that held-out split. If one group holds species from both held-out sets, choose a different species pair; never fail and never split the group. Unlabelled rows follow the split of their group if it has labelled rows (role stays `unlabelled`). Ignored rows are always `excluded`.
+6. **Mixed groups.** If a group holds any held-out species, its held-out rows go to that held-out split and all its other rows become `excluded` (role kept), so held-out splits contain only held-out species. Report how many rows this costs. If one group holds species from both held-out sets, choose a different species pair; never fail. Unlabelled rows follow the split of their group if it has labelled `train`, `val` or `test` rows (role stays `unlabelled`). Ignored rows are always `excluded`.
    In `shared_species_weaker` mode, divide the shared species' groups between `holdout_val` and `holdout_test`, so both are non-empty.
 7. **Known species** → `train / val / test` by group with stratification on label (`StratifiedGroupKFold`-style). Species with < 3 groups go entirely to `train` and are flagged.
 8. **Noise** → `train / val / test` by group, same fractions.
@@ -69,6 +69,7 @@ Each experiment writes one entry in `eval.json`. Baselines are mandatory where l
 | E13 | holdout_rotation | 5 seeded choices of held-out species; split, fit and thresholds redone each time, embeddings reused | E1, E2, E3 and E7 metrics as mean, min and max over rotations | the same baselines per rotation |
 | E14 | ablation | validation-chosen full system with one part removed: quality gate, noise gate, distance rule, cluster promotion, artefact check, ecology | change in E3 macro-F1, false acceptance and E9 precision@k | full system |
 | E15 | domain_shift | fit on one source, test on another: camera locations unseen in train; focal recordings → field soundscapes | E1 and E2 metrics, change against in-domain | in-domain result |
+| E16 | unseen_files | test and holdout_test rows with `timestamp` on or after `evaluation.unseen_after`, against older rows | E1 and E2 metrics for both groups, with n per species | older files, which pretrained models may have seen |
 | E12 | runtime | full dataset | seconds per stage, per-file inference latency, peak memory (approx.), time to add a few-shot class | — |
 
 Ground truth for E3:
@@ -102,6 +103,7 @@ Plots go to `artifacts/<ds>/eval/`. The Evaluation Lab page renders only from `e
 ## 7. Reporting rules
 
 - Every metric shown in the app or slides traces to an `eval.json` key. No hand-typed numbers.
+- Pretrained models probably learned from Xeno-canto, iNaturalist and GBIF, so they may have seen our exact older files. Show E16 next to any Nilgiris headline number. Species can still be familiar to the models; only the files are new.
 - Always show `n` and the baseline next to our number, with a 95% interval from a bootstrap over **groups**, not units (1,000 resamples).
 - Report each dataset separately and label it. Never pool datasets into one headline number.
 - Labels made by a model (for example BirdNET detections in SmartWilds) are not ground truth. Report agreement with them, never accuracy.

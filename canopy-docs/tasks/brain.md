@@ -9,7 +9,7 @@ Review of BRN-01: **returned with fixes, not merged.** The structure, determinis
 - Merge `origin/main` first. `canopy/__init__.py` will conflict: keep the version from `main`.
 1. **Ignored labels are not ignored.** The code reads `split.ignore_labels`; the config has `labels.ignore_labels`. On ESC-50-shaped data, 360 human-sound clips became "known" and `crying_baby` was chosen as a held-out species.
 2. **Wrong config keys.** Use `canopy.common.load_config`, with `site_date`, `source_file`, `fractions`, `holdout_val_species`, `holdout_test_species` and the new `holdout_species_per_set`. Today these are silently skipped.
-3. **Crash on mixed sessions.** A session containing species from both held-out sets raises `ValueError`. Choose another pair instead. Camera locations and field recorders always hold several species.
+3. **Crash on mixed sessions.** A session containing species from both held-out sets raises `ValueError`. Choose another pair instead. Other rows in a held-out group become `excluded`, because the contract check allows only held-out species in held-out splits. Camera locations and field recorders always hold several species.
 4. **No stratification.** Known species must be spread over train, val and test by label. In the same test, one species had no validation clips.
 5. **Shared mode leaves `holdout_test` empty.** Divide its groups between both sets.
 6. Species with fewer than 3 groups go to `train` and are listed in the warnings.
@@ -42,6 +42,6 @@ Review of BRN-01: **returned with fixes, not merged.** The structure, determinis
 - Few-shot: add a class from k = 1, 3, 5 groups; measure recall on other groups, what known accuracy it costs, and whether other unknowns are still refused. Provide `learn_class()` and `unlearn_class()` for the app.
 
 ## BRN-07 Rotations and ablations (Phase C)
-- READ: EVALUATION E13–E15.
-- Five seeded held-out choices, redone from split to evaluation with embeddings reused, each in its own artifact folder. Then the ablation table and domain shift.
+- READ: EVALUATION E13–E16.
+- Five seeded held-out choices, redone from split to evaluation with embeddings reused, each in its own artifact folder. Then the ablation table, domain shift, and unseen files (E16).
 - ACCEPTANCE: mean and range over rotations in `eval.json`; parts that do not help are reported as such.

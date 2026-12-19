@@ -73,10 +73,15 @@ def read_table(cfg: Config, table: str) -> pd.DataFrame:
     return pd.read_parquet(table_path(cfg, table))
 
 
+def write_text(path: str | Path, text: str) -> Path:
+    """Write a UTF-8 text file atomically."""
+    return _replace(Path(path), lambda tmp: tmp.write_text(text, encoding="utf-8"))
+
+
 def write_json(path: str | Path, payload: Any) -> Path:
     """Write JSON atomically. NaN and infinity are rejected, not written."""
     text = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
-    return _replace(Path(path), lambda tmp: tmp.write_text(text, encoding="utf-8"))
+    return write_text(path, text)
 
 
 def read_json(path: str | Path) -> Any:

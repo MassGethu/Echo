@@ -156,6 +156,9 @@ cluster:
   pca_dims: 32
   umap: {n_neighbors: 15, min_dist: 0.1}
 
+evaluation:
+  unseen_after: null                # YYYY-MM-DD; files dated on or after this are reported separately (E16)
+
 priority_weights:
   bio_reliability: 0.20
   dissimilarity: 0.20
@@ -207,13 +210,13 @@ All under `artifacts/<dataset_id>/`. Parquet via pyarrow. Column order not signi
 | rel_path | str \| null | relative to config root |
 | file_sha1 | str \| null | |
 | file_format | str \| null | detected from bytes where possible |
-| readable | bool | decoded successfully |
+| readable | bool | decoded successfully; always true for `table` rows, which have nothing to decode |
 | read_error | str \| null | |
 | duration_s | float \| null | audio |
 | sample_rate | int \| null | audio, native |
 | channels | int \| null | audio |
 | width, height | int \| null | image |
-| timestamp | datetime UTC \| null | |
+| timestamp | datetime UTC \| null | if `timestamp_raw` holds only a date, the hour is not real: do not use it |
 | timestamp_raw | str \| null | |
 | site_id | str \| null | |
 | session_id | str \| null | recorder/camera/deployment |
