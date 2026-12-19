@@ -34,6 +34,9 @@ species counts. The private ledger verifies membership through the same backend
 filters: raw status strings can differ from query vocabulary. Missing/unverified
 IDs or inconsistent snapshots disable public counts and log a train-only fallback.
 Use the own-ledger command above after ingest, before scoring a GBIF dataset.
+The ledger checkpoints every 25 completed IDs and on a handled interruption.
+Rerunning verifies from the same bounded response cache; it never trusts a stale
+ledger as a substitute for cached API evidence. A partial ledger fails closed.
 
 One group/species/month/cell contributes once to train counts. For species s:
 `share = (cell_species + alpha * regional_species/regional_class) / (cell_class + alpha)`.
@@ -52,5 +55,12 @@ These are explicit synthetic functional checks, not biodiversity results.
 Limits: counts are opportunistic records, not abundance or calibrated occurrence
 probabilities. The default grid covers the configured Western Ghats region;
 refresh references for another region. Ecology cannot veto categories: downstream
-fusion owns the contract's bounded `eco_lambda`. No real Nilgiris split/model run
-is claimed while DAT-02 is paused. [GBIF API](https://techdocs.gbif.org/en/openapi/).
+fusion owns the contract's bounded `eco_lambda`. Model inference and ecological calibration are not validated by these counts. [GBIF API](https://techdocs.gbif.org/en/openapi/).
+
+Nilgiris real-data check: 4,563 input observations produced 132,560 eco rows;
+contract check passed. GBIF rate limiting (HTTP 429) blocked the full own-ID
+ledger after single-worker and paused retries: 2,040 / 3,228 IDs verified,
+1,188 still missing. **This run used train-only counts** with one provenance
+warning. No own-record subtraction was applied because public counts were
+disabled entirely. Cache and partial ledger remain local for a later resume;
+this is not acceptance of the public-count path on the full Nilgiris data.

@@ -198,3 +198,39 @@ def test_gbif_membership_uses_backend_not_raw_status_string(tmp_path: Path) -> N
     assert bool(ledger.iloc[0]['membership_verified'])
     assert client.params['occurrenceStatus']=='PRESENT'
     assert client.params['occurrenceID']=='fixture-occurrence'
+
+
+def test_own_ledger_checkpoints_and_resumes_from_response_cache(tmp_path: Path) -> None:
+    """A failed request leaves a fail-closed partial ledger; retry fills all IDs."""
+    from canopy.ecology.counts import own_ledger
+    settings, _, _ = make_inputs(tmp_path)
+    settings['workers'] = 1
+    path = tmp_path/'provenance.parquet'
+    pd.DataFrame({'env_json': [json.dumps({'source':'GBIF','record_id':str(i)})
+                               for i in range(1, 4)]}).to_parquet(path, index=False)
+
+    class FakeClient:
+        def __init__(self):
+            self.settings = settings
+            self.cache = {}
+            self.failed = False
+            self.fetched = []
+        def get(self, endpoint, params=None):
+            if endpoint.endswith('/2') and not self.failed:
+                self.failed = True
+                raise OSError('fixture interrupted request')
+            if endpoint not in self.cache:
+                self.fetched.append(endpoint)
+                # Outside the grid: no membership query is needed.
+                self.cache[endpoint] = ({}, 'https://example.invalid/record', 'sha')
+            return self.cache[endpoint]
+
+    client = FakeClient()
+    with pytest.raises(OSError, match='interrupted'):
+        own_ledger(client, path, [])
+    partial = pd.read_csv(settings['own_ledger'])
+    assert len(partial) < 3
+    assert set(partial['gbif_id'].astype(str)) <= {'1', '3'}
+    assert own_ledger(client, path, []) == 3
+    assert len(pd.read_csv(settings['own_ledger'])) == 3
+    assert client.fetched.count('/occurrence/1') == 1

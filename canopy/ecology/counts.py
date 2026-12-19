@@ -10,7 +10,7 @@ import math
 import subprocess
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -165,9 +165,26 @@ def own_ledger(client: Client, observations: Path, taxa: list[dict]) -> int:
                 'class': record.get('class') if included else None,
                 'species': names.get(str(record.get('speciesKey')), record.get('species')) if included else None,
                 'query_url': url}
-    with ThreadPoolExecutor(max_workers=settings['workers']) as pool:
-        rows = list(tqdm(pool.map(contribution, sorted(identifiers)), total=len(identifiers), desc='Own GBIF exclusions'))
-    write_text(settings['own_ledger'], csv_text(rows, ['gbif_id','membership_verified','included','month','cell_id','class','species','query_url']))
+    # Resume verified contributions from the bounded response cache, never from
+    # a potentially stale ledger. Checkpoint completed rows even on interruption;
+    # the scorer rejects partial ledgers until every input ID is verified.
+    rows = []
+    fields = ['gbif_id','membership_verified','included','month','cell_id','class','species','query_url']
+    pool = ThreadPoolExecutor(max_workers=settings['workers'])
+    futures = []
+    try:
+        futures = [pool.submit(contribution, identifier) for identifier in sorted(identifiers)]
+        for future in tqdm(as_completed(futures), total=len(futures), desc='Own GBIF exclusions'):
+            rows.append(future.result())
+            if len(rows) % 25 == 0:
+                write_text(settings['own_ledger'], csv_text(sorted(rows, key=lambda r: r['gbif_id']), fields))
+    finally:
+        # Do not drain the entire request queue after one exhausted retry or
+        # KeyboardInterrupt: preserve evidence and let a later run resume.
+        for future in futures:
+            future.cancel()
+        pool.shutdown(wait=True, cancel_futures=True)
+        write_text(settings['own_ledger'], csv_text(sorted(rows, key=lambda r: r['gbif_id']), fields))
     return len(rows)
 
 

@@ -2070,3 +2070,22 @@ CONTRACT: compliant
 DEPENDENCIES ADDED: none
 KNOWN ISSUES / RISKS: Rare-species and recent-photo shortages accepted; proxy source/domain limitations still apply.
 TIME SPENT: not measured
+
+TASK: DAT-04 / Nilgiris integration and resumable full-ledger attempt
+BRANCH: data/ecology
+STATUS: blocked
+WHAT CHANGED: Merged origin/main, then data/nilgiris; preserved both worklog histories. Copied Nilgiris observations.parquet and splits.parquet into ignored local artifacts. canopy/ecology/counts.py checkpoints every 25 completed rows and on handled failure; cancels pending futures after exhausted retries/interruption. Existing cache, three retries, 4 MiB response and 64 MiB cache limits retained. Added interruption/cache-resume regression coverage.
+HOW TO RUN: .venv-core/bin/python -m canopy.ecology.counts --own-only --observations artifacts/nilgiris_v1/observations.parquet
+HOW TO RESUME: .venv-core/bin/python -m canopy.ecology.counts --settings data/ecology/own_single_worker.yaml --own-only --observations artifacts/nilgiris_v1/observations.parquet
+HOW TO SCORE: .venv-core/bin/python -m canopy.ecology.stage --config configs/nilgiris.yaml
+OUTPUTS: data/ecology/own_records.csv (ignored) has 2,040 rows, all membership_verified=true and included=true, out of 3,228 provenance IDs; 1,188 remain unverified. artifacts/nilgiris_v1/eco_scores.parquet has 132,560 rows from 4,563 input observations; logs/ecology.json has one warning and 0.489 s runtime.
+CHOICES: Never trust stale ledger rows instead of cached API responses; missing IDs disable public counts. Four-worker attempt encountered HTTP 429, stopped to avoid queued request flooding. Retried with one worker, then after a pause, retaining the same three-retry/byte caps; both exhausted retries with HTTP 429. Stopped further network attempts after these two mitigation attempts per AGENTS. Partial cache/ledger retained for later resume.
+RESULTS: TRAIN-ONLY FALLBACK, not public ecology counts. Applied own-record removals: 0, because all public counts were disabled; 2,040 included records are verified in the partial ledger but are not claimed as subtracted from a live public prior. Exact stage warning: Own GBIF provenance incomplete: public counts disabled; using train groups only.
+TESTS: .venv-core/bin/python -m canopy.common nilgiris_v1 => contract OK. .venv-core/bin/python -m pytest -q --ignore tests/vision => 185 passed in 10.00s before cancellation change, then 185 passed, 2 warnings in 11.03s after it (synthetic corrupt audio PySoundFile/audioread warnings). git diff --check passed. First new-test attempt failed on a concurrent completion-order assumption; corrected the assertion and reran. The initial 185-test run before that correction had 1 failed / 184 passed.
+NOT TESTED: Complete 3,228-ID public-count decontamination on Nilgiris; public-count real-data path remains blocked. No ecology calibration, model inference, category accuracy or final evaluation metrics claimed.
+REVIEW FIRST: counts.own_ledger cancellation/checkpoint behavior, stage provenance fallback, local ledger completeness.
+DOCS UPDATED: canopy/ecology/README.md, data worklog.
+CONTRACT: compliant train-only output; full DAT-04 acceptance blocked on external GBIF rate limits.
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: GBIF HTTP 429 prevents full ledger; public counts intentionally disabled. This branch includes DAT-02 and its PR must merge after DAT-02 PR #12, never before it. No raw data, artifacts, cache or own-ID ledger committed.
+TIME SPENT: not measured
