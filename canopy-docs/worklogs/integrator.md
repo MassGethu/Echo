@@ -49,3 +49,23 @@ KNOWN ISSUES / RISKS: Tuesday deadline unconfirmed; D-025 open; venue network is
 ## Correction, 19 Dec 23:24 IST
 
 D-025 is decided: Django. CONTEXT §4, §5 and §10, CONTRACT §1 to §3 and §8, README, FOG_RUNBOOK and `tasks/integrator.md` updated. Documentation only; no app code exists yet and Django is not installed or pinned yet.
+
+## INT-02 Ingest and profile, 19 Dec 2026 23:50 IST
+
+TASK: INT-02, plus dataset plan update (D-026 to D-028)
+BRANCH: integrator/ingest
+STATUS: done; not yet run on real proxy files
+WHAT CHANGED: `canopy/ingest/` (files, values, tables, labels, linkage, stage, profile), `tests/ingest/`, `write_text` in `canopy/common/io.py`, `requirements-core.txt`
+HOW TO RUN: see `canopy/ingest/README.md`
+OUTPUTS: `observations.parquet`, `profile.json`, `profile.md`, two stage logs
+CHOICES:
+  Image-to-recording linking instead of chaining neighbours: a chain would merge a whole day at a busy camera.
+  Date-only timestamps never link: they would all meet at midnight.
+  Ambiguous file names and shared common names are reported, not guessed.
+RESULTS: generated files in the layout of both proxies, not real data. 2,000 five-second WAVs ingested in 0.4 s; 1,440 JPEGs in 0.6 s. Against `tests/audio/make_observations.py` on the same 2,000 files: same ids and every shared value equal; ours also fills duration, sample rate and channels.
+TESTS: `.venv-core/bin/python -m pytest -q --ignore tests/vision`. The size run found a crash in the profile for datasets without dates; fixed, with a test that failed first.
+NOT TESTED: real ESC-50, Caltech or Xeno-canto files; real MP3, OGG, FLAC, HEIC or M4A files; Windows and Linux
+REVIEW FIRST: `linkage.by_site_time`, `tables.FileIndex.find`, `values.timestamp_parser`
+CONTRACT: 1.3, two notes clarified in §7.1 (table rows are readable; date-only hours are not real)
+DEPENDENCIES ADDED: soundfile==0.14.0, librosa==0.11.0, pillow==13.0.0, openpyxl==3.1.5
+KNOWN ISSUES / RISKS: `tests/audio/make_observations.py` can be retired by Audio once they switch to this stage.

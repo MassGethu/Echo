@@ -6,8 +6,8 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 **Phase:** A, Foundation. Gate: Sun 20 Dec 13:00
 **Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
 **Current tag on main:** none
-**Smoke on main:** not yet run (ingest and pipeline not written)
-**Last updated:** 19 Dec 23:30 IST by manager
+**Smoke on main:** not yet run (ingest works; pipeline not written, no smoke set)
+**Last updated:** 19 Dec 23:50 IST by manager
 
 ## Roles
 
@@ -27,8 +27,9 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 | 19 Dec 23:30 | Shared config, schemas and validator. Audio embedding, reported by Aryan on 2,000 ESC-50 and 215 regional recordings; the manager ran its unit tests, not the model | No vision model has run. Split returned for fixes. No smoke set. No ingest | D-020 to D-025 |
 
 ## Integrator
-- Current: INT-02 ingest and profile
-- Next: INT-03 pipeline and smoke
+- Done: INT-02 ingest and profile
+- Current: INT-03 pipeline and smoke
+- Next: INT-04 inference API and design board
 
 ## Data
 - Current: DAT-01 smoke set
