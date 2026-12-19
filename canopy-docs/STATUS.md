@@ -31,7 +31,7 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Done: INT-04 up to the decision. Photos and recordings can be uploaded, the real models run, and the page shows what they found. The smoke pipeline ran with both real models up to `predict`
 - Waiting: the verdict itself needs `decide_upload` (BRN-03, CONTRACT §8). Until then uploads say "No decision yet"
 - Current: INT-05 app. The other pages work on made-up sample decisions; not yet seen with real ones
-- To review: `data/nilgiris`, `data/ecology`
+- To review: `data/ecology`. PR 12 (`data/nilgiris`) returned: photos without an animal, see `tasks/data.md`
 
 ## Data
 - Done: DAT-01 smoke set (merged)

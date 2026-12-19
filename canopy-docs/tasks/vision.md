@@ -18,6 +18,11 @@ Review of VIS-01: **merged as partial.** The sampler, dataset choice and honest 
 - Apply EXIF rotation before detecting and cropping. Process all splits, including test.
 - ACCEPTANCE: two animals give two units; an empty image gives one `_i-1` unit; a corrupt file is logged and skipped; a second run skips; on 20 images you look at yourself, boxes match the animals. On `val`, report how many empties get a detection and how many animal images get none.
 
+Manager's run on `nilgiris_v1` (20 Dec 04:05, 3,228 photos, 595 s, no failures). **Fix before the full BioCLIP run:**
+- 21,781 boxes at `det_threshold` 0.2, 15,832 of them `animal`; one photo has 211. 4,466 animal boxes overlap a stronger one by more than 0.7 IoU. Remove such duplicates within a photo, across categories, keeping the strongest.
+- No photo came out `empty`, not even those of bare ground. Animal boxes by threshold: 7,059 at 0.3, 4,586 at 0.4, 3,545 at 0.5. Photos that keep an animal box: 3,103 / 2,947 / 2,712 / 2,476. Choose the threshold on `val` by looking at the boxes, and report both missed animals and false boxes. The manager then sets it.
+- 125 photos have only `person` or `vehicle` boxes, yet many clearly show a frog or bird. Gate 2 would call these NOISE. Report how many of the `val` ones really contain an animal.
+
 ## VIS-03 BioCLIP 2 and DINOv2 (Phase B)
 - READ: CONTRACT §6, §7.5; CONTEXT §6–§7.
 - OUTPUTS: `embeddings/bioclip.npy`, `embeddings/dinov2.npy`, sidecars, `pt_top_*`, `taxo_json`.
