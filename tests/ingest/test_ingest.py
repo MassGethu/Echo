@@ -172,6 +172,14 @@ def test_names_in_several_folders_are_never_guessed():
     assert index.find("9.wav") == (None, False)
 
 
+def test_case_colliding_paths_prefer_exact_spelling():
+    index = FileIndex(["audio/Bird.wav", "audio/bird.wav", "audio/Frog.wav"])
+    assert index.find("audio/Bird.wav") == ("audio/Bird.wav", False)
+    assert index.find("bird.wav") == ("audio/bird.wav", False)
+    assert index.find(r"AUDIO\BIRD.WAV") == (None, True)
+    assert index.find("audio/FROG.wav") == ("audio/Frog.wav", False)
+
+
 def linked_tree(run):
     for name in ("r1.wav", "r2.wav"):
         wav(run.root / name, seconds=2, seed=len(name) + int(name[1]))
