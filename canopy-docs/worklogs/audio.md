@@ -290,3 +290,44 @@ CONTRACT: Fixture checks pass. The upstream split violates the held-out role rul
 DEPENDENCIES ADDED: none.
 
 KNOWN ISSUES / RISKS: Real acceptance remains pending until the corrected split reaches main and passes validation.
+
+## AUD-03b / PR 6 review, 20 Dec 2026 02:55 IST
+
+TASK: Handle audio preparation failures and finish real noise-gate validation
+
+BRANCH: audio/review-fixes (PR 6)
+
+STATUS: done
+
+WHAT CHANGED: `canopy/audio/stage.py` records failed observation IDs in the private embedding manifest. `canopy/audio/fit.py` warns for missing windows explained by those failures and rejects unexplained gaps. `tests/audio/test_noise_split.py` exercises a failing `_prepare`, preserves the partial-input regression, and checks both missing-role behaviors for either role.
+
+HOW TO RUN:
+```sh
+.venv-audio/bin/python -m pytest -q tests/audio
+.venv-core/bin/python -m pytest -q --ignore tests/vision
+HF_HOME="$PWD/models_cache/huggingface" HF_HUB_OFFLINE=1 .venv-core/bin/python -m canopy.pipeline.run --config configs/proxy_audio.yaml --available
+.venv-core/bin/python -m canopy.common proxy_audio_v1
+```
+
+OUTPUTS: ESC-50 split has 2,000 observations. Fit wrote local `models/noise_clf_perch.joblib` and populated `noise_prob` for all 2,000 audio windows. The generated split CSV is kept with the local artifacts.
+
+CHOICES: Accept missing observations only when the embedding manifest records their preparation failures. Legacy caches refresh the failure record on their next stage run. Fit metrics cover the known and noise roles in val and use mean probabilities per clip with the existing 0.5 decision boundary.
+
+RESULTS: The pipeline printed the following real ESC-50 counts and metrics:
+```json
+{"train": {"clips": 873, "groups": 645, "known_clips": 196, "noise_clips": 677, "windows": 873}, "val": {"clips": 285, "groups": 216, "known_clips": 60, "noise_clips": 225, "pr_auc": 0.999158381134797, "precision": 0.9739130434782609, "recall": 0.9955555555555555, "windows": 285}}
+```
+
+TESTS: Audio tests returned `14 passed, 8 warnings in 2.80s`. Full tests excluding Vision returned `136 passed in 18.14s`. The first pipeline attempt on the earlier main failed with `ContractError: splits: holdout splits contain rows that are not held-out species`. After merging the updated main with BRN-01c, the same command returned `Available stages finished; artifacts match the contract.` The direct validator returned `artifacts/proxy_audio_v1: contract OK`.
+
+NOT TESTED: Vision model tests and downstream Brain or ecology stages. No results are reported for test or holdout splits.
+
+REVIEW FIRST: `failed_obs_ids` in the stage cache and the missing-window check in `fit.run`.
+
+DOCS UPDATED: This worklog; missing-role behavior remains documented in the Audio README.
+
+CONTRACT: Passed the real proxy artifact check.
+
+DEPENDENCIES ADDED: none.
+
+KNOWN ISSUES / RISKS: These validation results use ESC-50, a proxy dataset.

@@ -29,8 +29,7 @@ class EstimatorSpy:
         return np.full((len(vectors), 2), 0.5)
 
 
-def test_stage_embeds_evaluation_splits(tmp_path, monkeypatch):
-    cfg = make_artifacts(make_config(tmp_path, tmp_path / "artifacts"))
+def _stub_audio_model(cfg, monkeypatch, failed_obs_id=None):
     original = pq.read_table(table_path(cfg, "audio_windows")).to_pylist()
     by_obs = {row["obs_id"]: row for row in original}
     model = SimpleNamespace(
@@ -44,10 +43,18 @@ def test_stage_embeds_evaluation_splits(tmp_path, monkeypatch):
     )
 
     def prepare(row, *args):
+        if row["obs_id"] == failed_obs_id:
+            raise ValueError("fixture decode failure")
         yield by_obs[row["obs_id"]].copy(), None
 
     monkeypatch.setattr(stage, "_load_model", lambda: (model, "fixture"))
     monkeypatch.setattr(stage, "_prepare", prepare)
+    return by_obs
+
+
+def test_stage_embeds_evaluation_splits(tmp_path, monkeypatch):
+    cfg = make_artifacts(make_config(tmp_path, tmp_path / "artifacts"))
+    by_obs = _stub_audio_model(cfg, monkeypatch)
     full_outputs = [
         table_path(cfg, "audio_windows"),
         cfg.artifacts / "embeddings/perch.npy",
@@ -97,6 +104,21 @@ def test_fit_rejects_partial_canonical_embeddings(tmp_path):
 
     with pytest.raises(ValueError, match="missing 1 readable audio observations"):
         fit.run(cfg)
+
+
+def test_fit_skips_recording_that_failed_audio_preparation(tmp_path, monkeypatch, capsys):
+    cfg = make_artifacts(make_config(tmp_path, tmp_path / "artifacts"))
+    failed = read_table(cfg, "audio_windows")["obs_id"].iloc[0]
+    _stub_audio_model(cfg, monkeypatch, failed_obs_id=failed)
+    monkeypatch.setattr(fit, "LogisticRegression", EstimatorSpy)
+    stage._run(cfg, limit=None, force=True)
+
+    fit.run(cfg)
+
+    windows = read_table(cfg, "audio_windows")
+    assert failed not in set(windows["obs_id"])
+    assert windows["noise_prob"].notna().all()
+    assert "Skipping 1 readable audio observation(s) that failed audio preparation." in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("missing_role", ["noise", "known"])

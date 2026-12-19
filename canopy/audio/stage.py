@@ -131,13 +131,18 @@ def _run(config: Config, limit: int | None, force: bool) -> None:
     cache_path = destination / "embeddings/.perch_cache.json"
     log_path = destination / "logs/audio.json"
     warnings = []
+    failed_obs_ids = []
     previous = {}
     cached_windows = defaultdict(list)
     cached_embeddings = None
     if not force and all(path.is_file() for path in (table_path, embedding_path, sidecar_path, cache_path)):
         previous = json.loads(cache_path.read_text())
         if previous["settings"] == cache_settings:
-            if previous["order"] == list(signatures) and previous["signatures"] == signatures:
+            if (
+                "failed_obs_ids" in previous
+                and previous["order"] == list(signatures)
+                and previous["signatures"] == signatures
+            ):
                 write_json(log_path, {
                     "started": started, "finished": utc_now(), "seconds": perf_counter() - clock,
                     "n_in": len(inputs), "n_out": previous["n_out"], "warnings": previous["warnings"],
@@ -176,6 +181,7 @@ def _run(config: Config, limit: int | None, force: bool) -> None:
         try:
             prepared = list(_prepare(row, root, rate, length, hop, model_name))
         except Exception as error:
+            failed_obs_ids.append(obs_id)
             warnings.append(f"{obs_id} ({row['rel_path']}): {type(error).__name__}: {error}")
             continue
         for item in prepared:
@@ -208,6 +214,7 @@ def _run(config: Config, limit: int | None, force: bool) -> None:
     write_json(cache_path, {
         "settings": cache_settings, "revision": revision, "signatures": signatures,
         "order": list(signatures), "n_out": len(windows), "warnings": warnings,
+        "failed_obs_ids": failed_obs_ids,
     })
     write_json(log_path, {
         "started": started, "finished": utc_now(), "seconds": perf_counter() - clock,

@@ -12,7 +12,7 @@ import pyarrow.parquet as pq
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import auc, precision_recall_curve, precision_score, recall_score
 
-from canopy.common import Config, load_config, read_embeddings, read_table, write_table
+from canopy.common import Config, load_config, read_embeddings, read_json, read_table, write_table
 from canopy.common import is_fresh, stage_parser, stage_run, table_path
 
 
@@ -80,10 +80,16 @@ def run(config: Config, force: bool = False) -> None:
             )
             missing = set(readable["obs_id"].to_pylist()) - set(windows["obs_id"])
             if missing:
-                raise ValueError(
-                    f"audio_windows is missing {len(missing)} readable audio observations. "
-                    "Run the full audio stage and check its decode warnings before fitting."
-                )
+                cache_path = embedding_path.parent / ".perch_cache.json"
+                manifest = read_json(cache_path) if cache_path.is_file() else {}
+                failed = set(manifest.get("failed_obs_ids", [])) & set(manifest.get("signatures", {}))
+                unexplained = missing - failed
+                if unexplained:
+                    raise ValueError(
+                        f"audio_windows is missing {len(unexplained)} readable audio observations. "
+                        "Run the full audio stage before fitting."
+                    )
+                log.warn(f"Skipping {len(missing)} readable audio observation(s) that failed audio preparation.")
             train = _labelled(splits, windows, "train")
             val = _labelled(splits, windows, "val")
             roles = {"noise", "known"}
