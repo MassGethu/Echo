@@ -3,6 +3,7 @@
 import joblib
 import numpy as np
 import pandas as pd
+from scipy.special import softmax
 
 from canopy.brain import fit, predict
 from canopy.common import check_dataset, read_embeddings, read_json, read_table, write_embeddings, write_table
@@ -61,3 +62,11 @@ def test_recording_weights_are_equal_per_observation():
     rows = pd.DataFrame({"obs_id": ["short", "long", "long", "long"]})
     totals = rows.assign(weight=fit.recording_weights(rows)).groupby("obs_id").weight.sum()
     assert np.isclose(totals["short"], totals["long"])
+
+
+def test_temperature_stays_bounded_with_perfectly_separable_validation():
+    scores = np.array([[2.0, 0.0], [0.0, 2.0], [3.0, 0.0], [0.0, 3.0]])
+    report = fit.calibrate(scores, np.array([0, 1, 0, 1]), np.ones(4))
+    assert report["temperature"] == report["temperature_min"] == 0.5
+    assert report["temperature_min_reached"] is True
+    assert np.all(softmax(scores / report["temperature"], axis=1).max(axis=1) < 1)

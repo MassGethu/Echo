@@ -11,9 +11,12 @@ from scipy.optimize import minimize_scalar
 from scipy.special import log_softmax, softmax
 from sklearn.linear_model import LogisticRegression
 
-from canopy.common import Config, is_fresh, load_config, stage_parser, stage_run, table_path, write_json
+from canopy.common import Config, is_fresh, load_config, read_json, stage_parser, stage_run, table_path, write_json
 
 from .spaces import Space, discover, normalise
+
+# At most double the raw logit scale when validation favours sharpening.
+MIN_TEMPERATURE = 0.5
 
 
 def known_assignments(config: Config, split: str) -> pd.DataFrame:
@@ -58,16 +61,22 @@ def _ece(probabilities: np.ndarray, target: np.ndarray, weights: np.ndarray) -> 
 
 
 def calibrate(scores: np.ndarray, target: np.ndarray, weights: np.ndarray) -> dict:
-    """Minimise weighted validation NLL and report weighted top-label ECE."""
+    """Minimise validation NLL within the temperature range and report ECE."""
     def nll(log_temperature: float) -> float:
         log_probs = log_softmax(scores / np.exp(log_temperature), axis=1)
         return float(-np.average(log_probs[np.arange(len(target)), target], weights=weights))
 
-    result = minimize_scalar(nll, bounds=(-5, 5), method="bounded")
-    optimum = float(result.x) if result.success and result.fun < nll(0) else 0.0
-    temperature = float(np.exp(optimum))
+    lower = float(np.log(MIN_TEMPERATURE))
+    result = minimize_scalar(nll, bounds=(lower, 5), method="bounded")
+    candidates = [0.0, lower]
+    if result.success:
+        candidates.append(float(result.x))
+    optimum = min(candidates, key=nll)
+    at_floor = optimum == lower
+    temperature = MIN_TEMPERATURE if at_floor else float(np.exp(optimum))
     return {
         "temperature": temperature, "fitted_on": "val", "ece_bins": 10,
+        "temperature_min": MIN_TEMPERATURE, "temperature_min_reached": at_floor,
         "ece_before": _ece(softmax(scores, axis=1), target, weights),
         "ece_after": _ece(softmax(scores / temperature, axis=1), target, weights),
         "nll_before": nll(0), "nll_after": nll(optimum),
@@ -101,7 +110,11 @@ def run(config: Config, force: bool = False) -> None:
         for space in spaces:
             paths = model_paths(config, space.name)
             if not force and is_fresh(paths.values(), [*inputs, space.table, space.path, space.path.with_suffix(".json")]):
-                continue
+                cached = read_json(paths["temperature"])
+                if cached.get("temperature_min") == MIN_TEMPERATURE:
+                    if cached.get("temperature_min_reached"):
+                        log.warn(f"{space.name}: cached fit reached temperature floor {MIN_TEMPERATURE}")
+                    continue
             train = _labelled(config, space, train_assignments)
             if train.label.nunique() < 2:
                 log.warn(f"{space.name}: need at least two embedded train-known classes")
@@ -122,11 +135,14 @@ def run(config: Config, force: bool = False) -> None:
             eligible = val[val.label.isin(classes)]
             if eligible.empty:
                 log.warn(f"{space.name}: no validation units for fitted classes; using temperature 1")
-                report = {"temperature": 1.0, "fitted_on": None, "ece_before": None, "ece_after": None}
+                report = {"temperature": 1.0, "fitted_on": None, "ece_before": None, "ece_after": None,
+                          "temperature_min": MIN_TEMPERATURE, "temperature_min_reached": False}
             else:
                 target = pd.Index(classes).get_indexer(eligible.label)
                 scores = logits(probe, space.vectors(eligible.row.to_numpy()))
                 report = calibrate(scores, target, recording_weights(eligible))
+                if report["temperature_min_reached"]:
+                    log.warn(f"{space.name}: validation calibration reached temperature floor {MIN_TEMPERATURE}")
             report.update(n_val=len(eligible), n_val_observations=int(eligible.obs_id.nunique()),
                           n_val_unseen_class=len(val) - len(eligible), n_train=len(train))
             print(f"{space.name}: {report}")

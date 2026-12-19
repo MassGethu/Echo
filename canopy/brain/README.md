@@ -5,6 +5,12 @@ and reads only the referenced embedding rows. Each observation has equal total
 weight in its space. Logistic regression fits on train. Scalar temperature
 scaling minimises known-validation negative log likelihood and reports weighted
 top-label calibration error before and after using ten equal-width bins.
+The search uses a temperature floor of 0.5, which caps sharpening at twice
+the original logit scale. The floor is a fixed guardrail against the
+degenerate optimum on perfectly separable validation data. A fit that
+reaches it logs a warning and records `temperature_min` and
+`temperature_min_reached` in its report. Re-running fit refreshes reports
+written before the floor was introduced.
 
 ```bash
 python -m tests.fixtures.make_artifacts
