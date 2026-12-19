@@ -21,7 +21,7 @@
 {% elif unit.unit_type == 'audio' %}
 <figure class="strip" id="strip" data-clip="{% url 'clip' data.id unit.unit_id %}" data-span="{{ span_start|stringformat:'.3f' }} {{ span_end|stringformat:'.3f' }}" data-from="{{ unit.start_s|stringformat:'.3f' }}">
   <div class="paper">
-    <i class="marker {{ unit.category|default:'' }}" style="left:{{ window.left|stringformat:'.3f' }}%;width:{{ window.width|stringformat:'.3f' }}%"></i>
+    {% if window.width < 99 %}<i class="marker {{ unit.category|default:'' }}" style="left:{{ window.left|stringformat:'.3f' }}%;width:{{ window.width|stringformat:'.3f' }}%"></i>{% endif %}
     <img src="{% url 'strip' data.id unit.unit_id %}" alt="Spectrogram of the recording. The marked stretch is the one being judged.">
     {% for m in marks %}<a class="tab {{ m.category|default:'' }}" style="left:{{ m.left|stringformat:'.3f' }}%;width:{{ m.width|stringformat:'.3f' }}%" href="{% url 'unit' data.id m.unit_id %}{% if wanted %}?show={{ wanted }}{% endif %}" aria-label="Sound at {{ m.start_s|floatformat:1 }} seconds"{% if m.unit_id == unit.unit_id %} aria-current="true"{% endif %}></a>{% endfor %}
     <i class="playhead" hidden></i>
@@ -47,7 +47,7 @@
     <dl>{% if unit.guesses.detected %}<dt>Found in the photo</dt><dd>{% if unit.guesses.detected == 'empty' %}nothing{% else %}{{ unit.guesses.detected }}, score {{ unit.guesses.detection|floatformat:2 }}{% endif %}</dd>{% endif %}
     {% if unit.unit_type == 'audio' %}<dt>Chance it is noise</dt><dd>{% if unit.guesses.noise is None %}not measured{% else %}{{ unit.guesses.noise|floatformat:2 }}{% endif %}</dd>{% endif %}
     <dt>Quality</dt><dd>{{ unit.quality|floatformat:2 }}</dd>
-    {% for g in unit.guesses.names %}<dt>{% if forloop.first %}Model's first guesses{% endif %}</dt><dd>{{ g.name }}, {{ g.score|floatformat:2 }}</dd>{% endfor %}</dl>
+    {% for g in unit.guesses.names %}<dt>{% if forloop.first %}Model's first guesses{% endif %}</dt><dd>{{ g.name }}{% if unit.unit_type == 'image' %}, {{ g.score|floatformat:2 }}{% endif %}</dd>{% endfor %}</dl>
     {% if unit.guesses.names %}<p class="quiet">Raw guesses from a ready-made model, not our decision.</p>{% endif %}
   </section>
   <section>

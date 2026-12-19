@@ -28,10 +28,10 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 
 ## Integrator
 - Done: INT-02 ingest and profile; INT-03 pipeline (full smoke run waits for split and model stages); design board (D-032)
-- Done: INT-04 up to the decision. A photo can be uploaded, the real detector runs, and the page shows what it found
-- Waiting: the verdict itself needs `decide_upload` (BRN-03, CONTRACT §8). Recordings need `.venv-audio` on the demo laptop
+- Done: INT-04 up to the decision. Photos and recordings can be uploaded, the real models run, and the page shows what they found. The smoke pipeline ran with both real models up to `predict`
+- Waiting: the verdict itself needs `decide_upload` (BRN-03, CONTRACT §8). Until then uploads say "No decision yet"
 - Current: INT-05 app. The other pages work on made-up sample decisions; not yet seen with real ones
-- To review: `brain/calibration` (draft), `data/ecology`, `audio/ci`
+- To review: `brain/calibration` (draft), `data/ecology`
 
 ## Data
 - Done: DAT-01 smoke set (merged)
@@ -39,9 +39,9 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Next: DAT-03 linked and field data
 
 ## Audio
-- Done: AUD-01, AUD-02, AUD-03, AUD-03b (merged, PR 6)
-- In review: GitHub Actions (`audio/ci`), under the rules in D-033
-- Next: AUD-04 regional and field audio
+- Done: AUD-01, AUD-02, AUD-03, AUD-03b (merged through PR 6) and GitHub Actions (PR 8). 215 regional recordings published and checked
+- Current: AUD-04 regional and field audio
+- Next: AUD-05
 
 ## Vision
 - Done: 1,200 Caltech images, 240 of them empty

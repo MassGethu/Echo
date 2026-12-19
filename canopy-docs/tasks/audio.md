@@ -24,12 +24,14 @@ Review of PR 6 (20 Dec 01:15): **returned, not merged.** The file-matching fix, 
 2. The two missing-role cases above are still not done.
 - ACCEPTANCE: a test where `_prepare` raises for one recording and `fit.run` still finishes; the existing partial-input test still passes.
 
-Merged 20 Dec 03:20: both points are fixed; tests and smoke pass.
+Second review of PR 6: **merged.** A failed decode is now a warning, an unexplained gap still stops the run, and each missing-role case has a test. The ESC-50 `val` numbers (precision 0.974, recall 0.996, PR-AUC 0.999 on 285 clips) are reported by Aryan; the manager has not re-run them. Start AUD-04.
 
 ## GitHub Actions (D-033)
 - The repository and its Actions logs are public. Keys only as repository secrets, never printed. `permissions: contents: read`, triggers `push` and `pull_request`, never `pull_request_target`.
 - The test job: Python 3.11, `requirements-core.txt`, `python -m pytest -q --ignore tests/vision`, then the smoke run with `--available`. No model downloads in this job.
 - No job commits to a branch, and no recordings or weights are committed or uploaded where the public can fetch them.
+
+Review of PR 8: **merged.** It follows every rule above. The smoke step uses generated audio only, so it does not cover images or any model.
 
 ## AUD-04 Regional and field audio (Phase B)
 - INPUTS: your 215 Xeno-canto clips; `configs/nilgiris.yaml` from DAT-02; `configs/soundscape.yaml` from DAT-03.

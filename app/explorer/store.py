@@ -119,7 +119,7 @@ class Dataset:
         row = records(table[table["unit_id"] == unit["unit_id"]])[0]
         names = zip(row["pt_top_labels"], row["pt_top_scores"]) if row["pt_top_labels"] is not None else []
         return {"noise": row.get("noise_prob"), "detected": row.get("det_category"), "detection": row.get("det_conf"),
-                "names": [{"name": n, "score": s} for n, s in names][:3]}
+                "names": [{"name": n.replace("_", " "), "score": s} for n, s in names][:3]}
 
     def nearest(self, unit_id: str, space: str | None) -> list[str]:
         """The closest labelled examples the decision was compared with."""
