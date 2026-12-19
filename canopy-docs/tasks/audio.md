@@ -1,42 +1,31 @@
-# Audio tasks
+# Audio tasks (Aryan)
 
 Owns: `canopy/audio`, audio scripts in `scripts/`, `tests/audio/`, `configs/proxy_audio.yaml`, `requirements-audio.txt`.
 
-## Starting prompt
-```
-You are the Audio agent for Canopy. Read AGENTS.md, CONTEXT.md, CONTRACT.md, DATA.md, STATUS.md, your module's rows in REFERENCES.md, and tasks/audio.md.
-Do AUD-01 only, on branch audio/setup, and finish by 19:15 IST. Start the ESC-50 download first and let it run while you set up the environment.
-Edit only what the Audio role owns. Read sample rate, window length and embedding size from the loaded model; never hard-code them.
-If Perch 2.0 is not producing embeddings on this laptop after 30 minutes, stop and propose the BirdNET fallback.
-Run the acceptance commands, commit in small steps under my git identity with no AI co-author trailers, and document the work as AGENTS.md section 7 requires: append the report to canopy-docs/worklogs/audio.md and update the module README. Undocumented work will not be reviewed. Then wait for me to say "AUD-02".
-```
+Review of AUD-01 and AUD-02: **merged.** Batching, caching and attribution are solid. One change is required first, below.
 
-## AUD-01 Environment, model and data (60 min, due 19:15)
-- READ: CONTEXT §6, CONTRACT §2 and §4, DATA §2.
-- OUTPUTS: `.venv-audio` on Python 3.11 (`uv venv --python 3.11 .venv-audio`), pinned `requirements-audio.txt`, an ESC-50 download script, `configs/proxy_audio.yaml`, smoke audio clips per DATA §2.4.
-- Load the model with `bioacoustics_model_zoo` (`bmz.Perch2()`), using ONNX Runtime on CPU; try TensorFlow only if that fails. `opensoundscape` does not support Python 3.11.0 exactly, so use a later 3.11 patch.
-- Map ESC-50 `src_file` to `session_id`, so clips from one recording stay in one split.
-- Send the smoke clips to the Integrator as a zip.
-- Request a Xeno-canto API key now if one is needed. Keep it in `.env`, never in git.
-- ACCEPTANCE: a script embeds one real clip on CPU and prints the model's sample rate, window length, embedding size and time per clip.
-- FALLBACK: BirdNET through the same library (`bmz.BirdNET_V3()`). ESC-50 alone if Xeno-canto access is slow.
+## AUD-03 Align the stage, then the noise gate (Phase A)
+- READ: CONTRACT §3 (new rules), §7.4, §7.6; EVALUATION §3; CONTEXT §7 gate 2.
+- **Fix first:** `stage.py` drops `test` and `holdout_test` recordings when `splits.parquet` exists. Evaluation would then have no audio to test on. Embed every readable recording in every split. The old wording of the rule was unclear; that was our fault.
+- Also: read the config with `canopy.common.load_config`; replace the deprecated `Perch2ONNX()` with `Perch2(format="onnx")`.
+- Noise gate: `canopy/audio/fit.py` fits logistic regression on `train` (noise vs known wildlife) and writes `models/noise_clf_perch.joblib`. `noise_prob` is filled for all windows.
+- ACCEPTANCE: a test proves test-split rows are embedded and that `fit` never receives them; full ESC-50 rerun; precision, recall and PR-AUC on `val` with clip and group counts; contract check passes.
 
-## AUD-02 Windows, embeddings and quality (105 min, due 21:00)
-- READ: CONTRACT §5–§6, §7.4; CONTEXT §7 gate 1.
-- INPUTS: `observations.parquet`; use a fixture until INT-02 merges.
-- OUTPUTS: `audio_windows.parquet`, `embeddings/perch.npy` with its `.json` sidecar.
-- ACCEPTANCE: `python -m canopy.audio.stage --config configs/proxy_audio.yaml --limit 20` works; a second run skips; a corrupt file is logged and skipped; contract test passes.
-- Then start the full ESC-50 embedding run in the background, and add the Xeno-canto subset (10–15 species) when it is available.
+## AUD-04 Regional and field audio (Phase B)
+- INPUTS: your 215 Xeno-canto clips; `configs/nilgiris.yaml` from DAT-02; `configs/soundscape.yaml` from DAT-03.
+- Regional: extend to the shared species list in `configs/reference/nilgiris_species.csv`, about 40 recordings per species where they exist, frogs included. Hand clips and metadata to Data, who owns the combined config.
+- Field: embed an 8–10 hour sample of the Kenya soundscapes, chosen by recording, not by what scores well. Run it overnight.
+- Check whether focal recordings carry the recordist's voice or long silence; report how many windows are near-silent and what `quality` gives them.
+- ACCEPTANCE: both sets embedded; seconds per audio minute reported; a second run skips.
 
-## AUD-03 Noise classifier (75 min, due 22:15)
-- READ: CONTEXT §7 gate 2, CONTRACT §7.6, EVALUATION §3.
-- INPUTS: `splits.parquet`, embeddings.
-- OUTPUTS: `canopy/audio/fit.py`, `models/noise_clf_perch.joblib`, and `noise_prob` filled in `audio_windows.parquet`.
-- ACCEPTANCE: fits on `train` only; prints precision and recall on `val` with n. Never reads `test` or `holdout_test`.
-
-## AUD-04 Noise-invariant SSL head (90 min, due 00:15, P1)
-- READ: CONTEXT §6 (Audio SSL), EVALUATION E6.
+## AUD-05 Noise-invariant SSL head (Phase B into C)
+- READ: CONTEXT §6, EVALUATION E6.
+- Positives: one clip mixed with two different real noise recordings. Use only `train` and `unlabelled` clips, with `train` noise. Cache re-embedded mixes and cap the count.
 - OUTPUTS: `models/ssl_head.pt` and `.json`, `embeddings/audio_ssl.npy`, `ssl_emb_row`.
-- Positives are the same clip mixed with two different real noise recordings, from training-allowed splits only. Mixed clips must be re-embedded, so cache them and cap the count.
-- ACCEPTANCE: training loss falls; noisy-vs-clean cosine on `val` reported against frozen embeddings, including if it is worse.
-- FALLBACK: cut it, keep frozen embeddings and disclose that.
+- ACCEPTANCE: compare with frozen Perch on `val`: noisy-vs-clean cosine, kNN accuracy and clustering score. Keep it only if it helps on `val`; report it either way. Higher cosine alone is not success, since a collapsed head also gives that.
+
+## AUD-06 Noise and overlap tests (Phase C)
+- READ: EVALUATION E4, E11.
+- OUTPUTS: seeded builders for noise mixes at 20, 10, 5, 0 and −5 dB and for two-species overlaps, using only clips and noise of the requested split. Brain calls them from `evaluate`.
+- On the Kenya set, use real overlapping annotations as well as synthetic mixes.
+- ACCEPTANCE: measured SNR is within 0.5 dB of the target; a test proves no clip or noise crosses splits.

@@ -1,6 +1,6 @@
 # CONTRACT.md — Interfaces, Schemas, Layout
 
-**Contract version: 1.1** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+**Contract version: 1.3** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
 
 Everything here is binding. If code and this file disagree, the code is wrong.
 
@@ -20,6 +20,7 @@ Everything here is binding. If code and this file disagree, the code is wrong.
 │   ├── smoke.yaml               # tiny dataset, must run end-to-end in < 5 min
 │   ├── proxy_audio.yaml         # public audio proxy
 │   ├── proxy_image.yaml         # public image proxy
+│   ├── nilgiris.yaml  smartwilds.yaml  soundscape.yaml   # regional, linked, field audio   [Data]
 │   ├── organiser.yaml           # written at the Fog
 │   └── splits/<dataset_id>_splits.csv   # committed split assignment (small)
 ├── canopy/                      # python package
@@ -29,17 +30,17 @@ Everything here is binding. If code and this file disagree, the code is wrong.
 │   ├── audio/       # windowing, Perch/BirdNET embeddings, quality, noise clf, SSL head   [Audio]
 │   ├── vision/      # MegaDetector, crops, BioCLIP, DINOv2, quality, taxonomic zero-shot   [Vision]
 │   ├── brain/       # probes, calibration, distances, gates, fusion, clustering, priority, fewshot   [Brain]
-│   ├── ecology/     # ecological prior, plausibility, biodiversity stats   [Integrator]
+│   ├── ecology/     # ecological prior, plausibility, biodiversity stats   [Data]
 │   ├── evaluation/  # experiments, metrics, baselines, eval.json   [Brain]
 │   └── pipeline/    # run.py stage orchestrator   [Integrator]
-├── app/             # Streamlit dashboard   [Integrator]
-├── scripts/         # dataset download / sampling scripts   [owner of the modality]
+├── app/             # Django dashboard: manage.py, templates/, static/   [Integrator]
+├── scripts/         # modality scripts [owner of the modality]; scripts/data/ [Data]
 ├── tests/           # pytest; fast tests only
 ├── data/            # GITIGNORED — raw and interim data
 └── artifacts/       # GITIGNORED — all pipeline outputs, per dataset_id
 ```
 
-Roles (`[Integrator]`, `[Audio]`, `[Vision]`, `[Brain]`) are owners of folders. The manager maps people to roles in `STATUS.md`. **An agent edits only folders owned by its role**, plus `tests/<its_module>/` and `canopy-docs/worklogs/<role>.md`. `canopy/common/` changes go through the Integrator.
+Roles (`[Integrator]`, `[Data]`, `[Audio]`, `[Vision]`, `[Brain]`) are owners of folders. The manager maps people to roles in `STATUS.md`. **An agent edits only folders owned by its role**, plus `tests/<its_module>/` and `canopy-docs/worklogs/<role>.md`. `canopy/common/` changes go through the Integrator.
 
 ---
 
@@ -48,7 +49,7 @@ Roles (`[Integrator]`, `[Audio]`, `[Vision]`, `[Brain]`) are owners of folders. 
 - Python **3.11**. Each modality may use its own venv if TensorFlow and PyTorch conflict:
   - `.venv-audio` (opensoundscape + bioacoustics-model-zoo with ONNX Runtime or TensorFlow, librosa, soundfile, scikit-learn, pandas, pyarrow)
   - `.venv-vision` (torch, torchvision, PytorchWildlife, open_clip_torch, transformers/timm for DINOv2, opencv-python, pillow)
-  - `.venv-core` (pandas, pyarrow, numpy, scikit-learn, hdbscan or sklearn.cluster.HDBSCAN, umap-learn, pyyaml, streamlit, plotly, joblib)
+  - `.venv-core` (pandas, pyarrow, numpy, scikit-learn, hdbscan or sklearn.cluster.HDBSCAN, umap-learn, pyyaml, django, joblib)
 - Each venv has a pinned `requirements-<name>.txt` at repo root.
 - Because modules talk only through files, the orchestrator may call stages as subprocesses in different venvs.
 - CPU is the default device. Code must run without a GPU; use GPU/MPS only if available (`device: auto` in config).
@@ -61,15 +62,17 @@ Single entry point:
 
 ```bash
 python -m canopy.pipeline.run --config configs/<name>.yaml \
-       --stages ingest,profile,split,audio,vision,fit,predict,decide,fuse,cluster,evaluate \
+       --stages ingest,profile,split,ecology,audio,vision,fit,predict,decide,fuse,cluster,evaluate \
        [--force] [--limit N]
 ```
 
 - Every stage is **idempotent**: skips if its outputs exist and are newer than its inputs, unless `--force`.
 - Every stage can also run standalone: `python -m canopy.<module>.stage --config <cfg>`.
 - `--limit N` processes at most N observations per modality (for quick tests).
+- Every stage reads its config with `canopy.common.load_config`, never raw YAML, so defaults and key names are the same everywhere. `.venv-audio`, `.venv-vision` and `.venv-core` all need pandas, pyarrow, numpy and pyyaml for this.
+- `audio`, `vision`, `ecology` and `predict` process **every readable observation in every split**, test and held-out included: producing features and predictions is not fitting. Only `evaluate` may compute results from `test` and `holdout_test` (`EVALUATION.md` §3).
 - Each stage writes `artifacts/<dataset_id>/logs/<stage>.json` with `{started, finished, seconds, n_in, n_out, warnings[]}`.
-- Dashboard: `streamlit run app/main.py -- --dataset <dataset_id>`.
+- Dashboard: `python app/manage.py migrate`, then `python app/manage.py runserver`, from `.venv-core`. The dataset is part of the URL: `http://127.0.0.1:8000/<dataset_id>/`.
 
 ---
 
@@ -122,6 +125,7 @@ split:                              # see EVALUATION.md
   holdout_val_species: auto         # list or auto
   holdout_test_species: auto        # list or auto
   holdout_min_units: 20
+  holdout_species_per_set: 2        # species in each of holdout_val and holdout_test
   fractions: {train: 0.6, val: 0.2, test: 0.2}
 
 audio:
@@ -270,6 +274,8 @@ Spectrogram images are **not** stored; app renders on demand from the file + win
 | pt_top_labels, pt_top_scores | list (BioCLIP zero-shot over reference species list) |
 | taxo_json | str: `{"genus": [name, score], "family": [...], "order": [...]}` |
 
+For `empty` units (`det_idx = -1`) there is no detection: `det_conf`, `bbox_*`, `bbox_area_frac`, `crop_path` and both `*_emb_row` are null, `pt_top_*` are empty lists and `taxo_json` is `{}`. `blur_var`, `brightness`, `contrast` and `quality` describe the whole image.
+
 ### 7.6 `models/` — Brain (+ Audio for noise/SSL)
 `noise_clf_<space>.joblib`, `probe_<space>.joblib`, `temperature_<space>.json`, `prototypes_<space>.npy` + `.json` (class order), `knn_index_<space>.npy` (train row ids), `ssl_head.pt` (+ `ssl_head.json` with training stats), `thresholds.json`:
 
@@ -299,7 +305,7 @@ Spectrogram images are **not** stored; app renders on demand from the file + win
 | eco_flag | str `consistent` \| `unexpected` \| `no_data` |
 | reason | str (template-generated) |
 
-### 7.9 `fused.parquet` — Brain (fuse) / Integrator (ecology prior)
+### 7.9 `fused.parquet` — Brain (fuse)
 `fusion_group_id, branch (linked|ecological|single), member_unit_ids (list), modalities (list), fused_category, fused_species (list), fused_confidence, weights_json, conflict (bool), conflict_resolution (str|null), reason`.
 
 ### 7.10 `clusters.parquet` + `cases.json` — Brain (cluster)
@@ -319,11 +325,27 @@ Spectrogram images are **not** stored; app renders on demand from the file + win
 
 ### 7.11 `eval.json` — Brain (evaluate). Schema in `EVALUATION.md` §6.
 
+### 7.12 `eco_scores.parquet` — Data (ecology)
+Runs after `split` and is fitted on `train` known species only. One row per observation and candidate species, for observations that have usable metadata. A missing file or row means `no_data`.
+
+| column | type | notes |
+|---|---|---|
+| obs_id | str | |
+| species | str | known species |
+| log_prior | float | smoothed log P(species \| context) |
+| eco_plausibility | float [0,1] | relative to the best species for that context |
+| n_support | int | training groups behind the estimate |
+| context_json | str | context used, e.g. `{"hour_bin": "dawn", "site_id": "…"}` |
+
+`decide` copies `eco_plausibility` for its species and sets `eco_flag`; `fuse` applies `log_prior` scaled by `fusion.eco_lambda`.
+
 ---
 
 ## 8. Single-file inference API (for upload + judges)
 
 `canopy.pipeline.infer.infer_file(path: str, dataset_id: str) -> dict` returns a dict shaped like one `decisions.parquet` row per unit plus `{"obs": {...}, "units": [...], "fused": {...}}`. Uses fitted models from `artifacts/<dataset_id>/models/`. Must not write to the main artifact tables (writes to `artifacts/<ds>/adhoc/`).
+
+The app runs in `.venv-core`, which has no Perch or PyTorch. `infer_file` therefore sends model work to one long-running worker process in `.venv-audio` and one in `.venv-vision`, so models load once. The app never imports model code.
 
 ---
 

@@ -2,13 +2,13 @@
 
 ## 1. Situation
 
-The organiser dataset is expected **at the Fog (20 Dec 01:30 IST)**. Before that we build and validate on **public proxy data**. Therefore:
+The organiser dataset may still arrive, at an unknown time (D-020). Until then we build and validate on **public proxy data**. Therefore:
 - **No code may assume a specific dataset layout.** All dataset specifics live in `configs/<name>.yaml`.
 - Every learned component (noise classifier, probes, temperature, prototypes, SSL head, thresholds, held-out species) is **re-fitted by one pipeline run**.
 - Proxy metrics are rehearsal numbers. Final claims use organiser data.
 - If organisers share even a sample or column list earlier, write `configs/organiser.yaml` immediately and log it in `DECISIONS.md`.
 
-## 2. Proxy datasets (pre-Fog)
+## 2. Public datasets
 
 Keep proxy data small enough to embed on a laptop in < 1 h per modality. Download scripts live in `scripts/` and write to `data/raw/<dataset_id>/` (gitignored).
 
@@ -35,9 +35,22 @@ Keep proxy data small enough to embed on a laptop in < 1 h per modality. Downloa
 `data/smoke/` — ≤ 20 audio + ≤ 20 images + a small CSV, drawn from the proxies, with at least: 2 known species per modality, 1 held-out species, 2 noise clips, 2 empty images, 1 unreadable file, 1 duplicate file, 1 row with missing metadata. `configs/smoke.yaml` must run end-to-end in < 5 min. This is our regression test.
 
 ### 2.5 Optional linked data: SmartWilds
-Public audio and camera-trap data joined by location and time (`REFERENCES.md` §2). Use a small subset to test linked fusion honestly, only if P0 is on time and bandwidth allows. Not a pre-Fog task by default.
+Public audio and camera-trap data joined by location and time (`REFERENCES.md` §2). Use a small subset to test linked fusion honestly, only if P0 is on time and bandwidth allows. Now planned: DAT-03.
 
-### 2.6 Disclosure
+### 2.6 Datasets for the extended plan (checked online 19 Dec 23:30)
+
+| Dataset id | Source | What we verified | Use | Limits to disclose |
+|---|---|---|---|---|
+| `nilgiris_v1` | [GBIF API](https://api.gbif.org/v1/) photos and records; Xeno-canto audio (AUD-02 script) | No key needed. Box 8–14°N, 74.5–78°E has openly licensed photos of 16,917 mammal, 176,027 bird and 12,626 amphibian records, including *Semnopithecus johnii* (527), *Hemitragus hylocrius* (414) and *Macaca silenus* (398) | Regional species in audio **and** images; taxonomy; the ecological prior | Mostly daytime photos by people, not camera traps. Audio and photos share species, not events: **not linked** |
+| `smartwilds_v1` | Hugging Face `imageomics/thewilds_cameratraps` and `imageomics/thewilds_bioacousticmonitors`; tables in `ABC-Center/smartwilds_metadata` | CC0, camera files downloadable one by one. Recorder TW06-SM03 ran 5 min every hour, 30 Jun–3 Jul 2025, beside a camera site | The only honest test of **linked** fusion | Ohio safari park. Bird labels come from BirdNET and animal labels mostly from a model |
+| `soundscape_v1` | [Zenodo 10943500](https://zenodo.org/records/10943500), western Kenya | CC BY 4.0, 3.3 GB, 32 h, 10,294 expert labels, 176 species | Real field noise, overlapping calls, domain shift | Labels mark call centres and leave out faint calls. Not India |
+| `proxy_image_v1` | Caltech Camera Traps (VIS-01) | 245 images so far | Real camera traps, empties, unseen locations | North American species |
+
+Not used: no public Western Ghats camera-trap image set was found. BirdCLEF 2024 has 8,444 unlabelled Western Ghats soundscapes, but needs a Kaggle account and its licence is unchecked; only Aadarsh can decide to accept its terms.
+
+GBIF records are opportunistic. Observer effort differs by place, month and hour, so compare a species with all records of its class in the same context, never raw counts. Keep the licence and credit of every media file.
+
+### 2.7 Disclosure
 ESC-50, Xeno-canto and LILA audio and images are **not linked** (different sources, places, times). Before the Fog, multimodal fusion is demonstrated only through the ecological-context branch and per-modality evidence. **Never pair unrelated audio and images to fake linkage.** If a linked-fusion demo is needed before organiser data, it must be labelled "synthetic linkage test" and excluded from headline claims.
 
 ## 3. Ingestion rules (`canopy/ingest`)

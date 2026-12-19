@@ -1,1 +1,1 @@
-"""Canopy biodiversity discovery platform."""
+"""Canopy: biodiversity discovery engine."""

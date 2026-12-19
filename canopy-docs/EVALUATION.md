@@ -26,16 +26,19 @@ Run in this order. Seeded (`config.seed`). Output: `splits.parquet`, `configs/sp
    - `holdout_val_species` — used to tune unknown-detection thresholds.
    - `holdout_test_species` — used **only** in final evaluation.
    Prefer mid-frequency species (not the most common, not singletons), spread across taxonomic families where possible. Target ≥ 2 species per set; if there are too few species for disjoint sets, use one shared set split by group and **mark the summary `holdout_mode: shared_species_weaker`**.
-6. **Known species** → `train / val / test` by group with stratification on label (`StratifiedGroupKFold`-style). Species with < 3 groups go entirely to `train` and are flagged.
-7. **Noise** → `train / val / test` by group, same fractions.
-8. **Held-out species** → all their groups to `holdout_val` or `holdout_test` per step 5. They never appear in `train`.
-9. Write `splits_summary.json`: counts per split × role × modality, species lists per split, holdout mode, group key used, warnings.
+6. **Mixed groups.** A group with any held-out row goes wholly to that held-out split. If one group holds species from both held-out sets, choose a different species pair; never fail and never split the group. Unlabelled rows follow the split of their group if it has labelled rows (role stays `unlabelled`). Ignored rows are always `excluded`.
+   In `shared_species_weaker` mode, divide the shared species' groups between `holdout_val` and `holdout_test`, so both are non-empty.
+7. **Known species** → `train / val / test` by group with stratification on label (`StratifiedGroupKFold`-style). Species with < 3 groups go entirely to `train` and are flagged.
+8. **Noise** → `train / val / test` by group, same fractions.
+9. **Held-out species** → all their groups to `holdout_val` or `holdout_test` per step 5. They never appear in `train`.
+10. Write `splits_summary.json`: counts per split × role × modality, species lists per split, holdout mode, group key used, warnings.
 
 ## 3. Leakage rules (hard)
 
 - `fit` uses **train** only (plus `unlabelled` for SSL head and for clustering density).
 - Threshold fitting, temperature scaling, fusion weight selection, priority weight sanity checks use **val + holdout_val** only.
-- **test + holdout_test are read only by `evaluate`.** No parameter, threshold, model choice or prompt wording is changed because of a test number. If we must iterate after seeing test, record it in `DECISIONS.md` and report it.
+- **Embedding and predicting test rows is allowed and required**; fitting, tuning, choosing or reporting on them is not. Feature and predict stages never filter out test rows.
+- **test + holdout_test results are read only by `evaluate`.** No parameter, threshold, model choice or prompt wording is changed because of a test number. If we must iterate after seeing test, record it in `DECISIONS.md` and report it.
 - Pretrained label scores (Perch, BioCLIP) are never used as the open-set decision variable (they may know held-out species).
 - Few-shot support examples come from `holdout_test` groups that are then **excluded** from the few-shot query set.
 - Augmented/synthetic data (noise mixtures, degradations, overlap mixtures) are built only from the split they are evaluated in.
@@ -63,6 +66,9 @@ Each experiment writes one entry in `eval.json`. Baselines are mandatory where l
 | E9 | prioritisation | all test-side cases | precision@k (k=3,5,10) of held-out-species clusters among cases; mean rank | (a) lowest-confidence ranking, (b) random |
 | E10 | fusion (only if linkage exists) | linked test groups | accuracy for audio-only, image-only, fixed-weight fusion, reliability-weighted fusion; with one modality removed; with one modality degraded | audio-only, image-only, fixed weights |
 | E11 | overlap (audio) | test mixtures of two labelled clips from different species | recall of both species, recall of at least one | single-label argmax |
+| E13 | holdout_rotation | 5 seeded choices of held-out species; split, fit and thresholds redone each time, embeddings reused | E1, E2, E3 and E7 metrics as mean, min and max over rotations | the same baselines per rotation |
+| E14 | ablation | validation-chosen full system with one part removed: quality gate, noise gate, distance rule, cluster promotion, artefact check, ecology | change in E3 macro-F1, false acceptance and E9 precision@k | full system |
+| E15 | domain_shift | fit on one source, test on another: camera locations unseen in train; focal recordings → field soundscapes | E1 and E2 metrics, change against in-domain | in-domain result |
 | E12 | runtime | full dataset | seconds per stage, per-file inference latency, peak memory (approx.), time to add a few-shot class | — |
 
 Ground truth for E3:
@@ -96,6 +102,7 @@ Plots go to `artifacts/<ds>/eval/`. The Evaluation Lab page renders only from `e
 ## 7. Reporting rules
 
 - Every metric shown in the app or slides traces to an `eval.json` key. No hand-typed numbers.
-- Always show `n` and the baseline next to our number.
-- Report proxy-data results and organiser-data results separately and label them.
+- Always show `n` and the baseline next to our number, with a 95% interval from a bootstrap over **groups**, not units (1,000 resamples).
+- Report each dataset separately and label it. Never pool datasets into one headline number.
+- Labels made by a model (for example BirdNET detections in SmartWilds) are not ground truth. Report agreement with them, never accuracy.
 - Negative or neutral results (e.g. SSL head does not help) are reported, not hidden.

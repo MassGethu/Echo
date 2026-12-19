@@ -23,6 +23,7 @@ __pycache__/
 *.key
 .DS_Store
 .streamlit/secrets.toml
+*.sqlite3
 
 # keep committed split assignments
 !configs/splits/*.csv

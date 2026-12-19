@@ -1,41 +1,36 @@
-# Vision tasks
+# Vision tasks (Prachi)
 
 Owns: `canopy/vision`, image scripts in `scripts/`, `tests/vision/`, `configs/proxy_image.yaml`, `requirements-vision.txt`.
 
-## Starting prompt
-```
-You are the Vision agent for Canopy. Read AGENTS.md, CONTEXT.md, CONTRACT.md, DATA.md, STATUS.md, your module's rows in REFERENCES.md, and tasks/vision.md.
-Do VIS-01 only, on branch vision/setup, and finish by 19:15 IST. Choose the LILA subset first and start its download while you set up the environment.
-Before choosing a dataset, open its metadata and confirm it has sequence ids, locations and empty images. Sample images; do not download a huge archive.
-Edit only what the Vision role owns. Use the model variants named in the config, with no hard-coded paths, labels or thresholds.
-Run the acceptance commands, commit in small steps under my git identity with no AI co-author trailers, and document the work as AGENTS.md section 7 requires: append the report to canopy-docs/worklogs/vision.md and update the module README. Undocumented work will not be reviewed. Then wait for me to say "VIS-02".
-```
+Review of VIS-01: **merged as partial.** The sampler, dataset choice and honest reporting are good. No model has run yet, and only 245 of 500 images and 2 empty frames arrived, so that comes first.
 
-## VIS-01 Environment, models and data (60 min, due 19:15)
-- READ: CONTEXT §6, CONTRACT §2 and §4, DATA §2.3–§2.4.
-- OUTPUTS: `.venv-vision` on Python 3.11 (`uv venv --python 3.11 .venv-vision`), pinned `requirements-vision.txt`, a LILA sampling script, `configs/proxy_image.yaml`, smoke images per DATA §2.4.
-- Detector: `MDV6-apa-rtdetr-c` through PytorchWildlife (D-014). Record the licence of each model you load.
-- Target 1,000–2,000 images, 10–15 classes plus empties. Map `seq_id` to `session_id` and `location` to `site_id`.
-- Send the smoke images to the Integrator as a zip.
-- ACCEPTANCE: a script runs MegaDetector V6, BioCLIP 2 and DINOv2-small on one real image and prints seconds per image for each.
-- FALLBACK: `MDV6-mit-yolov9-c` if the detector is too slow on CPU; BioCLIP v1 if BioCLIP 2 is too slow. Cut to 500 images if bandwidth is poor.
+## VIS-01b Get the models running (Phase A, urgent)
+- Finish `.venv-vision` and the three weights. Set `UV_HTTP_TIMEOUT=900` and `UV_CONCURRENT_DOWNLOADS=2`, and resume partial downloads. After 45 minutes of failures, tell Aadarsh: someone on a better connection downloads once and shares by AirDrop or USB.
+- Add pandas and pyarrow to `requirements-vision.txt`; `canopy.common` needs them.
+- Run the benchmark and record seconds per image for each model, on CPU and on `mps` if you have an Apple laptop.
+- Then grow the Caltech sample to 1,200 images with 240 empties, in the background.
+- ACCEPTANCE: the benchmark prints three timings; models load with the network off; `load_config` works inside `.venv-vision`.
+- FALLBACK: `MDV6-mit-yolov9-c` for the detector, BioCLIP v1 for BioCLIP 2. Decide from your measured timings.
 
-## VIS-02 Detections, crops and quality (90 min, due 21:00)
-- READ: CONTRACT §5, §7.5; CONTEXT §7 gates 1–2.
-- INPUTS: `observations.parquet`; use a fixture until INT-02 merges.
-- OUTPUTS: `image_dets.parquet`, `crops/`.
-- ACCEPTANCE: two animals give two units; an empty image gives one `_i-1` unit; a corrupt file is logged and skipped; a second run skips; contract test passes.
+## VIS-02 Detections, crops and quality (Phase A)
+- READ: CONTRACT §3, §5, §7.5; CONTEXT §7 gates 1–2.
+- OUTPUTS: `canopy/vision/stage.py`, `image_dets.parquet`, `crops/`.
+- Apply EXIF rotation before detecting and cropping. Process all splits, including test.
+- ACCEPTANCE: two animals give two units; an empty image gives one `_i-1` unit; a corrupt file is logged and skipped; a second run skips; on 20 images you look at yourself, boxes match the animals. On `val`, report how many empties get a detection and how many animal images get none.
 
-## VIS-03 BioCLIP and DINOv2 (90 min, due 22:30)
+## VIS-03 BioCLIP 2 and DINOv2 (Phase B)
 - READ: CONTRACT §6, §7.5; CONTEXT §6–§7.
-- INPUTS: crops; species with role `known` in `splits.parquet`.
 - OUTPUTS: `embeddings/bioclip.npy`, `embeddings/dinov2.npy`, sidecars, `pt_top_*`, `taxo_json`.
-- Zero-shot scores are supporting evidence only, never the open-set decision.
-- ACCEPTANCE: every `*_emb_row` points to a valid row; stage is batched and cached; contract test passes.
-- Start the full proxy run in the background as soon as this works.
+- Pad crops to a square so long animals are not cut off. Zero-shot text uses the species with role `known` only.
+- Caltech labels are common names. Map them through a taxonomy table so genus and family scores work; leave unmapped labels null.
+- ACCEPTANCE: every `*_emb_row` is valid; batched and cached; contract check passes.
 
-## VIS-04 Full proxy run and robustness (90 min, due 00:15)
-- READ: EVALUATION E5, CONTEXT §7.
-- OUTPUTS: complete proxy image artifacts; a seeded degradation helper (blur, brightness, occlusion).
-- ACCEPTANCE: mean quality falls as degradation rises, shown on `val` crops only, with n. All weights load with the network off.
-- FALLBACK: skip occlusion first, then brightness.
+## VIS-04 Full runs (Phase B)
+- Run the complete stage on `proxy_image_v1`, then `nilgiris_v1` (DAT-02) and the SmartWilds sample (DAT-03). Overnight is fine.
+- ACCEPTANCE: counts per dataset, split and category; failures listed; artifacts shared with Brain and the manager as a zip.
+
+## VIS-05 Robustness and SSL comparison (Phase C)
+- READ: EVALUATION E5, E7.
+- OUTPUTS: seeded blur, brightness and occlusion helpers that Brain calls from `evaluate`; DINOv2 vs BioCLIP clustering on `holdout_val`.
+- Check that clusters follow species, not camera location: report how well clusters match `site_id` beside how well they match species. If location wins, try masking the background or location-aware artefact checks, and report it.
+- ACCEPTANCE: mean quality falls as degradation rises, with n.

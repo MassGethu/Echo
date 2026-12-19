@@ -1,0 +1,48 @@
+# Data tasks (Aadarsh's Codex)
+
+Owns: `scripts/data/`, `canopy/ecology`, `configs/reference/`, `configs/{smoke,nilgiris,smartwilds,soundscape,drill}.yaml`, `tests/data/`, `tests/ecology/`.
+
+Purpose: data nobody else on the team has time for, which turns a general demo into a Nilgiris one and makes real multimodal fusion testable. Sources are in DATA §2.6. Task numbers changed on 19 Dec 23:30; the old DAT-02 and DAT-03 are now DAT-05.
+
+Rules for every task: scripts resume after a failed download, cap the total size, write a manifest (file, source URL, licence, author, SHA-1), and never guess a label, date or place. Identify requests with a generic user agent, never a personal name or email.
+
+## DAT-01 Smoke set (Phase A, first, about 45 min)
+- READ: DATA §2.4, CONTRACT §4.
+- Ask Aryan and Prachi for their smoke zips and combine them. Otherwise rebuild with `scripts/sample_esc50_smoke.py` and `scripts/sample_lila.py`.
+- OUTPUTS: `scripts/data/make_smoke.py`, `data/smoke/` with manifest, `configs/smoke.yaml`.
+- The automatic held-out choice needs several species with 3 or more sessions each. Within the 40-file limit, set `holdout_min_units` low in this config and say so.
+- ACCEPTANCE: rebuilds from scratch; `load_config` passes; contents match DATA §2.4.
+
+## DAT-02 Nilgiris reference set (Phase A into B)
+- READ: DATA §2.2, §2.6; CONTRACT §4, §7.1.
+1. `configs/reference/nilgiris_species.csv`: 25–30 species that live in the Nilgiris, mixed birds, mammals and frogs, with scientific and common name, genus, family, order, class, GBIF key, and photo and recording counts. Prefer species with both. Include Nilgiri langur, Nilgiri tahr and lion-tailed macaque. Start from Aryan's 13 species.
+2. About 60 openly licensed photos per species from GBIF, at most 3 per observer, with date, coordinates, observer, licence and record id. Skip specimens, tracks, droppings and drawings where the record says so.
+3. `configs/nilgiris.yaml`, joining photos with Aryan's recordings. Group by observer and date for photos, recording id for audio. Set `linkage: none`.
+- ACCEPTANCE: 20 random photos opened and checked by a person; licences present for every file; no file over the cap; ingest runs once INT-02 merges.
+- Start the download before you sleep. Share the folder with Prachi.
+
+## DAT-03 Linked and field data (Phase B)
+- READ: DATA §2.6, §4; CONTEXT §8.
+- SmartWilds: use the published tables to find cameras and recorders at the same site and time, then download only matching media, up to 5 GB. Start with TW06. Include times with audio only, camera only and neither, so it is not all easy cases.
+- Some published coordinates and clocks were corrected later; use the corrected tables and record which version.
+- Kenya soundscapes: download, pick 8–10 hours by recording, convert labels to `configs/soundscape.yaml`. Agree with the manager how timed labels map to windows before converting; the current contract has one label per file.
+- ACCEPTANCE: a table of link groups by modality; five groups opened and checked by Aadarsh; a source column separates human labels from model labels.
+- FALLBACK: if fewer than 20 groups have both modalities, report it. Do not loosen the time window to raise the count.
+
+## DAT-04 Ecology (Phase B)
+- READ: CONTEXT §8, CONTRACT §7.12, DATA §2.6.
+- OUTPUTS: `canopy/ecology/stage.py` writing `eco_scores.parquet`; small GBIF count tables by month and grid cell in `configs/reference/`.
+- Score a species by its share of all records of its class in the same month and cell, smoothed towards the regional share. This reduces observer bias. Add hour only where enough records have a time.
+- External GBIF counts may include the very photos in our set. Remove our own record ids from the counts.
+- ACCEPTANCE: a test shows an unexpected place lowers plausibility but cannot change the category on its own; no metadata gives no rows; contract check passes.
+
+## DAT-05 Drill set and config assistant (Phase C)
+- READ: DATA §3–§5, FOG_RUNBOOK.
+- `make_drill.py`: rearrange real files into a messy layout (split tables, odd column names, mixed dates, missing values, conflicting labels, duplicates, wrong extensions, corrupt files) with every fault listed in `expected.json`. Never reported as results.
+- `suggest_config.py`: scan an unknown folder and draft a config with evidence for each guess; uncertain fields stay null. This prepares us for an organiser dataset at any time.
+- ACCEPTANCE: ingestion matches `expected.json`; the assistant finds file key and label columns on ESC-50, Caltech and the drill set without hints.
+
+## DAT-06 Independent audit (Phase C)
+- Recompute five headline numbers from the artifacts without using `canopy/evaluation`, and look for leakage: groups, observers or near-identical files across splits.
+- Hand-check 50 random decisions and all top 10 cases. List every one that looks wrong, with file names.
+- Write `canopy-docs/CREDITS.md` with every dataset and model, its licence and its citation.

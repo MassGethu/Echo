@@ -1,0 +1,69 @@
+dataset_id: proxy_audio_v1
+root: data/raw/proxy_audio/ESC-50-master
+device: cpu
+seed: 42
+files:
+  audio_glob: ["audio/*.wav"]
+  image_glob: []
+  label_from: table
+tables:
+  - path: meta/esc50.csv
+    file_key: filename
+    columns:
+      label: category
+      session_id: src_file
+    timezone: Asia/Kolkata
+labels:
+  synonyms: {}
+  noise_labels:
+    - airplane
+    - can_opening
+    - car_horn
+    - chainsaw
+    - church_bells
+    - clock_alarm
+    - clock_tick
+    - crackling_fire
+    - door_wood_creaks
+    - door_wood_knock
+    - engine
+    - fireworks
+    - glass_breaking
+    - hand_saw
+    - helicopter
+    - keyboard_typing
+    - mouse_click
+    - pouring_water
+    - rain
+    - sea_waves
+    - siren
+    - thunderstorm
+    - toilet_flush
+    - train
+    - vacuum_cleaner
+    - washing_machine
+    - water_drops
+    - wind
+  ignore_labels:
+    - breathing
+    - brushing_teeth
+    - clapping
+    - coughing
+    - crying_baby
+    - drinking_sipping
+    - footsteps
+    - laughing
+    - sneezing
+    - snoring
+linkage:
+  method: none
+split:
+  group_priority: [session_id, site_date, source_file, obs_id]
+  holdout_val_species: auto
+  holdout_test_species: auto
+  holdout_min_units: 20
+  fractions: {train: 0.6, val: 0.2, test: 0.2}
+audio:
+  model: perch_v2
+  hop_fraction: 0.5
+  top_k: 5
