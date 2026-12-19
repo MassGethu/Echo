@@ -1,0 +1,31 @@
+# Source-specific selection belongs here, not in the builder.
+cache: data/raw/smoke_sources
+max_bytes: 104857600
+timeout_s: 30
+user_agent: Canopy-Data/1.0
+per_class: 3
+noise_count: 3
+audio:
+  metadata_url: https://raw.githubusercontent.com/karolpiczak/ESC-50/master/meta/esc50.csv
+  license_url: https://raw.githubusercontent.com/karolpiczak/ESC-50/master/LICENSE
+  media_url: https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/
+  classes: [cat, sheep, dog, cow]
+  noise_label: rain
+  file_key: filename
+  label_key: category
+  session_key: src_file
+  dataset_license: CC-BY-NC-3.0
+  credit: Karol J. Piczak / ESC-50
+image:
+  metadata_url: https://storage.googleapis.com/public-datasets-lila/caltechcameratraps/labels/caltech_camera_traps.json.zip
+  license_url: https://lila.science/datasets/caltech-camera-traps
+  media_url: https://lilawildlife.blob.core.windows.net/lila-wildlife/caltech-unzipped/cct_images/
+  classes: [coyote, deer, dog, cow]
+  noise_label: empty
+  file_key: file_name
+  session_key: seq_id
+  site_key: location
+  timestamp_key: date_captured
+  rights_holder_key: rights_holder
+  dataset_license: CDLA-Permissive-1.0
+  credit: Sara Beery, Grant Van Horn, Pietro Perona / Caltech Camera Traps

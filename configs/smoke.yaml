@@ -1,0 +1,28 @@
+dataset_id: smoke
+root: data/smoke
+device: cpu
+seed: 42
+files:
+  audio_glob: [audio/*.wav]
+  image_glob: [images/**/*.jpg]
+  label_from: table
+tables:
+  - path: metadata.csv
+    file_key: filename
+    columns:
+      label: label
+      session_id: session_id
+      site_id: site_id
+      timestamp: timestamp
+    timezone: America/Los_Angeles
+labels:
+  noise_labels: [rain, empty]
+linkage:
+  method: none
+split:
+  # Both labels occur in both proxies: each modality retains two known classes.
+  holdout_val_species: [dog]
+  holdout_test_species: [cow]
+  holdout_species_per_set: 1
+  # Smoke only: three independent source groups per animal class.
+  holdout_min_units: 3
