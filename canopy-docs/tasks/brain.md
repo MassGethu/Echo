@@ -28,7 +28,7 @@ Run the acceptance commands, commit in small steps under my git identity with no
 ## BRN-03 Thresholds, gates and fuse stub (75 min, due 22:45)
 - READ: CONTEXT §7, EVALUATION §4, CONTRACT §7.8–§7.9.
 - OUTPUTS: `thresholds.json`, `decisions.parquet`, `fused.parquet`.
-- For now `fuse` writes `branch = single`. Ecological fusion waits for the interface agreed with the Integrator.
+- For now `fuse` writes `branch = single`. Then add the ecological branch by reading `eco_scores.parquet` (CONTRACT §7.12); treat a missing file or row as `no_data`.
 - ACCEPTANCE: one test per category outcome; every decision has a full gate trace and reason; thresholds come only from `val` and `holdout_val`.
 
 ## BRN-04 Clusters, cases and priority (60 min, due 23:45)

@@ -1,14 +1,8 @@
 # Integrator tasks
 
-Owns: `canopy/common`, `canopy/ingest`, `canopy/ecology`, `canopy/pipeline`, `app`, `tests/test_contract.py`, `configs/smoke.yaml`.
+Owns: `canopy/common`, `canopy/ingest`, `canopy/pipeline`, `app`, `tests/test_contract.py`.
 
-## Starting prompt
-```
-You are the Integrator agent for Canopy. Read AGENTS.md, CONTEXT.md, CONTRACT.md, DATA.md, STATUS.md, your module's rows in REFERENCES.md, and tasks/integrator.md.
-Do INT-01 only, on branch integrator/common. The other three roles need it, so keep it small and finish by 19:00 IST.
-Edit only folders the Integrator owns. Follow the CONTRACT.md schemas exactly; if something is missing or contradictory, stop and report it.
-Run the acceptance commands, commit in small steps under my git identity with no AI co-author trailers, and document the work as AGENTS.md section 7 requires: append the report to canopy-docs/worklogs/integrator.md and update the module README. Undocumented work will not be reviewed. Then wait for me to say "INT-02".
-```
+Done by the manager (Claude Code), who also plans, reviews and merges (D-018). Aadarsh makes the final calls and pushes.
 
 ## INT-01 Common package and contract test (45 min, due 19:00)
 - READ: CONTRACT §1, §4–§7, §9.
@@ -25,8 +19,8 @@ Run the acceptance commands, commit in small steps under my git identity with no
 
 ## INT-03 Orchestrator and smoke run (90 min, due 22:15)
 - READ: CONTRACT §2–§3, DATA §2.4.
-- INPUTS: smoke audio from Audio, smoke images from Vision.
-- OUTPUTS: `canopy/pipeline/run.py`, `configs/smoke.yaml`.
+- INPUTS: `configs/smoke.yaml` and the smoke set from Data.
+- OUTPUTS: `canopy/pipeline/run.py`.
 - Run stages as subprocesses, each in its own venv. The `fit` stage calls `canopy.audio.fit`, then `canopy.brain.fit` (D-013).
 - ACCEPTANCE: the smoke command runs every stage that is merged, names any that are missing, and skips finished stages on a second run.
 
@@ -36,6 +30,3 @@ Run the acceptance commands, commit in small steps under my git identity with no
 - Order: Observation Inspector with upload, then Discovery Map, Overview, Evaluation Lab.
 - ACCEPTANCE: loads cached smoke artifacts in under 5 s; uploading one file gives a verdict with its gate trace.
 - FALLBACK: a plain table and evidence card per view. Polish after the Fog.
-
-## Next: ecology prior (after the 22:30 checkpoint)
-`CONTRACT.md` does not yet define how the ecology prior reaches `fuse`. Agree it with Brain and log it before either side builds it.

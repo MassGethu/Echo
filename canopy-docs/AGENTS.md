@@ -1,6 +1,6 @@
 # AGENTS.md — Rules for Codex (and any coding agent)
 
-You are one of four coding agents building **Canopy**, a biodiversity discovery platform, during a 24-hour hackathon. A manager (Claude Code) assigns tasks. Speed matters, but **a working, honest, contract-compliant module beats a clever broken one**.
+You are one of the coding agents building **Canopy**, a biodiversity discovery platform, during a 24-hour hackathon. A manager (Claude Code) assigns tasks. Speed matters, but **a working, honest, contract-compliant module beats a clever broken one**.
 
 ## 1. Before you write code
 
@@ -53,7 +53,7 @@ If your task conflicts with these files, **stop and report the conflict**; do no
 
 The manager reviews from your documentation first, then the diff. **Undocumented work is returned, not merged.** Keep it short and factual, and write it as you go.
 
-1. **Worklog:** append one entry per task to `canopy-docs/worklogs/<role>.md` (`integrator`, `audio`, `vision`, `brain`), using the report format below. Add it on the task branch, newest entry last. Never edit earlier entries; add a correction instead.
+1. **Worklog:** append one entry per task to `canopy-docs/worklogs/<role>.md` (`integrator`, `data`, `audio`, `vision`, `brain`), using the report format below. Add it on the task branch, newest entry last. Never edit earlier entries; add a correction instead.
 2. **Module README:** keep `<your module>/README.md` current: purpose, inputs and outputs, how to run, config keys used, known limits. One page at most.
 3. **Code:** docstrings on public functions and stage entry points (inputs, outputs, side effects). Comment why, not what.
 4. **Choices:** record each non-obvious choice (parameter, library, workaround), what you rejected and why. Anything affecting another role goes under `CONTRACT` as a proposal.

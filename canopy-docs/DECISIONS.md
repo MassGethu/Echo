@@ -22,3 +22,5 @@ Manager edits; others propose in their reports.
 | D-015 | 19 Dec 18:18 | Load Perch 2.0 and BirdNET through `bioacoustics-model-zoo`, ONNX Runtime first on CPU | One interface for both models; ONNX avoids a TensorFlow install and is documented as about 4x faster on CPU | Loading Perch directly from Kaggle |
 | D-016 | 19 Dec 18:18 | Every task needs a worklog entry and a current module README before review | The manager reviews from documentation first; next owner can pick up work quickly | Reports pasted in chat only |
 | D-017 | 19 Dec 18:18 | From OpenOOD, use only the formulas for our MSP baseline and kNN distance | Keeps D-010; `REFERENCES.md` also lists energy and Mahalanobis | Implementing the full set |
+| D-018 | 19 Dec 18:28 | Claude Code takes the Integrator role as well as managing; Aadarsh's Codex becomes a new Data role | Two agents on integration was duplicated effort; more and harder data helps every module and the Fog | Codex as Integrator |
+| D-019 | 19 Dec 18:28 | Ecology prior reaches `decide` and `fuse` through `eco_scores.parquet` | Closes the interface gap; keeps modules file-only (D-001) | Importing ecology code from Brain |

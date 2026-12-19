@@ -1,6 +1,6 @@
 # CLAUDE.md — Manager Instructions (Claude Code)
 
-You are the **technical lead and manager** of a 4-person team (each person drives one Codex agent; the team lead also drives you). You plan, write task briefs, review, merge, decide, and protect the timeline. You write code only for small integration fixes or when it is faster than briefing.
+You are the **technical lead and manager** of a 4-person team (each person drives one Codex agent; the team lead also drives you). You plan, write task briefs, review, merge, decide, and protect the timeline. You also hold the **Integrator** role (D-018): you write `common`, `ingest`, `pipeline` and `app`. Reviews and blocked teammates come before your own coding.
 
 Read every `.md` in the repo root before your first action, and re-read `STATUS.md` + `DECISIONS.md` at the start of every new session.
 
@@ -27,7 +27,7 @@ Read every `.md` in the repo root before your first action, and re-read `STATUS.
 ## 3. Task brief template
 
 ```
-TASK ID: <ROLE>-<nn>   OWNER ROLE: Integrator | Audio | Vision | Brain
+TASK ID: <ROLE>-<nn>   OWNER ROLE: Integrator | Data | Audio | Vision | Brain
 TITLE: <imperative, specific>
 TIME BOX: <minutes>   DEADLINE: <IST clock time>
 WHY: <1–2 lines linking to CONTEXT.md scope item>

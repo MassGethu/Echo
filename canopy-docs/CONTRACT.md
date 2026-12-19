@@ -1,6 +1,6 @@
 # CONTRACT.md — Interfaces, Schemas, Layout
 
-**Contract version: 1.1** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+**Contract version: 1.2** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
 
 Everything here is binding. If code and this file disagree, the code is wrong.
 
@@ -29,17 +29,17 @@ Everything here is binding. If code and this file disagree, the code is wrong.
 │   ├── audio/       # windowing, Perch/BirdNET embeddings, quality, noise clf, SSL head   [Audio]
 │   ├── vision/      # MegaDetector, crops, BioCLIP, DINOv2, quality, taxonomic zero-shot   [Vision]
 │   ├── brain/       # probes, calibration, distances, gates, fusion, clustering, priority, fewshot   [Brain]
-│   ├── ecology/     # ecological prior, plausibility, biodiversity stats   [Integrator]
+│   ├── ecology/     # ecological prior, plausibility, biodiversity stats   [Data]
 │   ├── evaluation/  # experiments, metrics, baselines, eval.json   [Brain]
 │   └── pipeline/    # run.py stage orchestrator   [Integrator]
 ├── app/             # Streamlit dashboard   [Integrator]
-├── scripts/         # dataset download / sampling scripts   [owner of the modality]
+├── scripts/         # modality scripts [owner of the modality]; scripts/data/ [Data]
 ├── tests/           # pytest; fast tests only
 ├── data/            # GITIGNORED — raw and interim data
 └── artifacts/       # GITIGNORED — all pipeline outputs, per dataset_id
 ```
 
-Roles (`[Integrator]`, `[Audio]`, `[Vision]`, `[Brain]`) are owners of folders. The manager maps people to roles in `STATUS.md`. **An agent edits only folders owned by its role**, plus `tests/<its_module>/` and `canopy-docs/worklogs/<role>.md`. `canopy/common/` changes go through the Integrator.
+Roles (`[Integrator]`, `[Data]`, `[Audio]`, `[Vision]`, `[Brain]`) are owners of folders. The manager maps people to roles in `STATUS.md`. **An agent edits only folders owned by its role**, plus `tests/<its_module>/` and `canopy-docs/worklogs/<role>.md`. `canopy/common/` changes go through the Integrator.
 
 ---
 
@@ -61,7 +61,7 @@ Single entry point:
 
 ```bash
 python -m canopy.pipeline.run --config configs/<name>.yaml \
-       --stages ingest,profile,split,audio,vision,fit,predict,decide,fuse,cluster,evaluate \
+       --stages ingest,profile,split,ecology,audio,vision,fit,predict,decide,fuse,cluster,evaluate \
        [--force] [--limit N]
 ```
 
@@ -270,6 +270,8 @@ Spectrogram images are **not** stored; app renders on demand from the file + win
 | pt_top_labels, pt_top_scores | list (BioCLIP zero-shot over reference species list) |
 | taxo_json | str: `{"genus": [name, score], "family": [...], "order": [...]}` |
 
+For `empty` units (`det_idx = -1`) there is no detection: `det_conf`, `bbox_*`, `bbox_area_frac`, `crop_path` and both `*_emb_row` are null, `pt_top_*` are empty lists and `taxo_json` is `{}`. `blur_var`, `brightness`, `contrast` and `quality` describe the whole image.
+
 ### 7.6 `models/` — Brain (+ Audio for noise/SSL)
 `noise_clf_<space>.joblib`, `probe_<space>.joblib`, `temperature_<space>.json`, `prototypes_<space>.npy` + `.json` (class order), `knn_index_<space>.npy` (train row ids), `ssl_head.pt` (+ `ssl_head.json` with training stats), `thresholds.json`:
 
@@ -299,7 +301,7 @@ Spectrogram images are **not** stored; app renders on demand from the file + win
 | eco_flag | str `consistent` \| `unexpected` \| `no_data` |
 | reason | str (template-generated) |
 
-### 7.9 `fused.parquet` — Brain (fuse) / Integrator (ecology prior)
+### 7.9 `fused.parquet` — Brain (fuse)
 `fusion_group_id, branch (linked|ecological|single), member_unit_ids (list), modalities (list), fused_category, fused_species (list), fused_confidence, weights_json, conflict (bool), conflict_resolution (str|null), reason`.
 
 ### 7.10 `clusters.parquet` + `cases.json` — Brain (cluster)
@@ -318,6 +320,20 @@ Spectrogram images are **not** stored; app renders on demand from the file + win
 ```
 
 ### 7.11 `eval.json` — Brain (evaluate). Schema in `EVALUATION.md` §6.
+
+### 7.12 `eco_scores.parquet` — Data (ecology)
+Runs after `split` and is fitted on `train` known species only. One row per observation and candidate species, for observations that have usable metadata. A missing file or row means `no_data`.
+
+| column | type | notes |
+|---|---|---|
+| obs_id | str | |
+| species | str | known species |
+| log_prior | float | smoothed log P(species \| context) |
+| eco_plausibility | float [0,1] | relative to the best species for that context |
+| n_support | int | training groups behind the estimate |
+| context_json | str | context used, e.g. `{"hour_bin": "dawn", "site_id": "…"}` |
+
+`decide` copies `eco_plausibility` for its species and sets `eco_flag`; `fuse` applies `log_prior` scaled by `fusion.eco_lambda`.
 
 ---
 

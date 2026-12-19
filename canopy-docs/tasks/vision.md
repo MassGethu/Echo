@@ -12,11 +12,10 @@ Run the acceptance commands, commit in small steps under my git identity with no
 ```
 
 ## VIS-01 Environment, models and data (60 min, due 19:15)
-- READ: CONTEXT §6, CONTRACT §2 and §4, DATA §2.3–§2.4.
-- OUTPUTS: `.venv-vision` on Python 3.11 (`uv venv --python 3.11 .venv-vision`), pinned `requirements-vision.txt`, a LILA sampling script, `configs/proxy_image.yaml`, smoke images per DATA §2.4.
+- READ: CONTEXT §6, CONTRACT §2 and §4, DATA §2.3.
+- OUTPUTS: `.venv-vision` on Python 3.11 (`uv venv --python 3.11 .venv-vision`), pinned `requirements-vision.txt`, a LILA sampling script, `configs/proxy_image.yaml`.
 - Detector: `MDV6-apa-rtdetr-c` through PytorchWildlife (D-014). Record the licence of each model you load.
 - Target 1,000–2,000 images, 10–15 classes plus empties. Map `seq_id` to `session_id` and `location` to `site_id`.
-- Send the smoke images to the Integrator as a zip.
 - ACCEPTANCE: a script runs MegaDetector V6, BioCLIP 2 and DINOv2-small on one real image and prints seconds per image for each.
 - FALLBACK: `MDV6-mit-yolov9-c` if the detector is too slow on CPU; BioCLIP v1 if BioCLIP 2 is too slow. Cut to 500 images if bandwidth is poor.
 

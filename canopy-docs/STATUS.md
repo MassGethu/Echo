@@ -2,16 +2,17 @@
 
 Updated by the manager at every checkpoint. Agents may append only inside their own role section.
 
-**Contract version:** 1.1 (19 Dec 18:18: docs layout, worklogs, detector default, audio loader; artifact schemas unchanged)
+**Contract version:** 1.2 (19 Dec 18:28: `eco_scores.parquet` and `ecology` stage added, nulls for empty images defined). Earlier: 1.1 (19 Dec 18:18: docs layout, worklogs, detector default, audio loader; artifact schemas unchanged)
 **Current tag on main:** —
 **Smoke on main:** not yet run (no code yet)
-**Last updated:** 19 Dec 18:18 IST by manager
+**Last updated:** 19 Dec 18:28 IST by manager
 
 ## Roles
 
 | Role | Person | Codex | Owns |
 |---|---|---|---|
-| Integrator (+ lead) | Aadarsh | | common, ingest, ecology, pipeline, app |
+| Integrator + manager | Claude Code, directed by Aadarsh (lead) | — | common, ingest, pipeline, app |
+| Data | Aadarsh | yes | scripts/data, ecology, smoke, drill and Xeno-canto configs, reference tables |
 | Audio | Aryan | | audio, scripts (audio) |
 | Vision | Prachi | | vision, scripts (vision) |
 | Brain | Vani | | split, brain, evaluation |
@@ -20,11 +21,16 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 
 | Time | What works end-to-end | Red / blocked | Decisions |
 |---|---|---|---|
-| 19 Dec 18:12 | Docs and task briefs only | Nothing blocked; ecology prior interface undefined | D-012, D-013 |
+| 19 Dec 18:12 | Docs and task briefs only | Nothing blocked; ecology interface defined in contract 1.2 | D-012, D-013 |
 
 ## Integrator
 - Current: INT-01 common + contract test (due 19:00)
 - Next: INT-02 ingest + profile (due 20:30)
+- Notes:
+
+## Data
+- Current: DAT-01 smoke set (due 19:30)
+- Next: DAT-02 Fog intake assistant (due 20:45)
 - Notes:
 
 ## Audio
