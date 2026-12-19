@@ -22,7 +22,7 @@ Each valid `configs/*.yaml` is a dataset at `/<dataset_id>/`. A page whose files
 | `explorer/store.py` | the only code that reads artifacts |
 | `explorer/media.py` | spectrograms, WAV clips, photo crops, made on request |
 | `explorer/views.py` | pages, confirm, set aside, undo |
-| `explorer/models.py` | `CaseAction`: who-decided-what, in `actions.sqlite3` (not in Git) |
+| `explorer/models.py` | `CaseAction`: each decision with its reason and time, in `actions.sqlite3` (not in Git) |
 | `explorer/static/explorer/map.js` | draws the map: known species are hills, noise is water, unconfirmed cases are blank |
 | `make_sample.py` | **made-up decisions** on the real smoke files, dataset `sample` |
 
@@ -32,4 +32,6 @@ Rules:
 - Confirming a pattern records a person's decision. It does not teach the models anything yet.
 - It is a local tool with no login. Do not put it on a public address.
 
-Not built: upload to verdict (needs INT-04 `infer_file`), few-shot learning, evaluation plots, bundled fonts (it falls back to Gill Sans or Calibri).
+Not built: upload to verdict (needs INT-04 `infer_file`), few-shot learning, evaluation plots.
+
+Fonts are in `explorer/static/explorer/fonts/`, from Google Fonts under the SIL Open Font Licence (texts beside them).

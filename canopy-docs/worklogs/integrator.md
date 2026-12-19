@@ -108,3 +108,5 @@ REVIEW FIRST: `store.Dataset`, `views.decide_case`, `static/explorer/map.js`
 CONTRACT: unchanged, 1.4
 DEPENDENCIES ADDED: django==5.2.20
 KNOWN ISSUES / RISKS: the map redraws every contour in the browser; check speed on the first large dataset.
+
+Addition, 20 Dec: four fonts bundled in `app/explorer/static/explorer/fonts/` (176 KB with licences, SIL Open Font Licence, from Google Fonts). Alegreya Sans and Alegreya everywhere; Familjen Grotesk and Sometype Mono on the Inspector. Checked that no page requests anything from outside.
