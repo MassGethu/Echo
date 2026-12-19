@@ -245,13 +245,19 @@ def run_stage(cfg: Config, *, force: bool = False, limit: int | None = None,
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the Vision detection stage from the CLI."""
+    """Run detection, followed by embeddings when split assignments are available."""
     parser = stage_parser(__doc__)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--offline", action="store_true", help="require cached detector weights")
+    parser.add_argument("--detections-only", action="store_true", help="stop after detection and cropping")
     args = parser.parse_args(argv)
-    run_stage(load_config(args.config), force=args.force, limit=args.limit,
+    cfg = load_config(args.config)
+    run_stage(cfg, force=args.force, limit=args.limit,
               batch_size=args.batch_size, offline=args.offline)
+    if not args.detections_only and table_path(cfg, "splits").is_file():
+        from .embeddings import run_stage as embed
+
+        embed(cfg, force=args.force, batch_size=args.batch_size)
     return 0
 
 
