@@ -37,7 +37,6 @@ def main() -> None:
     corrupt = audio / "esc50_smoke_unreadable.wav"
     corrupt.write_bytes(b"Unreadable WAV fixture\n")
 
-    # The corrupt clip has no metadata row; the duplicate retains its source group.
     table = args.destination / "esc50_smoke.csv"
     with table.open("w", newline="", encoding="utf-8") as target:
         writer = csv.DictWriter(target, fieldnames=fields)

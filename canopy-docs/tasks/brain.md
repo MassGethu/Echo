@@ -18,12 +18,14 @@ The pipeline is on `main`. Use the module names in CONTRACT §3 (`canopy/brain/f
 - ACCEPTANCE: one new test per item, each seen failing before the fix; runs with `configs/proxy_audio.yaml`; contract check passes.
 
 ## BRN-01c Last split fixes (Phase A, do this first, on `brain/split`)
-Review of BRN-01b at `b43db8a`: **not merged yet.** Fixed and confirmed: ignored labels, shared config loader, choosing a pair that does not share groups, both held-out sets filled in shared mode, rare species. It runs on the real smoke set and passes the contract check there, but that set has no mixed groups. Four items are left:
+Review of BRN-01b at `b43db8a`. It reached `main` through PR 3 before these fixes, so they are now urgent. Fixed and confirmed: ignored labels, shared config loader, choosing a pair that does not share groups, both held-out sets filled in shared mode, rare species. It runs on the real smoke set and passes the contract check there, but that set has no mixed groups. Four items are left:
 1. **Other rows in a held-out group are not `excluded`** (D-027, EVALUATION §2 step 6). With one extra species present in every group, 24 known rows landed in `holdout_val` and `holdout_test`. The contract check rejects this. Report the number of rows lost in the summary.
 2. **`split.fractions` is ignored for known species.** Each species gets one `val` and one `test` group whatever its size. With 20 groups per species the result was 90/5/5, not 60/20/20.
 3. **Noise is split across both modalities together.** On the smoke set, audio noise has no `test` clip. Divide noise within each modality.
 4. `--limit` on the split stage exits with an error. Accept it and ignore it.
 - ACCEPTANCE: one new test per item, each seen failing first; the mixed-group test also runs the contract check; after merging `origin/main`, `python -m scripts.data.make_smoke` then `python -m canopy.pipeline.run --config configs/smoke.yaml --stages ingest,profile,split` finishes.
+
+Review of BRN-01c (20 Dec 01:15): **merged.** All four fixed, with a test each. Start BRN-02.
 
 ## BRN-02 Probes, calibration and predict (Phase A)
 - READ: CONTEXT §7 gate 3, CONTRACT §7.6–§7.7.
@@ -32,10 +34,18 @@ Review of BRN-01b at `b43db8a`: **not merged yet.** Fixed and confirmed: ignored
 - Give each recording equal weight, so one long file does not dominate. Exclude a unit's own group when measuring distances within `train`.
 - ACCEPTANCE: fits on `train` known species only; temperature from `val`; reports calibration error before and after on `val`; works for any space name.
 
+Review of BRN-02 (PR 9): **merged.** Train-only fitting, group exclusion and distances checked; not yet run on real embeddings. One follow-up, do it before BRN-03 uses the probabilities:
+- When `val` is classified perfectly, the fitted temperature collapses (0.03 on the fixture) and every known probability becomes 1.0. Held-out species then also score a median of 0.96 to 1.00. Set a lower bound on the temperature, warn when it is reached, and test it with perfectly separable `val` data. Choose the bound without looking at `holdout_test`.
+
+Review of PR 10 (`brain/calibration`): **returned, not merged.** The warning, the recorded fields, the cache refresh and the test are right and stay. Only the bound is wrong:
+- 0.5 is above the temperature real data needs. On 2,239 Nilgiris photos (whole images, grouped by observer and day, 5 random splits) the best temperature averaged 0.23 to 0.32. With the 0.5 floor, calibration error on unseen groups rose from 0.03 to 0.22 (BioCLIP 2, 40 species) and from 0.05 to 0.16 (DINOv2, 40 species).
+- Set `MIN_TEMPERATURE = 0.1`. It never bound on those photos and still stops the 0.03 collapse. Update the README, worklog and the test's literal 0.5.
+
 ## BRN-03 Gates, thresholds and fuse stub (Phase B)
 - READ: CONTEXT §7, EVALUATION §4, CONTRACT §7.8–§7.9.
 - OUTPUTS: `thresholds.json`, `decisions.parquet`, `fused.parquet` with `branch = single`, then the ecological branch from `eco_scores.parquet`.
 - ACCEPTANCE: one test per category; every decision has a full gate trace and reason; thresholds come only from `val` and `holdout_val`; a missing ecology file gives `no_data`.
+- ALSO: `canopy/brain/infer.py` with `decide_upload(reference, upload)`, exactly as in CONTRACT §8. The upload page calls it, so this is what turns an upload into a verdict (gate: Sun 23:00). Share the scoring code with `predict.py` and `decide.py`; do not write it twice. Test it with an upload whose vectors are copied from one known and one held-out unit, and check that nothing in `reference` changed.
 
 ## BRN-04 Clusters, cases and priority (Phase B)
 - READ: CONTEXT §7, CONTRACT §7.10.

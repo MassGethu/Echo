@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import subprocess
 import sys
 import time
@@ -17,7 +16,7 @@ from canopy.common import (
 )
 from canopy.common.schemas import TABLES
 
-from .stages import REPO, STEPS, Step
+from .stages import STEPS, Step, model_env
 
 
 class PipelineError(RuntimeError):
@@ -63,10 +62,8 @@ def execute(cfg: Config, step: Step, extra: list[str]) -> Path:
     """Run one module in its environment, showing its output and keeping a copy."""
     log = cfg.artifacts / "logs" / "output" / f"{step.module}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
-    env = {**os.environ, "PYTHONUNBUFFERED": "1",
-           "PYTHONPATH": os.pathsep.join(filter(None, [str(REPO), os.environ.get("PYTHONPATH")]))}
     command = [str(step.python), "-m", step.module, "--config", str(cfg.path), *extra]
-    with open(log, "wb") as copy, subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) as child:
+    with open(log, "wb") as copy, subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=model_env()) as child:
         try:
             while chunk := child.stdout.read1(8192):
                 copy.write(chunk)

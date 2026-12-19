@@ -8,6 +8,16 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 
 
+def model_env() -> dict[str, str]:
+    """Environment for a module: finds the package, and model files in ``models_cache/`` if it exists."""
+    env = {**os.environ, "PYTHONUNBUFFERED": "1",
+           "PYTHONPATH": os.pathsep.join(filter(None, [str(REPO), os.environ.get("PYTHONPATH")]))}
+    for name, folder in (("TORCH_HOME", "torch"), ("HF_HOME", "huggingface")):
+        if (REPO / "models_cache" / folder).is_dir():
+            env.setdefault(name, str(REPO / "models_cache" / folder))
+    return env
+
+
 @dataclass(frozen=True)
 class Step:
     """One module run. ``modality`` means: only if the dataset has such files."""

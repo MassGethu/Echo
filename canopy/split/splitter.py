@@ -1,9 +1,11 @@
 """Deterministic, leakage-safe grouped splitting for Canopy observations."""
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from hashlib import sha256
 from itertools import combinations
+from math import floor
 from typing import Any, Iterable
 
 import pandas as pd
@@ -81,7 +83,7 @@ def _groups(frame: pd.DataFrame, settings: SplitSettings) -> tuple[pd.Series, di
 def _role(row: pd.Series, ignored: set[str]) -> str:
     if not bool(row.readable) or (pd.notna(row.label) and str(row.label).casefold() in ignored):
         return "ignored"
-    if bool(row.is_noise_label):
+    if pd.notna(row.is_noise_label) and bool(row.is_noise_label):
         return "noise"
     return "unlabelled" if pd.isna(row.label) else "known"
 
@@ -137,35 +139,51 @@ def _holdouts(known: pd.DataFrame, settings: SplitSettings, warnings: list[str])
     return val, test, "disjoint"
 
 
+def _assign_stratum(
+    groups: set[str], assignments: dict[str, str], settings: SplitSettings, stratum: str
+) -> list[str]:
+    """Fill per-stratum group quotas without moving already assigned groups."""
+    splits = [split for split in ("train", "val", "test") if settings.fractions[split] > 0]
+    ideals = {split: len(groups) * settings.fractions[split] for split in splits}
+    quotas = {split: floor(ideals[split]) for split in splits}
+    remaining = len(groups) - sum(quotas.values())
+    for split in sorted(splits, key=lambda split: ideals[split] - quotas[split], reverse=True)[:remaining]:
+        quotas[split] += 1
+    if len(groups) >= len(splits):
+        for split in splits:
+            if quotas[split] == 0:
+                donors = (name for name in splits if quotas[name] > 1)
+                donor = max(donors, key=lambda name: quotas[name] - ideals[name])
+                quotas[donor] -= 1
+                quotas[split] += 1
+
+    counts = Counter(assignments[group] for group in groups if group in assignments)
+    pending = sorted(
+        groups - assignments.keys(),
+        key=lambda group: (_seed(settings.seed, f"{stratum}:{group}"), group),
+    )
+    for group in pending:
+        split = max(
+            splits,
+            key=lambda name: (counts[name] == 0 and quotas[name] > 0, quotas[name] - counts[name]),
+        )
+        assignments[group] = split
+        counts[split] += 1
+    return [split for split in splits if quotas[split] and not counts[split]]
+
+
 def _stratify_known(frame: pd.DataFrame, assignments: dict[str, str], settings: SplitSettings, warnings: list[str]) -> None:
-    known = frame[(frame.role == "known") & ~frame.group_id.isin(assignments)]
-    for species, rows in known.groupby("label", sort=True):
-        groups = sorted(set(rows.group_id.astype(str)), key=lambda g: _seed(settings.seed, f"{species}:{g}"))
+    species_groups = _species_groups(frame[frame.role == "known"])
+    # Reserve rare-species groups before assigning more common labels that share them.
+    for species, groups in species_groups.items():
         if len(groups) < 3:
-            assignments.update({g: "train" for g in groups if g not in assignments})
+            assignments.update(dict.fromkeys(groups, "train"))
             warnings.append(f"{species}: fewer than 3 groups; kept entirely in train.")
-            continue
-        for split in ("val", "test"):
-            candidate = next((g for g in groups if g not in assignments), None)
-            if candidate is not None:
-                assignments[candidate] = split
-            elif not any(assignments.get(g) == split for g in groups):
-                warnings.append(f"{species}: no separate {split} group without crossing boundaries.")
-        for group in groups:
-            assignments.setdefault(group, "train")
-
-
-def _split_noise(groups: list[str], settings: SplitSettings) -> dict[str, str]:
-    groups = sorted(groups, key=lambda g: _seed(settings.seed, g))
-    if len(groups) < 3:
-        return {g: "train" for g in groups}
-    n_val, n_test = max(1, round(len(groups) * settings.fractions["val"])), max(1, round(len(groups) * settings.fractions["test"]))
-    if n_val + n_test >= len(groups):
-        n_val = n_test = 1
-    result = {g: "train" for g in groups}
-    result.update({g: "val" for g in groups[:n_val]})
-    result.update({g: "test" for g in groups[n_val:n_val + n_test]})
-    return result
+    for species, groups in sorted(species_groups.items(), key=lambda item: (len(item[1]), item[0])):
+        if len(groups) >= 3:
+            missing = _assign_stratum(groups, assignments, settings, species)
+            if missing:
+                warnings.append(f"{species}: no groups in {', '.join(missing)} with the existing group assignments.")
 
 
 def build_splits(observations: pd.DataFrame, config: Config) -> SplitResult:
@@ -183,24 +201,38 @@ def build_splits(observations: pd.DataFrame, config: Config) -> SplitResult:
     val_species, test_species, mode = _holdouts(frame[frame.role == "known"], settings, warnings)
     selected = set(val_species) | set(test_species)
     frame.loc[(frame.role == "known") & frame.label.isin(selected), "role"] = "heldout"
+    heldout = frame[frame.role == "heldout"]
     if mode == "shared_species_weaker":
-        held_groups = sorted(set(frame.loc[frame.label.isin(val_species), "group_id"].astype(str)), key=lambda g: _seed(settings.seed, g))
+        held_groups = sorted(set(heldout.group_id), key=lambda g: _seed(settings.seed, g))
         cut = max(1, len(held_groups) // 2)
         assignments = {g: ("holdout_val" if i < cut else "holdout_test") for i, g in enumerate(held_groups)}
     else:
-        assignments = {str(g): "holdout_val" for g in frame.loc[frame.label.isin(val_species), "group_id"].unique()}
-        assignments.update({str(g): "holdout_test" for g in frame.loc[frame.label.isin(test_species), "group_id"].unique()})
-    _stratify_known(frame, assignments, settings, warnings)
-    noise = [str(g) for g in frame.loc[(frame.role == "noise") & ~frame.group_id.isin(assignments), "group_id"].unique()]
-    assignments.update(_split_noise(noise, settings))
-    for group in frame.loc[(frame.role == "known") & ~frame.group_id.isin(assignments), "group_id"].astype(str).unique():
-        assignments[group] = "train"
-    frame["split"] = frame.apply(lambda row: "excluded" if row.role == "ignored" else assignments.get(str(row.group_id), "unlabelled"), axis=1)
+        assignments = {g: "holdout_val" for g in heldout.loc[heldout.label.isin(val_species), "group_id"]}
+        assignments.update({g: "holdout_test" for g in heldout.loc[heldout.label.isin(test_species), "group_id"]})
+    in_holdout_group = frame.group_id.isin(assignments)
+    companions = in_holdout_group & ~frame.role.isin(["heldout", "ignored"])
+    _stratify_known(frame[~in_holdout_group], assignments, settings, warnings)
+    noise = frame[(frame.role == "noise") & ~in_holdout_group]
+    for modality, rows in noise.groupby("modality"):
+        missing = _assign_stratum(set(rows.group_id), assignments, settings, f"noise:{modality}")
+        if missing:
+            warnings.append(f"{modality} noise: no groups in {', '.join(missing)} with the existing group assignments.")
+    frame["split"] = frame.group_id.map(assignments).fillna("unlabelled")
+    frame.loc[companions | frame.role.eq("ignored"), "split"] = "excluded"
     output = frame[["obs_id", "group_id", "split", "role"]].sort_values("obs_id").reset_index(drop=True)
-    active = output[output.role != "ignored"]
+    active = output[output.split != "excluded"]
     if (active.groupby("group_id").split.nunique() > 1).any():
-        raise AssertionError("a non-ignored group crossed splits")
+        raise AssertionError("an active group crossed splits")
     if not frame[(frame.label.isin(selected)) & (frame.split == "train")].empty:
         raise AssertionError("a held-out species reached train")
     counts = frame.groupby(["split", "role", "modality"], dropna=False).size().rename("n").reset_index().to_dict(orient="records")
-    return SplitResult(output, {"seed": settings.seed, "group_key_counts": key_counts, "group_key_used": sorted(key_counts), "holdout": {"val_species": val_species, "test_species": test_species, "mode": mode}, "counts_by_split_role_modality": counts, "n_groups": int(output.group_id.nunique()), "warnings": warnings})
+    return SplitResult(output, {
+        "seed": settings.seed,
+        "group_key_counts": key_counts,
+        "group_key_used": sorted(key_counts),
+        "holdout": {"val_species": val_species, "test_species": test_species, "mode": mode},
+        "counts_by_split_role_modality": counts,
+        "n_groups": int(output.group_id.nunique()),
+        "n_excluded_holdout_companions": int(companions.sum()),
+        "warnings": warnings,
+    })

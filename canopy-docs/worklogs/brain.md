@@ -39,3 +39,64 @@ CONTRACT: compliant with v1.3 §4 and §7.3; contract suite passes.
 DEPENDENCIES ADDED: none.
 KNOWN ISSUES / RISKS: An explicit holdout configuration whose species share a group falls back to automatic non-conflicting selection and warns; a future config validator could reject that ambiguity earlier.
 TIME SPENT: 47 minutes
+
+## BRN-01c, 20 Dec 2026 IST
+
+TASK: BRN-01c / last split fixes
+BRANCH: brain/split
+STATUS: done
+WHAT CHANGED: `canopy/split/splitter.py` excludes holdout companions, counts the newly excluded rows, and assigns whole groups using quotas per known species and noise modality. `canopy/split/stage.py` accepts `--limit` and uses the complete ingest artifact. `tests/split/test_brn01c.py` covers each review item, including writing and validating mixed-group artifacts.
+HOW TO RUN: `.venv-core/bin/python -m scripts.data.make_smoke` followed by `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --stages ingest,profile,split`.
+OUTPUTS: Smoke `splits.parquet` and `configs/splits/smoke_splits.csv` (32 rows each), `splits_summary.json`, and `logs/split.json`.
+CHOICES: Round quotas by largest remainder and aim for coverage of nonzero fractions where groups permit. Reserve rare known-label groups first and preserve existing assignments when another label or modality shares the group.
+RESULTS: The smoke builder reported `metadata_rows: 32`, with 16 audio and 16 image files, and `PASS: real media, provenance, sessions, noise, empty, unreadable, duplicate, missing metadata`. The split summary reported 31 groups and 0 newly excluded holdout companions. Each modality contributed 1 noise row to each of train, val, and test.
+TESTS: Before the fix, `.venv-core/bin/python -m pytest tests/split/test_brn01c.py -q --tb=short` produced `4 failed, 2 warnings in 0.99s`. Pytest reported:
+
+```text
+canopy.common.validate.ContractError: splits: holdout splits contain rows that are not held-out species
+E     {'val': 1} != {'val': 4}
+E     {'train': 18} != {'train': 12}
+E     {'test': 1} != {'test': 4}
+E   AssertionError: assert {'train', 'val'} == {'test', 'train', 'val'}
+E   SystemExit: split does not accept --limit because it can invalidate group boundaries
+```
+
+After the fix, `.venv-core/bin/python -m pytest -p no:cacheprovider tests/split tests/test_contract.py -q` reported `45 passed in 2.78s`. The first two smoke build attempts stopped at `ModuleNotFoundError: No module named 'PIL'` and `ModuleNotFoundError: No module named 'soundfile'`. Installing the existing pinned `requirements-core.txt` resolved both imports.
+
+The smoke pipeline reported:
+
+```text
+[ingest] in=32 out=32 warnings=2 0.107s
+[profile] in=32 out=2 warnings=0 0.038s
+[split] in=32 out=32 warnings=0 0.06s
+All requested stages finished; artifacts match the contract.
+```
+
+Ingest warned about one exact duplicate and one unreadable file, both declared by the smoke builder. A validator call with the wrong dataset ID returned `no artifacts at artifacts/smoke_v1`. The corrected `.venv-core/bin/python -m canopy.common smoke` reported `artifacts/smoke: contract OK`. The same pytest command then reported `46 passed in 2.26s` with smoke included.
+
+NOT TESTED: Model training and model quality.
+REVIEW FIRST: Holdout masks and shared-group quota assignment in `canopy/split/splitter.py`.
+DOCS UPDATED: `canopy/split/README.md`.
+CONTRACT: Split tests and contract suite pass.
+DEPENDENCIES ADDED: None. Installed existing core requirements locally.
+KNOWN ISSUES / RISKS: Shared groups can constrain coverage and prevent exact per-stratum fractions.
+TIME SPENT: Not tracked.
+
+## BRN-02, 20 Dec 2026 02:55 IST
+
+TASK: BRN-02 / probes, calibration, and predict
+BRANCH: brain/probes
+STATUS: done
+WHAT CHANGED: `canopy/brain/fit.py` fits recording-weighted probes on train-known units and temperatures on val-known units. `canopy/brain/predict.py` scores all splits in fitted spaces and excludes the training query's group from both reference distances. `canopy/brain/spaces.py` maps named spaces to unit rows. `tests/brain/test_probes.py` covers split isolation, a custom space, observation weights, contract validation, and reference exclusion.
+HOW TO RUN: In the core environment, run `python -m tests.fixtures.make_artifacts`, `python -m canopy.brain.fit --config artifacts/fixture/fixture.yaml`, `python -m canopy.brain.predict --config artifacts/fixture/fixture.yaml`, and `python -m canopy.common fixture`.
+OUTPUTS: The fixture produced model artifacts for Perch, BioCLIP and DINOv2, plus 464 rows in `predictions.parquet`.
+CHOICES: Temperature minimises weighted validation NLL. Reports include pre/post NLL and 10-bin ECE. Prototypes and fitting use observation weights. Distances use train references and remove the query group for training queries.
+RESULTS: Fixture CLI output included `[fit] in=144 out=3 warnings=0 0.221s`, `[predict] in=464 out=464 warnings=0 0.184s`, and `artifacts/fixture: contract OK`. The fixture exercises calibration reporting with 24 Perch validation units and 12 per image space. These are synthetic acceptance inputs.
+TESTS: The first full run reported `2 failed, 126 passed in 31.32s`. The DINOv2 alias caused `ValueError: dinov2: invalid embedding array or row indices`, and the weights assertion compared `2.0000000000000004` with `2.0`. Fixed the alias and compared weights with a tolerance. Final `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 .venv-core/bin/python -m pytest -p no:cacheprovider --ignore tests/vision -q` reported `128 passed in 20.32s`.
+NOT TESTED: Real ESC-50 artifacts, model quality, or the vision-specific test suite.
+REVIEW FIRST: Filtered Parquet reads in the fit stage and group exclusion in the predict stage.
+DOCS UPDATED: `canopy/brain/README.md`.
+CONTRACT: Shared validator passed on the generated fixture.
+DEPENDENCIES ADDED: None. Uses SciPy from the existing scikit-learn environment.
+KNOWN ISSUES / RISKS: Vectorless detections remain in the detection table. A space needs two train classes to fit. A space without usable known validation rows uses temperature one and records why.
+TIME SPENT: Not tracked.

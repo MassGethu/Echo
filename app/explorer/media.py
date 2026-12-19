@@ -79,8 +79,7 @@ def photo(path: Path, mtime_ns: int, box: tuple[float, float, float, float] | No
     from PIL import Image, ImageOps
 
     with Image.open(path) as source:
-        image = ImageOps.exif_transpose(source) if box is None else source  # boxes refer to stored pixels
-        image = image.convert("RGB")
+        image = ImageOps.exif_transpose(source).convert("RGB")  # boxes refer to the upright photo
     if box:
         x, y, w, h = box
         image = image.crop((int(x * image.width), int(y * image.height),

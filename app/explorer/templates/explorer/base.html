@@ -10,20 +10,21 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav">
-  <a class="brand" href="{% url 'overview' data.id %}">Canopy</a>
+  <a class="brand" href="{% url 'overview' data.home.id %}">Canopy</a>
   <nav aria-label="Pages">
-    <a href="{% url 'overview' data.id %}"{% if page == 'overview' %} aria-current="page"{% endif %}>Overview</a>
-    <a href="{% url 'inspector' data.id %}"{% if page == 'inspector' %} aria-current="page"{% endif %}>Inspector</a>
-    <a href="{% url 'map' data.id %}"{% if page == 'map' %} aria-current="page"{% endif %}>Discovery map</a>
-    <a href="{% url 'evaluation' data.id %}"{% if page == 'evaluation' %} aria-current="page"{% endif %}>Evaluation</a>
+    <a href="{% url 'overview' data.home.id %}"{% if page == 'overview' %} aria-current="page"{% endif %}>Overview</a>
+    <a href="{% url 'inspector' data.home.id %}"{% if page == 'inspector' and not data.reference %} aria-current="page"{% endif %}>Inspector</a>
+    <a href="{% url 'map' data.home.id %}"{% if page == 'map' %} aria-current="page"{% endif %}>Discovery map</a>
+    <a href="{% url 'evaluation' data.home.id %}"{% if page == 'evaluation' %} aria-current="page"{% endif %}>Evaluation</a>
+    <a href="{% url 'upload' data.home.id %}"{% if page == 'upload' or data.reference %} aria-current="page"{% endif %}>Check a file</a>
   </nav>
   <details class="datasets">
-    <summary>{{ data.id }}</summary>
-    <ul>{% for id in datasets %}<li><a href="{% url 'overview' id %}"{% if id == data.id %} aria-current="true"{% endif %}>{{ id }}</a></li>{% endfor %}</ul>
+    <summary>{{ data.home.id }}</summary>
+    <ul>{% for id in datasets %}<li><a href="{% url 'overview' id %}"{% if id == data.home.id %} aria-current="true"{% endif %}>{{ id }}</a></li>{% endfor %}</ul>
   </details>
 </header>
 {% if data.is_sample %}<p class="sample">Sample: the files are real, but every decision here is made up. Don't report anything from it.</p>{% endif %}
-<main id="main">{% block main %}{% endblock %}</main>
+<main id="main" class="{{ page }}">{% block main %}{% endblock %}</main>
 {% block scripts %}{% endblock %}
 </body>
 </html>

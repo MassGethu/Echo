@@ -19,6 +19,20 @@ Review of AUD-03 (19 Dec): **merged.** Both fixes and the train-only fit are rig
 - Once BRN-01b is merged, run `python -m canopy.pipeline.run --config configs/proxy_audio.yaml --available` and report the real precision, recall and PR-AUC with counts.
 - ACCEPTANCE: a test for each missing-role case; real validation numbers in the worklog.
 
+Review of PR 6 (20 Dec 01:15): **returned, not merged.** The file-matching fix, the separate folder for trial runs and the shared helpers are good and stay. Left to do:
+1. **One bad recording stops the noise gate.** `fit.run` raises `ValueError` if any readable recording has no windows. But `stage.py` skips a file it cannot decode, and ingest may have marked that file readable. Keep the error for a partial run, but for files listed as decode failures in the audio stage's record, print a warning and continue.
+2. The two missing-role cases above are still not done.
+- ACCEPTANCE: a test where `_prepare` raises for one recording and `fit.run` still finishes; the existing partial-input test still passes.
+
+Second review of PR 6: **merged.** A failed decode is now a warning, an unexplained gap still stops the run, and each missing-role case has a test. The ESC-50 `val` numbers (precision 0.974, recall 0.996, PR-AUC 0.999 on 285 clips) are reported by Aryan; the manager has not re-run them. Start AUD-04.
+
+## GitHub Actions (D-033)
+- The repository and its Actions logs are public. Keys only as repository secrets, never printed. `permissions: contents: read`, triggers `push` and `pull_request`, never `pull_request_target`.
+- The test job: Python 3.11, `requirements-core.txt`, `python -m pytest -q --ignore tests/vision`, then the smoke run with `--available`. No model downloads in this job.
+- No job commits to a branch, and no recordings or weights are committed or uploaded where the public can fetch them.
+
+Review of PR 8: **merged.** It follows every rule above. The smoke step uses generated audio only, so it does not cover images or any model.
+
 ## AUD-04 Regional and field audio (Phase B)
 - INPUTS: your 215 Xeno-canto clips; `configs/nilgiris.yaml` from DAT-02; `configs/soundscape.yaml` from DAT-03.
 - Regional: extend to the shared species list in `configs/reference/nilgiris_species.csv`, about 40 recordings per species where they exist, frogs included. Ask for recordings dated from 2025-09-01 on as well, and report how many there are per species. Hand clips and metadata to Data, who owns the combined config.
