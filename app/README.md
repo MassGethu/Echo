@@ -16,12 +16,14 @@ Each valid `configs/*.yaml` is a dataset at `/<dataset_id>/`. A page whose files
 | Inspector | the raw file, its windows or detections, decision, nearest examples |
 | Discovery map | clusters, decisions, `cases.json` |
 | Evaluation | `eval.json` only |
+| Check a file | one uploaded file, judged by `canopy.pipeline.infer`, then shown in the Inspector |
 
 | File | Does |
 |---|---|
 | `explorer/store.py` | the only code that reads artifacts |
 | `explorer/media.py` | spectrograms, WAV clips, photo crops, made on request |
 | `explorer/views.py` | pages, confirm, set aside, undo |
+| `explorer/uploads.py` | takes an upload, runs it in the background, reports progress |
 | `explorer/models.py` | `CaseAction`: each decision with its reason and time, in `actions.sqlite3` (not in Git) |
 | `explorer/static/explorer/map.js` | draws the map: known species are hills, noise is water, unconfirmed cases are blank |
 | `make_sample.py` | **made-up decisions** on the real smoke files, dataset `sample` |
@@ -32,6 +34,12 @@ Rules:
 - Confirming a pattern records a person's decision. It does not teach the models anything yet.
 - It is a local tool with no login. Do not put it on a public address.
 
-Not built: upload to verdict (needs INT-04 `infer_file`), few-shot learning, evaluation plots.
+Check a file:
+- Photos need `.venv-vision`, recordings need `.venv-audio`, each with its models already downloaded. Without them the page says what is missing.
+- Opening the page loads the models. Do it once before a demo; the first time after installing can take minutes.
+- An uploaded file has the address `/<dataset_id>~<upload_id>/` and lives in `artifacts/<dataset_id>/adhoc/`.
+- There is no verdict until `canopy.brain.infer.decide_upload` exists (CONTRACT §8). The page shows the measurements and says so.
+
+Not built: few-shot learning, evaluation plots.
 
 Fonts are in `explorer/static/explorer/fonts/`, from Google Fonts under the SIL Open Font Licence (texts beside them).

@@ -37,10 +37,15 @@ Review of BRN-01c (20 Dec 01:15): **merged.** All four fixed, with a test each. 
 Review of BRN-02 (PR 9): **merged.** Train-only fitting, group exclusion and distances checked; not yet run on real embeddings. One follow-up, do it before BRN-03 uses the probabilities:
 - When `val` is classified perfectly, the fitted temperature collapses (0.03 on the fixture) and every known probability becomes 1.0. Held-out species then also score a median of 0.96 to 1.00. Set a lower bound on the temperature, warn when it is reached, and test it with perfectly separable `val` data. Choose the bound without looking at `holdout_test`.
 
+Review of PR 10 (`brain/calibration`): **returned, not merged.** The warning, the recorded fields, the cache refresh and the test are right and stay. Only the bound is wrong:
+- 0.5 is above the temperature real data needs. On 2,239 Nilgiris photos (whole images, grouped by observer and day, 5 random splits) the best temperature averaged 0.23 to 0.32. With the 0.5 floor, calibration error on unseen groups rose from 0.03 to 0.22 (BioCLIP 2, 40 species) and from 0.05 to 0.16 (DINOv2, 40 species).
+- Set `MIN_TEMPERATURE = 0.1`. It never bound on those photos and still stops the 0.03 collapse. Update the README, worklog and the test's literal 0.5.
+
 ## BRN-03 Gates, thresholds and fuse stub (Phase B)
 - READ: CONTEXT §7, EVALUATION §4, CONTRACT §7.8–§7.9.
 - OUTPUTS: `thresholds.json`, `decisions.parquet`, `fused.parquet` with `branch = single`, then the ecological branch from `eco_scores.parquet`.
 - ACCEPTANCE: one test per category; every decision has a full gate trace and reason; thresholds come only from `val` and `holdout_val`; a missing ecology file gives `no_data`.
+- ALSO: `canopy/brain/infer.py` with `decide_upload(reference, upload)`, exactly as in CONTRACT §8. The upload page calls it, so this is what turns an upload into a verdict (gate: Sun 23:00). Share the scoring code with `predict.py` and `decide.py`; do not write it twice. Test it with an upload whose vectors are copied from one known and one held-out unit, and check that nothing in `reference` changed.
 
 ## BRN-04 Clusters, cases and priority (Phase B)
 - READ: CONTEXT §7, CONTRACT §7.10.

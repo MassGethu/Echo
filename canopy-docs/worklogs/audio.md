@@ -216,3 +216,118 @@ DEPENDENCIES ADDED: Pinned Model Zoo 0.14.3 source archive at the commit above, 
 KNOWN ISSUES / RISKS: The pinned ONNX API is from an upstream commit ahead of the latest published release. Proxy metrics require a real grouped split after BRN-01b merges.
 
 TIME SPENT: About 7 minutes by the workspace clock.
+
+## DAT-02 handoff, 20 Dec 2026 02:26 IST
+
+TASK: Publish the AUD-02 regional audio for Data
+
+BRANCH: audio/review-fixes
+
+STATUS: done
+
+OUTPUTS: [Nilgiris audio v1](https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v1) lists `nilgiris_audio_v1.zip` (647,470,481 bytes). SHA-1: `7680e7502e5a0a4ce666180c3f3c62e617da0723`. The uploaded asset's SHA-256 matched the local ZIP (`b75aa4dd040c507f63235ea7cfb2b202db5323fe84a2a2e2bcf99a69e9edf392`).
+
+RESULTS: Published 215 of 215 source rows, matching the AUD-02 worklog. The original subsets contain 155 and 60 clips respectively. One recording (`Orthotomus sutorius`) is dated 2025-09-01 or later, and one recording has an unavailable date. Zero files or rows were excluded.
+
+| Species | Clips |
+|---|---:|
+| Acridotheres tristis | 12 |
+| Centropus sinensis | 8 |
+| Dicrurus macrocercus | 11 |
+| Eudynamys scolopaceus | 20 |
+| Halcyon smyrnensis | 20 |
+| Leptocoma zeylonica | 20 |
+| Oriolus xanthornus | 20 |
+| Orthotomus sutorius | 20 |
+| Prinia socialis | 20 |
+| Psilopogon haemacephalus | 4 |
+| Psilopogon viridis | 20 |
+| Pycnonotus jocosus | 20 |
+| Pycnonotus luteolus | 20 |
+
+CHECKS: Matched every row to the recording ID and WAV, decoded every file, and checked duration, recordist, source URL and allowed licence. ZIP integrity test passed. The 218 ZIP entries are the 215 WAVs, two `recordings.csv` files beside their respective `audio/` folders, and `CREDITS.txt`. The file and metadata checks found no secrets, ESC-50 or unrelated files. Original data and CSVs stayed local; only this worklog entered Git.
+
+TESTS: The first `gh release create` attempt returned `read: connection reset by peer` during upload. The unfinished draft disappeared, and a fresh run of the same command succeeded. `gh release view data-nilgiris-audio-v1 --repo MassGethu/Echo` returned `draft: false` and `asset: nilgiris_audio_v1.zip`. No merge or pull request was made.
+
+## AUD-03b, 20 Dec 2026 02:26 IST
+
+TASK: AUD-03b / Finish the noise gate
+
+BRANCH: audio/review-fixes
+
+STATUS: partial — missing-role behavior verified; real metrics blocked by the split stage on main
+
+WHAT CHANGED: `canopy/audio/fit.py` now warns and exits successfully when a training role is absent, removes the old model, and clears `noise_prob`. When a validation role is absent it fits on train, writes predictions, and reports unavailable precision, recall and PR-AUC as null. `tests/audio/test_noise_split.py` covers each missing role in train and val. Updated `canopy/audio/README.md`.
+
+HOW TO RUN:
+```sh
+.venv-audio/bin/python -m pytest -q tests/audio tests/test_contract.py
+HF_HOME="/Users/aryandixit/Echo/models_cache/huggingface" HF_HUB_OFFLINE=1 \
+  .venv-core/bin/python -m canopy.pipeline.run --config configs/proxy_audio.yaml --available
+```
+
+OUTPUTS: The fixture checks cover stale model removal, null probabilities, and successful prediction when metrics are unavailable. The real run produced observations and profile artifacts in an isolated export of `origin/main` (`c399483`) with the local Audio code and existing data and environments. It stopped before writing an approved split or fitting a real model. The current branch was not merged.
+
+CHOICES: Keep missing metrics null and list the available clip/group counts. Use only train assignments for fitting. Ran the main pipeline from an isolated export because this handoff explicitly prohibited a merge. The later `origin/main` head `8985600` had no changes under `canopy/split` compared with the tested snapshot.
+
+RESULTS: ESC-50 ingestion matched `2000 of 2000 rows` and finished with `in=2000 out=2000 warnings=0`. The subsequent real split finished with `in=2000 out=0 warnings=1` and raised:
+```text
+canopy.common.validate.ContractError: splits: holdout splits contain rows that are not held-out species
+STOPPED: stage 'split' failed (canopy.split.stage, exit code 1). Full output: artifacts/proxy_audio_v1/logs/output/canopy.split.stage.log
+```
+No validation precision, recall, PR-AUC, or train/validation counts were computed from a rejected split.
+
+TESTS: `.venv-audio/bin/python -m pytest -q tests/audio tests/test_contract.py` returned `43 passed, 34 warnings in 3.74s`. `git diff --check` passed. The real pipeline command exited 1 at split validation.
+
+NOT TESTED: Real classifier fit and validation with the corrected, merged split.
+
+REVIEW FIRST: Missing-role branches in `canopy/audio/fit.py`.
+
+DOCS UPDATED: Audio README and this worklog.
+
+CONTRACT: Fixture checks pass. The upstream split violates the held-out role rule on real ESC-50 and blocks fit. BRN-01c was not merged at the last fetch.
+
+DEPENDENCIES ADDED: none.
+
+KNOWN ISSUES / RISKS: Real acceptance remains pending until the corrected split reaches main and passes validation.
+
+## AUD-03b / PR 6 review, 20 Dec 2026 02:55 IST
+
+TASK: Handle audio preparation failures and finish real noise-gate validation
+
+BRANCH: audio/review-fixes (PR 6)
+
+STATUS: done
+
+WHAT CHANGED: `canopy/audio/stage.py` records failed observation IDs in the private embedding manifest. `canopy/audio/fit.py` warns for missing windows explained by those failures and rejects unexplained gaps. `tests/audio/test_noise_split.py` exercises a failing `_prepare`, preserves the partial-input regression, and checks both missing-role behaviors for either role.
+
+HOW TO RUN:
+```sh
+.venv-audio/bin/python -m pytest -q tests/audio
+.venv-core/bin/python -m pytest -q --ignore tests/vision
+HF_HOME="$PWD/models_cache/huggingface" HF_HUB_OFFLINE=1 .venv-core/bin/python -m canopy.pipeline.run --config configs/proxy_audio.yaml --available
+.venv-core/bin/python -m canopy.common proxy_audio_v1
+```
+
+OUTPUTS: ESC-50 split has 2,000 observations. Fit wrote local `models/noise_clf_perch.joblib` and populated `noise_prob` for all 2,000 audio windows. The generated split CSV is kept with the local artifacts.
+
+CHOICES: Accept missing observations only when the embedding manifest records their preparation failures. Legacy caches refresh the failure record on their next stage run. Fit metrics cover the known and noise roles in val and use mean probabilities per clip with the existing 0.5 decision boundary.
+
+RESULTS: The pipeline printed the following real ESC-50 counts and metrics:
+```json
+{"train": {"clips": 873, "groups": 645, "known_clips": 196, "noise_clips": 677, "windows": 873}, "val": {"clips": 285, "groups": 216, "known_clips": 60, "noise_clips": 225, "pr_auc": 0.999158381134797, "precision": 0.9739130434782609, "recall": 0.9955555555555555, "windows": 285}}
+```
+
+TESTS: Audio tests returned `14 passed, 8 warnings in 2.80s`. Full tests excluding Vision returned `136 passed in 18.14s`. The first pipeline attempt on the earlier main failed with `ContractError: splits: holdout splits contain rows that are not held-out species`. After merging the updated main with BRN-01c, the same command returned `Available stages finished; artifacts match the contract.` The direct validator returned `artifacts/proxy_audio_v1: contract OK`.
+
+NOT TESTED: Vision model tests and downstream Brain or ecology stages. No results are reported for test or holdout splits.
+
+REVIEW FIRST: `failed_obs_ids` in the stage cache and the missing-window check in `fit.run`.
+
+DOCS UPDATED: This worklog; missing-role behavior remains documented in the Audio README.
+
+CONTRACT: Passed the real proxy artifact check.
+
+DEPENDENCIES ADDED: none.
+
+KNOWN ISSUES / RISKS: These validation results use ESC-50, a proxy dataset.

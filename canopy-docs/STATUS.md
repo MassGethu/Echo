@@ -2,12 +2,12 @@
 
 Updated by the manager at every checkpoint. Agents may append only inside their own role section.
 
-**Contract version:** 1.4 (20 Dec 00:15: stage module names fixed, trial runs kept apart, see CONTRACT §3; 1.3, 19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
+**Contract version:** 1.5 (20 Dec 03:20: an upload is a dataset of one file, judged by `decide_upload`, see CONTRACT §8; 1.4, 20 Dec 00:15: stage module names fixed, trial runs kept apart, see CONTRACT §3; 1.3, 19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
 **Phase:** A, Foundation. Gate: Sun 20 Dec 13:00
 **Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
 **Current tag on main:** none
 **Smoke on main:** set merged; ingest, profile and split pass. Full run waits for the model stages
-**Last updated:** 20 Dec 02:35 IST by manager
+**Last updated:** 20 Dec 03:20 IST by manager
 
 ## Roles
 
@@ -28,8 +28,10 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 
 ## Integrator
 - Done: INT-02 ingest and profile; INT-03 pipeline (full smoke run waits for split and model stages); design board (D-032)
-- Current: INT-05 app. Four pages work on made-up sample decisions; not yet seen with real ones
-- Next: INT-04 inference API and upload to verdict, waiting for model stages
+- Done: INT-04 up to the decision. Photos and recordings can be uploaded, the real models run, and the page shows what they found. The smoke pipeline ran with both real models up to `predict`
+- Waiting: the verdict itself needs `decide_upload` (BRN-03, CONTRACT §8). Until then uploads say "No decision yet"
+- Current: INT-05 app. The other pages work on made-up sample decisions; not yet seen with real ones
+- To review: `brain/calibration` (draft), `data/ecology`
 
 ## Data
 - Done: DAT-01 smoke set (merged)
@@ -37,21 +39,21 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Next: DAT-03 linked and field data
 
 ## Audio
-- Done: AUD-01, AUD-02, AUD-03 (merged)
-- Returned: PR 6 (`audio/review-fixes`), one fault to fix; see AUD-03b in `tasks/audio.md`. The split is ready, so real noise-gate numbers are no longer blocked
-- Also: GitHub Actions, under the rules in D-033
-- Next: AUD-04 regional and field audio
+- Done: AUD-01, AUD-02, AUD-03, AUD-03b (merged through PR 6) and GitHub Actions (PR 8). 215 regional recordings published and checked
+- Current: AUD-04 regional and field audio
+- Next: AUD-05
 
 ## Vision
 - Done: 1,200 Caltech images, 240 of them empty
-- Partial: VIS-01b and VIS-02 (merged through PR 4 and PR 7). The code and fixture tests are ready; no model has run on a real image
-- Current: model weights, being handed over outside Git; then the benchmark, the 20-image look and the `val` counts
+- Partial: VIS-01b and VIS-02 (merged through PR 4 and PR 7). The code and fixture tests are ready; the manager has run the detector on a few smoke photos on a Mac, about 0.15 s each once loaded, not measured as accuracy
+- Current: model weights are in the GitHub Release `vision-weights-v1`; then the benchmark, the 20-image look and the `val` counts
 - Next: VIS-03 embeddings
 
 ## Brain
 - Done: BRN-01 split stage with all fixes (BRN-01c merged). Splits may now be used for training
 - Done: BRN-02 probes and predict (merged through PR 9), tested on fixtures only
-- Current: the temperature follow-up in `tasks/brain.md`, then BRN-03 gates and thresholds
+- Returned: PR 10 (`brain/calibration`), lower the temperature bound to 0.1; see `tasks/brain.md`
+- Current: that fix, then BRN-03 gates and thresholds
 - Next: BRN-04
 
 ## Fog challenge (parked; paste verbatim if it arrives)

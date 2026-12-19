@@ -1,26 +1,27 @@
 {% extends "explorer/base.html" %}{% load static %}
 {% block title %}{{ category_name|default:"Inspector" }}, Canopy{% endblock %}
 {% block main %}
-<div class="tools">
+{% if data.reference %}<div class="tools"><p>Your file, compared with <b>{{ data.reference.id }}</b></p><div class="step">{% if n_queue > 1 %}<span class="num">{{ position }} of {{ n_queue }}</span>{% if previous %}<a id="previous" href="{% url 'unit' data.id previous %}">Previous</a>{% endif %}{% if next %}<a id="next" href="{% url 'unit' data.id next %}">Next</a>{% endif %}{% endif %}<a href="{% url 'upload' data.home.id %}">Check another file</a></div></div>
+{% else %}<div class="tools">
   <nav class="filters" aria-label="Show">{% for key, name in filters %}<a href="{% if key %}{% url 'inspector' data.id %}?show={{ key }}{% elif unit %}{% url 'unit' data.id unit.unit_id %}{% endif %}"{% if key == wanted %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>
   {% if unit %}<div class="step"><span class="num">{{ position }} of {{ n_queue }}</span>
     {% if previous %}<a id="previous" href="{% url 'unit' data.id previous %}{% if wanted %}?show={{ wanted }}{% endif %}">Previous</a>{% endif %}
     {% if next %}<a id="next" href="{% url 'unit' data.id next %}{% if wanted %}?show={{ wanted }}{% endif %}">Next</a>{% endif %}</div>{% endif %}
-</div>
+</div>{% endif %}
 {% if not unit %}
   <section class="lead"><h1>{% if missing %}Nothing to inspect yet{% else %}Nothing in this group{% endif %}</h1></section>
   {% include "explorer/_waiting.html" with what="The sounds and photos have not been cut into detections yet." %}
 {% else %}
 <section class="lead verdict">
   <h1>{% if unit.category == 'KNOWN' %}{{ unit.species|join:" and " }}{% elif unit.category == 'UNFAMILIAR' %}Unfamiliar to our reference set{% elif unit.category == 'NOISE' %}Noise, not an animal{% elif unit.category == 'AMBIGUOUS' %}Too unclear to call{% else %}No decision yet{% endif %}</h1>
-  <p>{{ unit.reason|default:"This one has been measured, but the decision stage has not run." }}</p>
+  <p>{% if unit.reason %}{{ unit.reason }}{% elif undecided %}The file was measured. {{ undecided }}{% else %}This one has been measured, but the decision stage has not run.{% endif %}</p>
 </section>
 
 {% if not has_file %}<p class="waiting">The raw file is not on this computer, so it can't be shown or played.</p>
 {% elif unit.unit_type == 'audio' %}
 <figure class="strip" id="strip" data-clip="{% url 'clip' data.id unit.unit_id %}" data-span="{{ span_start|stringformat:'.3f' }} {{ span_end|stringformat:'.3f' }}" data-from="{{ unit.start_s|stringformat:'.3f' }}">
   <div class="paper">
-    <i class="marker {{ unit.category|default:'' }}" style="left:{{ window.left|stringformat:'.3f' }}%;width:{{ window.width|stringformat:'.3f' }}%"></i>
+    {% if window.width < 99 %}<i class="marker {{ unit.category|default:'' }}" style="left:{{ window.left|stringformat:'.3f' }}%;width:{{ window.width|stringformat:'.3f' }}%"></i>{% endif %}
     <img src="{% url 'strip' data.id unit.unit_id %}" alt="Spectrogram of the recording. The marked stretch is the one being judged.">
     {% for m in marks %}<a class="tab {{ m.category|default:'' }}" style="left:{{ m.left|stringformat:'.3f' }}%;width:{{ m.width|stringformat:'.3f' }}%" href="{% url 'unit' data.id m.unit_id %}{% if wanted %}?show={{ wanted }}{% endif %}" aria-label="Sound at {{ m.start_s|floatformat:1 }} seconds"{% if m.unit_id == unit.unit_id %} aria-current="true"{% endif %}></a>{% endfor %}
     <i class="playhead" hidden></i>
@@ -42,6 +43,14 @@
     <table><thead><tr><th>Check</th><th>Value</th><th>Limit</th><th>Result</th></tr></thead><tbody>{% for g in unit.gate_trace %}<tr><td>{{ g.gate }}</td><td class="num">{{ g.value|floatformat:2 }}</td><td class="num">{{ g.threshold|floatformat:2 }}</td><td>{% if g.passed %}passed{% else %}<b class="stop">stopped</b>{% endif %}</td></tr>{% endfor %}</tbody></table>
   </section>{% endif %}
   <section>
+    <h2>What the models measured</h2>
+    <dl>{% if unit.guesses.detected %}<dt>Found in the photo</dt><dd>{% if unit.guesses.detected == 'empty' %}nothing{% else %}{{ unit.guesses.detected }}, score {{ unit.guesses.detection|floatformat:2 }}{% endif %}</dd>{% endif %}
+    {% if unit.unit_type == 'audio' %}<dt>Chance it is noise</dt><dd>{% if unit.guesses.noise is None %}not measured{% else %}{{ unit.guesses.noise|floatformat:2 }}{% endif %}</dd>{% endif %}
+    <dt>Quality</dt><dd>{{ unit.quality|floatformat:2 }}</dd>
+    {% for g in unit.guesses.names %}<dt>{% if forloop.first %}Model's first guesses{% endif %}</dt><dd>{{ g.name }}{% if unit.unit_type == 'image' %}, {{ g.score|floatformat:2 }}{% endif %}</dd>{% endfor %}</dl>
+    {% if unit.guesses.names %}<p class="quiet">Raw guesses from a ready-made model, not our decision.</p>{% endif %}
+  </section>
+  <section>
     <h2>Where it came from</h2>
     <dl><dt>File</dt><dd>{{ obs.rel_path|default:"not recorded" }}</dd>
     <dt>Labelled as</dt><dd>{{ obs.label|default:"no label" }}</dd>
@@ -51,8 +60,8 @@
     <dt>Fits this place and time</dt><dd>{% if unit.eco_flag == 'consistent' %}yes{% elif unit.eco_flag == 'unexpected' %}unexpected{% else %}not enough data{% endif %}</dd></dl>
   </section>
 </div>
-{% if nearest %}<section class="block"><h2>Closest known examples</h2><div class="thumbs">{% for n in nearest %}<a href="{% url 'unit' data.id n.unit_id %}"><img src="{% url 'thumb' data.id n.unit_id %}" alt="" loading="lazy"><span>{{ n.label|default:"no label" }}</span></a>{% endfor %}</div></section>{% endif %}
-<section class="block"><h2>Others in this group</h2><div class="thumbs small">{% for q in queue %}<a href="{% url 'unit' data.id q.unit_id %}{% if wanted %}?show={{ wanted }}{% endif %}"{% if q.unit_id == unit.unit_id %} aria-current="true"{% endif %} aria-label="{{ q.unit_type }} {{ forloop.counter }}"><img src="{% url 'thumb' data.id q.unit_id %}" alt="" loading="lazy"></a>{% endfor %}</div></section>
+{% if nearest %}<section class="block"><h2>Closest known examples</h2><div class="thumbs">{% for n in nearest %}<a href="{% url 'unit' data.home.id n.unit_id %}"><img src="{% url 'thumb' data.home.id n.unit_id %}" alt="" loading="lazy"><span>{{ n.label|default:"no label" }}</span></a>{% endfor %}</div></section>{% endif %}
+{% if n_queue > 1 %}<section class="block"><h2>{% if data.reference %}Everything found in this file{% else %}Others in this group{% endif %}</h2><div class="thumbs small">{% for q in queue %}<a href="{% url 'unit' data.id q.unit_id %}{% if wanted %}?show={{ wanted }}{% endif %}"{% if q.unit_id == unit.unit_id %} aria-current="true"{% endif %} aria-label="{{ q.unit_type }} {{ forloop.counter }}"><img src="{% url 'thumb' data.id q.unit_id %}" alt="" loading="lazy"></a>{% endfor %}</div></section>{% endif %}
 {% endif %}
 {% endblock %}
 {% block scripts %}<script src="{% static 'explorer/inspector.js' %}"></script>{% endblock %}
