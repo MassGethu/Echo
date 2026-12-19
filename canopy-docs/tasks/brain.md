@@ -17,6 +17,14 @@ The pipeline is on `main`. Use the module names in CONTRACT §3 (`canopy/brain/f
 6. Species with fewer than 3 groups go to `train` and are listed in the warnings.
 - ACCEPTANCE: one new test per item, each seen failing before the fix; runs with `configs/proxy_audio.yaml`; contract check passes.
 
+## BRN-01c Last split fixes (Phase A, do this first, on `brain/split`)
+Review of BRN-01b at `b43db8a`: **not merged yet.** Fixed and confirmed: ignored labels, shared config loader, choosing a pair that does not share groups, both held-out sets filled in shared mode, rare species. It runs on the real smoke set and passes the contract check there, but that set has no mixed groups. Four items are left:
+1. **Other rows in a held-out group are not `excluded`** (D-027, EVALUATION §2 step 6). With one extra species present in every group, 24 known rows landed in `holdout_val` and `holdout_test`. The contract check rejects this. Report the number of rows lost in the summary.
+2. **`split.fractions` is ignored for known species.** Each species gets one `val` and one `test` group whatever its size. With 20 groups per species the result was 90/5/5, not 60/20/20.
+3. **Noise is split across both modalities together.** On the smoke set, audio noise has no `test` clip. Divide noise within each modality.
+4. `--limit` on the split stage exits with an error. Accept it and ignore it.
+- ACCEPTANCE: one new test per item, each seen failing first; the mixed-group test also runs the contract check; after merging `origin/main`, `python -m scripts.data.make_smoke` then `python -m canopy.pipeline.run --config configs/smoke.yaml --stages ingest,profile,split` finishes.
+
 ## BRN-02 Probes, calibration and predict (Phase A)
 - READ: CONTEXT §7 gate 3, CONTRACT §7.6–§7.7.
 - INPUTS: embeddings and unit tables. Aryan's ESC-50 artifacts are real and ready; ask for the zip.

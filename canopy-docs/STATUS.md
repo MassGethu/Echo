@@ -6,8 +6,8 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 **Phase:** A, Foundation. Gate: Sun 20 Dec 13:00
 **Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
 **Current tag on main:** none
-**Smoke on main:** not yet run (pipeline works; no smoke set yet)
-**Last updated:** 20 Dec 00:30 IST by manager
+**Smoke on main:** set merged; ingest and profile pass. Full run waits for split and the model stages
+**Last updated:** 20 Dec 00:00 IST by manager
 
 ## Roles
 
@@ -27,13 +27,14 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 | 19 Dec 23:30 | Shared config, schemas and validator. Audio embedding, reported by Aryan on 2,000 ESC-50 and 215 regional recordings; the manager ran its unit tests, not the model | No vision model has run. Split returned for fixes. No smoke set. No ingest | D-020 to D-025 |
 
 ## Integrator
-- Done: INT-02 ingest and profile; INT-03 pipeline (smoke run waits for DAT-01)
+- Done: INT-02 ingest and profile; INT-03 pipeline (full smoke run waits for split and model stages)
 - Current: INT-04 design board and inference API
 - Next: INT-05 app
 
 ## Data
-- Current: DAT-01 smoke set (was blocked by the brief; unblocked 20 Dec 00:30, D-031)
-- Next: DAT-02 Nilgiris reference set
+- Done: DAT-01 smoke set (merged)
+- Current: DAT-02 Nilgiris reference set
+- Next: DAT-03 linked and field data
 
 ## Audio
 - Done: AUD-01, AUD-02, AUD-03 (merged)
@@ -46,8 +47,8 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Next: VIS-02 detections and crops
 
 ## Brain
-- Returned: BRN-01
-- Current: BRN-01b split fixes on `brain/split`
+- Returned: BRN-01; BRN-01b reviewed at `b43db8a`, most fixes work, four left
+- Current: BRN-01c, the four fixes in `tasks/brain.md`, on `brain/split`
 - Next: BRN-02 probes and predict
 
 ## Fog challenge (parked; paste verbatim if it arrives)
