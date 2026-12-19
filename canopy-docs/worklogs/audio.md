@@ -87,3 +87,65 @@ DEPENDENCIES ADDED: `numpy==2.4.6`, `opensoundscape==0.13.5`, `pandas==3.1.2`, `
 KNOWN ISSUES / RISKS: The sandboxed probe aborted during the first retry. The local run outside the sandbox passed. The Xeno-canto key is present in the ignored local environment file. The original 19:15 IST deadline had already passed.
 
 TIME SPENT: About 8 minutes on the authorized retry.
+
+## AUD-02, 19 Dec 2026 22:00 IST
+
+TASK: AUD-02 / Windows, embeddings and quality
+
+BRANCH: audio/perch-embed, based on audio/setup
+
+STATUS: partial — stage and proxy runs verified, team contract suite unavailable
+
+WHAT CHANGED:
+- `canopy/audio/stage.py` implements the CPU stage, cache, artifact schema and corruption log.
+- `canopy/audio/windows.py` defines sample-aligned window starts and source-signal quality features.
+- `tests/audio/make_observations.py` generates marked proxy fixtures until INT-02 is available.
+- `tests/audio/test_windows.py` covers tail handling and quality bounds.
+- `scripts/download_xeno_canto.py` downloads and attributes regional audio and can write a local combined config.
+- `requirements-audio.txt` pins the new direct imports.
+
+HOW TO RUN:
+```sh
+export HF_HOME="$PWD/models_cache/huggingface"
+export HF_HUB_OFFLINE=1
+.venv-audio/bin/python tests/audio/make_observations.py --config configs/proxy_audio.yaml --include-corrupt
+.venv-audio/bin/python -m canopy.audio.stage --config configs/proxy_audio.yaml --limit 20
+.venv-audio/bin/python -m canopy.audio.stage --config configs/proxy_audio.yaml --limit 20
+.venv-audio/bin/python tests/audio/make_observations.py --config configs/proxy_audio.yaml
+.venv-audio/bin/python -m canopy.audio.stage --config configs/proxy_audio.yaml
+.venv-audio/bin/python scripts/download_xeno_canto.py \
+  --output data/raw/proxy_audio/ESC-50-master/xeno_canto --box 8,73,20,78 --per-species 20 \
+  'Psilopogon viridis' 'Iole indica' 'Pycnonotus jocosus' 'Copsychus saularis' \
+  'Psilopogon haemacephalus' 'Centropus sinensis' 'Dicrurus macrocercus' \
+  'Leptocoma zeylonica' 'Halcyon smyrnensis' 'Orthotomus sutorius' \
+  'Pycnonotus luteolus' 'Acridotheres tristis'
+.venv-audio/bin/python scripts/download_xeno_canto.py \
+  --output data/raw/proxy_audio/ESC-50-master/xeno_canto_extra --box 8,72,22,80 --per-species 20 \
+  --additional-subset data/raw/proxy_audio/ESC-50-master/xeno_canto \
+  --base-config configs/proxy_audio.yaml --output-config data/proxy_audio_xc.yaml \
+  'Prinia socialis' 'Eudynamys scolopaceus' 'Oriolus xanthornus'
+.venv-audio/bin/python tests/audio/make_observations.py --config data/proxy_audio_xc.yaml
+.venv-audio/bin/python -m canopy.audio.stage --config data/proxy_audio_xc.yaml
+```
+
+OUTPUTS: `artifacts/proxy_audio_v1/` has 2,000 rows in `audio_windows.parquet` and a `(2000, 1536)` float32 `embeddings/perch.npy`. `artifacts/proxy_audio_v1_xc/` has 4,467 rows and a `(4467, 1536)` float32 matrix. Both contain `embeddings/perch.json` and `logs/audio.json`. The unassigned fixture `observations.parquet` remains local for each proxy. Regional audio, attribution CSVs and `data/proxy_audio_xc.yaml` remain local.
+
+CHOICES: Resample once per file, center-pad the tail and use BMZ's Perch normalization. Compute quality before padding and normalization from native-rate mono. The RMS audibility and quantile-energy SNR terms are fixed heuristics, with clipping reducing the result. Batch 16 windows across files and reuse compatible observation rows on expansion. Use a fixed window index in source order. Exclude test and holdout-test audio when assignments are present, per the evaluation ownership rule. Use independent sigmoid scores to meet §5's range and preserve the pretrained class order. Regional selection used quality A/B and licensed derivative-friendly recordings in the stated boxes, capped at 60 seconds.
+
+RESULTS: The corrupt fixture returned 19 windows for 20 selected observations and logged one `NoBackendError`. The repeat printed `audio: skipped (19 cached windows)`. The full ESC-50 run printed `audio: 2000 windows from 2000 observations (0 skipped)`. The combined run printed `audio: 4467 windows from 2215 observations (0 skipped)`, including 215 recorded clips across 13 regional species. Four regional species had fewer than 20 eligible clips in the selected bounds. Both datasets are proxy fixtures with no split assignment. One ESC-50 clip matched the public BMZ embedding path to maximum absolute difference `5.811453e-07`. After switching the score representation, reran ESC-50 and applied the same sigmoid to the combined run's cached logits without rerunning its 4,467 model embeddings. Both final caches skipped and both matrices passed finite-value, dtype, shape, index, label-score and null checks.
+
+TESTS: `.venv-audio/bin/python -m pytest tests/audio/` passed 6 tests. `.venv-audio/bin/python -m pytest tests/test_contract.py` exited 4 because the file is absent from `origin/main`. Checked the produced Parquet schema, unique unit IDs, contiguous embedding row links, dtype, shape, bounded ordered top scores, and null downstream fields with PyArrow and NumPy. `UV_CACHE_DIR=/tmp/canopy-uv-cache uv pip check --python .venv-audio/bin/python` and `git diff origin/main...HEAD --check` passed.
+
+NOT TESTED: INT-02 integration, split-assigned production data, and team contract suite. No classifier fitting or decision metrics.
+
+REVIEW FIRST: Window boundaries and caching in `canopy/audio/stage.py`; quality heuristic in `canopy/audio/windows.py`.
+
+DOCS UPDATED: `canopy/audio/README.md` and public entry-point docstrings.
+
+CONTRACT: §7.4 and §6 outputs checked against local schema and embedding assertions. Team contract test remains pending. The evaluator owns test-split audio under the existing leakage rule.
+
+DEPENDENCIES ADDED: Explicitly pinned installed `pyyaml==6.0.5`, `tqdm==4.70.2`, `requests==2.34.2`, `soundfile==0.14.0`.
+
+KNOWN ISSUES / RISKS: Pretrained sigmoid scores saturate on this proxy. Use them as supporting evidence. Several Xeno-canto media responses failed decoding and were bypassed during sampling. Local ONNX inference ran outside Codex's execution sandbox, as in AUD-01. Fixture-backed verification started after the original 21:00 deadline.
+
+TIME SPENT: About 16 minutes by the workspace clock.
