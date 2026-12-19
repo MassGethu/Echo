@@ -1,5 +1,6 @@
 """Exercise split boundaries using the shared synthetic artifact fixture."""
 
+import json
 from types import SimpleNamespace
 
 import numpy as np
@@ -96,3 +97,47 @@ def test_fit_rejects_partial_canonical_embeddings(tmp_path):
 
     with pytest.raises(ValueError, match="missing 1 readable audio observations"):
         fit.run(cfg)
+
+
+@pytest.mark.parametrize("missing_role", ["noise", "known"])
+def test_missing_train_role_clears_old_gate(tmp_path, monkeypatch, capsys, missing_role):
+    cfg = make_artifacts(make_config(tmp_path, tmp_path / "artifacts"))
+    splits = read_table(cfg, "splits")
+    splits.loc[splits["split"].eq("train") & splits["role"].eq(missing_role), ["role", "split"]] = [
+        "ignored", "excluded",
+    ]
+    write_table(cfg, "splits", splits)
+    windows = read_table(cfg, "audio_windows")
+    write_table(cfg, "audio_windows", windows.assign(noise_prob=0.5))
+    old_model = cfg.artifacts / "models/noise_clf_perch.joblib"
+    old_model.parent.mkdir()
+    old_model.write_bytes(b"stale fixture")
+
+    def unexpected_fit(*args):
+        pytest.fail("a missing train role must prevent fitting")
+
+    monkeypatch.setattr(fit, "_fit_train", unexpected_fit)
+    fit.run(cfg)
+    assert "Noise gate unavailable" in capsys.readouterr().out
+    assert not old_model.exists()
+    assert read_table(cfg, "audio_windows")["noise_prob"].isna().all()
+
+
+@pytest.mark.parametrize("missing_role", ["noise", "known"])
+def test_missing_val_role_keeps_predictions(tmp_path, monkeypatch, capsys, missing_role):
+    cfg = make_artifacts(make_config(tmp_path, tmp_path / "artifacts"))
+    splits = read_table(cfg, "splits")
+    splits.loc[splits["split"].eq("val") & splits["role"].eq(missing_role), ["role", "split"]] = [
+        "ignored", "excluded",
+    ]
+    write_table(cfg, "splits", splits)
+    monkeypatch.setattr(fit, "LogisticRegression", EstimatorSpy)
+
+    fit.run(cfg)
+
+    output = capsys.readouterr().out
+    assert "Validation metrics unavailable" in output
+    metrics = json.loads(next(line for line in output.splitlines() if line.startswith("{")))["val"]
+    assert all(metrics[key] is None for key in ("precision", "recall", "pr_auc"))
+    assert (cfg.artifacts / "models/noise_clf_perch.joblib").exists()
+    assert read_table(cfg, "audio_windows")["noise_prob"].notna().all()

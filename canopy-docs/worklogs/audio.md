@@ -248,3 +248,45 @@ RESULTS: Published 215 of 215 source rows, matching the AUD-02 worklog. The orig
 CHECKS: Matched every row to the recording ID and WAV, decoded every file, and checked duration, recordist, source URL and allowed licence. ZIP integrity test passed. The 218 ZIP entries are the 215 WAVs, two `recordings.csv` files beside their respective `audio/` folders, and `CREDITS.txt`. The file and metadata checks found no secrets, ESC-50 or unrelated files. Original data and CSVs stayed local; only this worklog entered Git.
 
 TESTS: The first `gh release create` attempt returned `read: connection reset by peer` during upload. The unfinished draft disappeared, and a fresh run of the same command succeeded. `gh release view data-nilgiris-audio-v1 --repo MassGethu/Echo` returned `draft: false` and `asset: nilgiris_audio_v1.zip`. No merge or pull request was made.
+
+## AUD-03b, 20 Dec 2026 02:26 IST
+
+TASK: AUD-03b / Finish the noise gate
+
+BRANCH: audio/review-fixes
+
+STATUS: partial — missing-role behavior verified; real metrics blocked by the split stage on main
+
+WHAT CHANGED: `canopy/audio/fit.py` now warns and exits successfully when a training role is absent, removes the old model, and clears `noise_prob`. When a validation role is absent it fits on train, writes predictions, and reports unavailable precision, recall and PR-AUC as null. `tests/audio/test_noise_split.py` covers each missing role in train and val. Updated `canopy/audio/README.md`.
+
+HOW TO RUN:
+```sh
+.venv-audio/bin/python -m pytest -q tests/audio tests/test_contract.py
+HF_HOME="/Users/aryandixit/Echo/models_cache/huggingface" HF_HUB_OFFLINE=1 \
+  .venv-core/bin/python -m canopy.pipeline.run --config configs/proxy_audio.yaml --available
+```
+
+OUTPUTS: The fixture checks cover stale model removal, null probabilities, and successful prediction when metrics are unavailable. The real run produced observations and profile artifacts in an isolated export of `origin/main` (`c399483`) with the local Audio code and existing data and environments. It stopped before writing an approved split or fitting a real model. The current branch was not merged.
+
+CHOICES: Keep missing metrics null and list the available clip/group counts. Use only train assignments for fitting. Ran the main pipeline from an isolated export because this handoff explicitly prohibited a merge. The later `origin/main` head `8985600` had no changes under `canopy/split` compared with the tested snapshot.
+
+RESULTS: ESC-50 ingestion matched `2000 of 2000 rows` and finished with `in=2000 out=2000 warnings=0`. The subsequent real split finished with `in=2000 out=0 warnings=1` and raised:
+```text
+canopy.common.validate.ContractError: splits: holdout splits contain rows that are not held-out species
+STOPPED: stage 'split' failed (canopy.split.stage, exit code 1). Full output: artifacts/proxy_audio_v1/logs/output/canopy.split.stage.log
+```
+No validation precision, recall, PR-AUC, or train/validation counts were computed from a rejected split.
+
+TESTS: `.venv-audio/bin/python -m pytest -q tests/audio tests/test_contract.py` returned `43 passed, 34 warnings in 3.74s`. `git diff --check` passed. The real pipeline command exited 1 at split validation.
+
+NOT TESTED: Real classifier fit and validation with the corrected, merged split.
+
+REVIEW FIRST: Missing-role branches in `canopy/audio/fit.py`.
+
+DOCS UPDATED: Audio README and this worklog.
+
+CONTRACT: Fixture checks pass. The upstream split violates the held-out role rule on real ESC-50 and blocks fit. BRN-01c was not merged at the last fetch.
+
+DEPENDENCIES ADDED: none.
+
+KNOWN ISSUES / RISKS: Real acceptance remains pending until the corrected split reaches main and passes validation.

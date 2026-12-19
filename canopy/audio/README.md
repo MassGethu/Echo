@@ -19,7 +19,7 @@ The stage uses the shared config loader and reads `dataset_id`, `root`, `device`
 
 ## Noise gate
 
-After BRN-01b supplies `splits.parquet`, run `.venv-audio/bin/python -m canopy.audio.fit --config configs/proxy_audio.yaml`. The seeded logistic regression uses L2-normalized Perch embeddings from the `noise` and `known` roles in `train`. It writes `models/noise_clf_perch.joblib` and fills `noise_prob` for all windows. The report averages window probabilities per validation clip and prints precision and recall at the classifier's 0.5 boundary, trapezoidal PR-AUC, and clip/group counts. Both train and validation need embedded clips in both roles.
+After splitting, run `.venv-audio/bin/python -m canopy.audio.fit --config configs/proxy_audio.yaml`. The seeded logistic regression uses L2-normalized Perch embeddings from the `noise` and `known` roles in `train`. It writes `models/noise_clf_perch.joblib` and fills `noise_prob` for all windows. Validation uses mean window probability per clip and reports precision, recall, PR-AUC, and clip/group counts. If a training role is missing, the stage warns, clears probabilities, and removes any stale model. If a validation role is missing, the trained gate still writes predictions and reports metrics as unavailable.
 
 ## Proxy inputs
 
