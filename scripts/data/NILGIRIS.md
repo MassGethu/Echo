@@ -6,6 +6,7 @@ Run from the repository root in `.venv-core`:
 SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -m scripts.data.nilgiris --size 30
 SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -m scripts.data.nilgiris --size 30 --photos
 .venv-core/bin/python -m scripts.data.nilgiris --size 30 --assemble
+.venv-core/bin/python -m scripts.data.nilgiris --size 60 --audit
 .venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile
 .venv-core/bin/python -m canopy.common nilgiris_v1
 .venv-core/bin/python -m pytest tests/data tests/test_contract.py
@@ -56,3 +57,25 @@ reported done. Preparation and decoding checks cannot substitute for that review
 
 Sources: [GBIF API](https://techdocs.gbif.org/en/openapi/), source record and media
 URLs in the local manifest; individual media licence/creator attribution is kept.
+
+Current handoff: the first 30 were pushed at `bca59b0` before expansion to 60.
+The reference now has 60 species (27 birds, 18 mammals, 15 amphibians); the first
+30 GBIF keys/order are unchanged. `source_names` preserves verified seed synonyms
+for joining the future audio inventory. The photo job is still running; its
+continuation then resumes all 60 with exact-byte deduplication, assembles metadata,
+runs ingest/profile, tests, the artifact validator and the strict audit. Logs:
+`/private/tmp/dat02-photos30-retry.log` and `/private/tmp/dat02-followup.log`.
+No completed media quota or successful final audit is claimed while they run.
+
+`--review-sample` creates a seeded 20-photo contact sheet and sample manifest. The
+current sample is from the first 260 downloaded records, before the full dataset
+was available. Human review checks basic photograph/animal/data quality, not
+expert identification; GBIF species labels remain externally supplied evidence.
+A valid `human_review.json` must name the reviewer and list the 20 checked sample
+filenames, SHA-1s and explicit `checked: true`. The assistant never marks this
+without actual user confirmation. The full-size local gallery is `review.html`.
+
+Photo SHA-1 duplicates are excluded and listed in `duplicates.json`; reviewed
+sample copies are retained when choosing between duplicate source records.
+`audio_manifest.json` preserves attribution and SHA-1s for the actual recordings
+once supplied. No audio is downloaded or inferred while that handoff is missing.

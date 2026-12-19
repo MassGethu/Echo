@@ -1,13 +1,20 @@
 api: https://api.gbif.org/v1
 cache: data/raw/nilgiris_api_cache
 root: data/raw/nilgiris
+dataset_id: nilgiris_v1
+timezone: Asia/Kolkata
 reference: configs/reference/nilgiris_species.csv
 manifest: manifest.json
+duplicates_file: duplicates.json
 photos_table: photos.csv
 audio_table: audio.csv
 noise_table: noise.csv
 coverage_table: coverage.csv
 review_file: human_review.json
+review_sample: review_sample.json
+review_sheet: review_sheet.jpg
+review_count: 20
+review_seed: 42
 config: configs/nilgiris.yaml
 taxonomy_relative: ../../../configs/reference/nilgiris_species.csv
 seed: 42
@@ -62,3 +69,4 @@ noise_config: configs/proxy_audio.yaml
 noise_root: data/raw/proxy_audio/ESC-50-master
 noise_smoke_manifest: data/smoke/manifest.json
 noise_smoke_root: data/smoke
+audio_manifest: audio_manifest.json

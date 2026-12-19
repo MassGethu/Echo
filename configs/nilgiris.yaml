@@ -41,6 +41,7 @@ tables:
   - license
   - source_url
   - source
+  - source_species
   timezone: Asia/Kolkata
 - path: noise.csv
   file_key: filename
@@ -96,4 +97,4 @@ linkage:
 evaluation:
   unseen_after: '2025-09-01'
 split:
-  holdout_species_per_set: 4
+  holdout_species_per_set: 10

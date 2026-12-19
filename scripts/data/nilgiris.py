@@ -22,7 +22,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 import yaml
-from PIL import Image
+from PIL import Image, ImageOps, ImageDraw
 from tqdm import tqdm
 
 from canopy.common import load_config
@@ -33,7 +33,7 @@ def write_csv(path: Path, rows: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix('.tmp')
     with temporary.open('w', newline='') as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator='\n')
         writer.writeheader()
         writer.writerows(rows)
     temporary.replace(path)
@@ -112,11 +112,13 @@ def reference(source: Source, size: int) -> list[dict]:
     """Resolve sourced candidates and regional species facets into reference rows."""
     s = source.settings
     candidates = []
+    aliases: dict[int,list[str]] = {}
     for name in tqdm(s['audio_candidates'] + s['required_species'], desc='Resolve seed taxa'):
         result, url = source.api('/species/match', {'name': name, 'rank': 'SPECIES', 'strict': 'true'})
         key = result.get('acceptedUsageKey') or result.get('usageKey')
         if key:
             candidates.append((int(key), url))
+            aliases.setdefault(int(key),[]).append(name)
         else:
             print(f'No exact taxonomy match: {name}', flush=True)
     pools = []
@@ -130,6 +132,11 @@ def reference(source: Source, size: int) -> list[dict]:
     for index in range(max(map(len, pools))):
         candidates.extend(pool[index] for pool in pools if index < len(pool))
     keys = list(dict.fromkeys(key for key, _ in candidates))
+    old_path = Path(s['reference'])
+    if size == 60 and old_path.exists():
+        with old_path.open() as stream:
+            old_keys = [int(row['gbif_key']) for row in csv.DictReader(stream)]
+        keys = list(dict.fromkeys(old_keys + keys))
     provenance = dict(candidates)
 
     def describe(key: int) -> dict | None:
@@ -150,6 +157,7 @@ def reference(source: Source, size: int) -> list[dict]:
         return {'scientific_name': taxon.get('canonicalName'), 'common_name': common_name(common.get('results', [])),
                 'genus': taxon.get('genus'), 'family': taxon.get('family'), 'order': taxon.get('order'),
                 'class': taxon.get('class'), 'gbif_key': key, **counts, 'recording_count': None,
+                'source_names':json.dumps(aliases.get(key,[])),
                 'taxonomy_url': taxonomy_url, 'common_name_url': common_url,
                 'regional_evidence_count': evidence['count'], 'regional_evidence_url': evidence_url,
                 'photo_count_url': count_urls['photo_count'], 'gbif_sound_count_url': count_urls['gbif_sound_count'],
@@ -190,6 +198,12 @@ def photo_candidate(record: dict, settings: dict) -> dict | None:
     event = record.get('eventDate')
     if not observer or not event:
         return None
+    try:
+        date.fromisoformat(event[:10])
+    except ValueError:
+        return None
+    if '/' in event:
+        return None  # A date interval is not an exact observer/day group.
     for media in record.get('media', []):
         if media.get('type') != 'StillImage' or not license_open(media.get('license')):
             continue
@@ -216,7 +230,22 @@ def photos(source: Source, taxa: list[dict]) -> list[dict]:
     manifest = root / s['manifest']
     existing = json.loads(manifest.read_text()) if manifest.exists() else []
     existing = [r for r in existing if (root/r['filename']).is_file() and digest(root/r['filename']) == r['sha1']]
-    seen = {r['record_id'] for r in existing}
+    duplicates_path=root/s['duplicates_file']
+    duplicates=json.loads(duplicates_path.read_text()) if duplicates_path.exists() else []
+    review_path=root/s['review_sample']
+    reviewed={r['record_id'] for r in json.loads(review_path.read_text())['photos']} if review_path.exists() else set()
+    unique={}
+    for row in sorted(existing,key=lambda r:r['record_id'] not in reviewed):
+        if row['sha1'] in unique:
+            duplicates.append({**row,'duplicate_of':unique[row['sha1']]['record_id']})
+            (root/row['filename']).unlink()
+        else:
+            unique[row['sha1']]=row
+    existing=list(unique.values())
+    hashes=set(unique)
+    duplicates_path.write_text(json.dumps(duplicates,indent=2)+'\n')
+    seen = {r['record_id'] for r in existing+duplicates}
+    urls = {r['source_url'] for r in existing+duplicates}
     observers = Counter(r['observer'] for r in existing)
     for taxon in taxa:
         species = taxon['scientific_name']
@@ -235,7 +264,7 @@ def photos(source: Source, taxa: list[dict]) -> list[dict]:
                 candidates = []
                 for record in result.get('results', []):
                     row = photo_candidate(record, s)
-                    if not row or row['record_id'] in seen or row['species'] != species:
+                    if not row or row['record_id'] in seen or row['source_url'] in urls or row['species'] != species:
                         continue
                     if observers[row['observer']] >= s['observer_cap']:
                         continue
@@ -247,6 +276,7 @@ def photos(source: Source, taxa: list[dict]) -> list[dict]:
                     candidates.append(row)
                     observers[row['observer']] += 1
                     seen.add(row['record_id'])
+                    urls.add(row['source_url'])
 
                 def download(row: dict) -> dict | None:
                     try:
@@ -263,13 +293,22 @@ def photos(source: Source, taxa: list[dict]) -> list[dict]:
                     for row, downloaded in zip(candidates, tqdm(pool.map(download, candidates), total=len(candidates),
                                                               desc=species, unit='photo')):
                         if downloaded:
+                            if downloaded['sha1'] in hashes:
+                                duplicates.append({**downloaded,'duplicate_of':next(r['record_id'] for r in existing
+                                                                  if r['sha1']==downloaded['sha1'])})
+                                (root/downloaded['filename']).unlink()
+                                observers[row['observer']]-=1
+                                continue
+                            hashes.add(downloaded['sha1'])
                             existing.append(downloaded)
                             chosen.append(downloaded)
                             recent += downloaded['timestamp'][:10] >= s['recent_after']
                         else:
                             observers[row['observer']] -= 1
                             seen.remove(row['record_id'])
+                            urls.remove(row['source_url'])
                 manifest.write_text(json.dumps(existing, indent=2, ensure_ascii=False)+'\n')
+                duplicates_path.write_text(json.dumps(duplicates,indent=2)+'\n')
                 if result.get('endOfRecords'):
                     break
         print(f'{species}: {len(chosen)} photos, {recent} recent', flush=True)
@@ -287,22 +326,30 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
     if media:
         write_csv(root/settings['photos_table'], [{k:v for k,v in row.items() if k not in {'sha1','bytes'}} for row in media])
     fields = ['filename', 'species', 'recording_id', 'recordist', 'timestamp', 'site_id',
-              'lat', 'lon', 'license', 'source_url', 'source']
+              'lat', 'lon', 'license', 'source_url', 'source', 'source_species']
     audio = []
+    names={r['scientific_name']:r['scientific_name'] for r in taxa}
+    for taxon in taxa:
+        names.update({n:taxon['scientific_name'] for n in json.loads(taxon.get('source_names') or '[]')})
     for table in settings['audio_tables']:
         path = Path(table)
         with path.open() as stream:
             for row in csv.DictReader(stream):
-                if row['species'] not in {r['scientific_name'] for r in taxa}:
+                if row['species'] not in names:
                     continue
                 origin = path.parent/'audio'/row['filename']
                 if not origin.is_file() or not row.get('license'):
-                    raise ValueError(f'Missing licensed source recording: {origin}')
+                    print(f'Skipped missing/unlicensed recording: {origin}', flush=True)
+                    continue
                 filename = 'audio/'+row['filename']
                 dest = root/filename
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(origin, dest)
-                audio.append({**{k: row.get(k) for k in fields}, 'filename': filename, 'source': 'Xeno-canto'})
+                audio.append({**{k: row.get(k) for k in fields}, 'filename': filename, 'source': 'Xeno-canto',
+                              'species':names[row['species']], 'source_species':row['species']})
+    (root/settings['audio_manifest']).write_text(json.dumps([
+        {**r, 'author':r['recordist'], 'sha1':digest(root/r['filename']),
+         'bytes':(root/r['filename']).stat().st_size} for r in audio],indent=2)+'\n')
     for name, rows in [(settings['audio_table'], audio)]:
         if rows:
             write_csv(root/name, rows)
@@ -319,7 +366,8 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
                 continue
             origin = Path(settings['noise_smoke_root'])/row['file']
             if digest(origin) != row['sha1']:
-                raise ValueError(f'Noise checksum mismatch: {origin}')
+                print(f'Skipped noise checksum mismatch: {origin}', flush=True)
+                continue
             filename = 'noise/'+origin.name
             dest = root/filename
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -335,17 +383,17 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
     for taxon in taxa:
         taxon['recording_count'] = sum(r['species'] == taxon['scientific_name'] for r in audio) if settings['audio_tables'] else None
     write_csv(Path(settings['reference']), taxa)
-    config = {'dataset_id': 'nilgiris_v1', 'root': str(root), 'device': 'cpu', 'seed': settings['seed'],
+    config = {'dataset_id': settings['dataset_id'], 'root': str(root), 'device': 'cpu', 'seed': settings['seed'],
               'files': {'audio_glob': ['audio/*.wav','noise/*.wav'], 'image_glob': ['images/*.jpg'], 'label_from': 'table'},
               'tables': [
                   {'path': settings['photos_table'], 'file_key': 'filename',
                    'columns': {'label':'species','timestamp':'timestamp','session_id':'session_id',
                                'site_id':'site_id','lat':'lat','lon':'lon'},
-                   'extra_columns': ['record_id','observer','license','author','source_url','source'], 'timezone':'Asia/Kolkata'},
+                   'extra_columns': ['record_id','observer','license','author','source_url','source'], 'timezone':settings['timezone']},
                   {'path': settings['audio_table'], 'file_key':'filename',
                    'columns':{'label':'species','timestamp':'timestamp','session_id':'recording_id',
                               'site_id':'site_id','lat':'lat','lon':'lon'},
-                   'extra_columns':['recordist','license','source_url','source'], 'timezone':'Asia/Kolkata'},
+                   'extra_columns':['recordist','license','source_url','source','source_species'], 'timezone':settings['timezone']},
                   {'path': settings['noise_table'],'file_key':'filename',
                    'columns':{'label':'species','session_id':'session_id'},
                    'extra_columns':['license','author','source_url','source']}],
@@ -373,6 +421,71 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
                       'noise_files':len(noise),'config':'PASS','audio_handoff':bool(settings['audio_tables'])}))
 
 
+def review_sample(settings: dict) -> None:
+    """Create a seeded human-review sample and a contact sheet of real downloads."""
+    root = Path(settings['root'])
+    rows = json.loads((root/settings['manifest']).read_text())
+    count = settings['review_count']
+    if len(rows) < count:
+        raise ValueError(f'Need {count} downloaded photos for review')
+    chosen = random.Random(settings['review_seed']).sample(sorted(rows,key=lambda r:r['record_id']),count)
+    sheet = Image.new('RGB',(1400,4*260),'white')
+    draw = ImageDraw.Draw(sheet)
+    for index,row in enumerate(chosen):
+        with Image.open(root/row['filename']) as image:
+            thumb = ImageOps.contain(image.convert('RGB'),(275,215))
+        x,y=(index%5)*280,(index//5)*260
+        sheet.paste(thumb,(x,y))
+        draw.text((x+3,y+218),f'{index+1}: {row["record_id"]}',fill='black')
+        draw.text((x+3,y+233),row['species'],fill='black')
+    sheet.save(root/settings['review_sheet'])
+    (root/settings['review_sample']).write_text(json.dumps({'population':len(rows),'seed':settings['review_seed'],
+                                                          'photos':chosen},indent=2)+'\n')
+    print(f'{root/settings["review_sheet"]}: {count} random photos from {len(rows)} downloaded records; human approval pending')
+
+
+def audit(settings: dict, taxa: list[dict]) -> None:
+    """Check provenance/content and report every unmet quota without inventing success."""
+    root=Path(settings['root'])
+    media=json.loads((root/settings['manifest']).read_text())
+    counts=Counter(r['species'] for r in media)
+    recent_counts=Counter(r['species'] for r in media if r['timestamp'][:10]>=settings['recent_after'])
+    observers=Counter(r['observer'] for r in media)
+    errors=[]
+    for row in media:
+        if not license_open(row.get('license')) or digest(root/row['filename'])!=row['sha1']:
+            errors.append('Licence/checksum: '+row['record_id'])
+        with Image.open(root/row['filename']) as image:
+            image.verify()
+        if any(term in row['source_url'].lower() for term in settings['excluded_media_url_terms']):
+            errors.append('Non-photo: '+row['record_id'])
+    if len({r['sha1'] for r in media})!=len(media):
+        errors.append('Exact duplicate photo bytes remain')
+    if observers and max(observers.values())>settings['observer_cap']:
+        errors.append('Observer cap exceeded')
+    if not settings['audio_tables']:
+        errors.append('Aryan wildlife recording handoff missing')
+    deficits={r['scientific_name']:settings['photos_per_species']-counts[r['scientific_name']]
+              for r in taxa if counts[r['scientific_name']]<settings['photos_per_species']}
+    review_path=root/settings['review_file']
+    review=json.loads(review_path.read_text()) if review_path.exists() else {}
+    checked=review.get('photos',[])
+    media_hashes={r['filename']:r['sha1'] for r in media}
+    if not (review.get('reviewer') and len(checked)==settings['review_count'] and
+            len({r['filename'] for r in checked})==settings['review_count'] and
+            all(r.get('checked') is True and r['filename'] in media_hashes and
+                media_hashes[r['filename']]==r.get('sha1') for r in checked)):
+        errors.append('Human 20-photo review pending')
+    report={'reference_species':len(taxa),'photos':len(media),'licensed_files':sum(license_open(r['license']) for r in media),
+            'missing_authors':sum(not r.get('author') for r in media),
+            'max_per_observer':max(observers.values(),default=0),'media_bytes':sum(r['bytes'] for r in media),
+            'photo_deficits':deficits,'recent_below_target':{r['scientific_name']:recent_counts[r['scientific_name']]
+                 for r in taxa if recent_counts[r['scientific_name']]<settings['recent_per_species']},'errors':errors}
+    print(json.dumps(report,indent=2))
+    if errors or deficits:
+        raise SystemExit(1)
+
+
 def main() -> None:
     """Build a staged reference handoff or resume only its photo downloads."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -380,17 +493,24 @@ def main() -> None:
     parser.add_argument('--size', type=int, choices=[30,60], default=30)
     parser.add_argument('--photos', action='store_true')
     parser.add_argument('--assemble', action='store_true')
+    parser.add_argument('--review-sample', action='store_true')
+    parser.add_argument('--audit', action='store_true')
     args = parser.parse_args()
     settings = yaml.safe_load(args.sources.read_text())
     source = Source(settings)
-    if args.photos or args.assemble:
+    if args.photos or args.assemble or args.review_sample or args.audit:
         with Path(settings['reference']).open() as stream:
             taxa = list(csv.DictReader(stream))
         if len(taxa) != args.size:
             raise ValueError('Reference size does not match requested handoff')
-        if args.photos:
+        if args.review_sample:
+            review_sample(settings)
+        elif args.audit:
+            audit(settings,taxa)
+        elif args.photos:
             photos(source, taxa)
-        assemble(settings, taxa)
+        if args.photos or args.assemble:
+            assemble(settings, taxa)
     else:
         reference(source, args.size)
 
