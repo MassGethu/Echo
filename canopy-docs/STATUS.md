@@ -6,7 +6,7 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 **Phase:** A, Foundation. Gate: Sun 20 Dec 13:00
 **Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
 **Current tag on main:** none
-**Smoke on main:** set merged; ingest and profile pass. Full run waits for split and the model stages
+**Smoke on main:** set merged; ingest and profile pass. Split runs with known faults (BRN-01c). Full run waits for the model stages
 **Last updated:** 20 Dec 00:35 IST by manager
 
 ## Roles
@@ -47,8 +47,8 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Next: VIS-02 detections and crops
 
 ## Brain
-- Returned: BRN-01; BRN-01b reviewed at `b43db8a`, most fixes work, four left
-- Current: BRN-01c, the four fixes in `tasks/brain.md`, on `brain/split`
+- On main: split stage BRN-01b (`b43db8a`, PR 3), merged before the four returned fixes were done. It runs, but do not train or report from its splits until BRN-01c lands
+- Current: BRN-01c, the four fixes in `tasks/brain.md`. Push to `brain/split`; the manager merges
 - Next: BRN-02 probes and predict
 
 ## Fog challenge (parked; paste verbatim if it arrives)
