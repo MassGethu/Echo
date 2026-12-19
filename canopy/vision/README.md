@@ -26,7 +26,7 @@ For the full proxy target use `--count 1200 --empty-count 240` with a fresh data
 
 `root`, `seed`, `files.image_glob`, `tables`, and `labels` control the sample and CSV mapping. Caltech's `seq_id` maps to `session_id` and `location` to `site_id`. The dataset has local capture timestamps without offsets. The proxy config uses `America/Los_Angeles` and preserves the original strings. The benchmark uses `vision.detector`, `vision.det_threshold`, `vision.classifier` and `vision.ssl_model`. Set `TORCH_HOME` and `HF_HOME` to relocate the weight caches.
 
-The source annotations include labels at sequence level. The sample retains one frame per class and sequence and excludes frames with multiple distinct class labels. The benchmark measures single-image preprocessing and inference on CPU. BioCLIP 2 and DINOv2-small are timed as image encoders. Use actual stage benchmarks for batch throughput.
+The sample retains one frame per class and sequence and excludes frames with multiple distinct class labels. The benchmark measures single-image preprocessing and inference on CPU, with BioCLIP 2 and DINOv2-small run as image encoders. Use stage benchmarks for batch throughput.
 
 Caltech Camera Traps is distributed under CDLA-Permissive. Credit Sara Beery, Grant Van Horn and Pietro Perona, *Recognition in Terra Incognita* (ECCV 2018). [LILA dataset and attribution](https://lila.science/datasets/caltech-camera-traps)
 
