@@ -50,8 +50,9 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 
 ## Brain
 - Done: BRN-01 split stage with all fixes (BRN-01c merged). Splits may now be used for training
-- Current: BRN-02 probes and predict
-- Next: BRN-03 gates and thresholds
+- Done: BRN-02 probes and predict (merged through PR 9), tested on fixtures only
+- Current: the temperature follow-up in `tasks/brain.md`, then BRN-03 gates and thresholds
+- Next: BRN-04
 
 ## Fog challenge (parked; paste verbatim if it arrives)
 
