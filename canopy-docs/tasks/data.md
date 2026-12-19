@@ -18,7 +18,7 @@ Push the branch, then wait for me to say "DAT-02".
 ## DAT-01 Smoke dataset (60 min, due 19:30)
 - READ: DATA §2.4, CONTRACT §4.
 - OUTPUTS: `scripts/data/make_smoke.py`, `data/smoke/`, `configs/smoke.yaml`, `data/smoke/manifest.csv` (file, source, licence, purpose).
-- Contents exactly as DATA §2.4. Use ESC-50 clips and a few individual LILA images, not full archives.
+- Contents exactly as DATA §2.4. Audio and Vision are already picking smoke clips and images (AUD-01, VIS-01): ask Aryan and Prachi for their files and use them. Until they arrive, use a few individual ESC-50 clips and LILA images. Do not ask them to redo or change anything.
 - ACCEPTANCE: the script rebuilds the set from scratch; `load_config("configs/smoke.yaml")` from `canopy.common` passes once INT-01 is merged; counts match DATA §2.4.
 - Share `data/smoke/` with everyone as a zip.
 
@@ -38,7 +38,7 @@ Push the branch, then wait for me to say "DAT-02".
 ## DAT-04 Western Ghats species and ecology (120 min, due 23:45)
 - READ: DATA §2.2, CONTEXT §8, CONTRACT §7.12.
 - OUTPUTS: Xeno-canto subset script and `configs/proxy_xc.yaml` (10–15 Nilgiris-plausible species, with metadata); `configs/reference/taxonomy.csv` with a source per row; `canopy/ecology/stage.py` writing `eco_scores.parquet`.
-- Request the Xeno-canto API key at the start of the evening if one is needed. Hand the finished subset to Audio for embedding.
+- Aryan was asked to request the Xeno-canto API key in AUD-01: check with them first. If they have already started the subset, build on it. Hand the finished subset to Audio for embedding.
 - ACCEPTANCE: the prior uses `train` labels only, with smoothing; observations without metadata get no rows; contract test passes.
 - FALLBACK: without Xeno-canto access, build the ecology stage on LILA date and location metadata.
 
