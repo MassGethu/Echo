@@ -92,3 +92,12 @@ including nulls for missing evidence. Priority ranks cases for review.
 The legacy `umap_x` and `umap_y` display fields currently contain deterministic
 PCA coordinates. HDBSCAN membership is separate from bootstrap stability,
 which remains null.
+
+The fixture-first few-shot API lives in `canopy.brain.fewshot`.
+`learn_class(config, name, source_cluster_id, support_unit_ids, space)`
+registers a user-confirmed prototype in `models/learned_classes.json` and
+`learned_prototypes_<space>.npy`. It weights recordings equally and keeps
+the fitted probes intact. `unlearn_class(config, name, space)` deactivates the
+class. Upload inference can promote an unfamiliar unit when the nearest
+learned prototype meets the saved known-distance cutoff. Its confidence
+expresses distance-based support. Uploads read the registry without changing it.

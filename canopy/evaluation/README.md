@@ -21,5 +21,9 @@ draw resamples complete groups. It keeps models and clustering assignments fixed
 
 Missing inputs produce unavailable entries with reasons. An undefined ratio
 or interval is null. Clustering ARI, NMI and purity describe assigned units.
-Coverage shows how many units were assigned. Pretrained models may have seen
+Coverage shows how many units were assigned. E8 tests 1, 3 and 5 support
+groups per held-out class, excludes entire support groups from the query,
+and reports query accuracy, class recall, known accuracy and rejection
+of other held-out classes against the frozen base decisions. Its prototypes
+are built in memory. Pretrained models may have seen
 held-out species or older source files. Report real datasets separately.

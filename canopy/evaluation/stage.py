@@ -17,6 +17,7 @@ from canopy.brain.spaces import discover
 from canopy.common import Config, load_config, read_json, stage_parser, stage_run, table_path, write_json
 
 from .metrics import auc, clustering, interval, recognition, unknown
+from .fewshot import evaluate_fewshot
 
 
 _CATEGORIES = ["KNOWN", "UNFAMILIAR", "NOISE", "AMBIGUOUS"]
@@ -25,6 +26,7 @@ _EXPERIMENTS = {
     "E2_unknown_detection": "max_softmax_probability",
     "E3_four_category": "msp_only",
     "E7_clustering": "oracle_kmeans",
+    "E8_fewshot": "no_new_class",
     "E9_prioritisation": "lowest_confidence_and_random",
 }
 
@@ -269,6 +271,7 @@ def run(config: Config) -> None:
             "E2_unknown_detection": _per_space(rows, lambda group: _unknown(group, seed), "max_softmax_probability"),
             "E3_four_category": _per_space(rows, lambda group: _four_categories(group, seed), "msp_only"),
             "E7_clustering": _clusters(config, rows, memberships, seed),
+            "E8_fewshot": evaluate_fewshot(config, rows, thresholds),
             "E9_prioritisation": _per_space(rows, lambda group: _priority(group, memberships, cases, seed),
                                              "lowest_confidence_and_random"),
         } if assignments else {name: _missing("No test or holdout_test split rows.", baseline)
