@@ -331,3 +331,108 @@ CONTRACT: Passed the real proxy artifact check.
 DEPENDENCIES ADDED: none.
 
 KNOWN ISSUES / RISKS: These validation results use ESC-50, a proxy dataset.
+
+
+## AUD-04 / Nilgiris regional audio
+
+TASK: Expand the regional Xeno-canto collection and embed the local audio proxy
+
+BRANCH: audio/regional
+
+STATUS: partial — regional collection and embedding verified; Kenya and manual voice review pending
+
+WHAT CHANGED: `scripts/download_nilgiris_audio.py` adds checklist-driven acquisition with ordered targets, alias queries, local catalogue checkpoints, recording-ID and PCM deduplication, dated-recording preference, attribution metadata and a collection byte budget. `tests/audio/test_nilgiris_download.py` covers candidate ordering, canonical names, resume and duplicate/short-clip handling. Updated the Audio README.
+
+HOW TO RUN:
+```sh
+git fetch origin
+git show origin/data/nilgiris:configs/reference/nilgiris_species.csv > /tmp/nilgiris_species.csv
+for target in 10 40; do
+  .venv-audio/bin/python -m scripts.download_nilgiris_audio \
+    --species-list /tmp/nilgiris_species.csv --output data/raw/nilgiris_audio_v2 \
+    --existing data/raw/proxy_audio/ESC-50-master/xeno_canto \
+    --existing data/raw/proxy_audio/ESC-50-master/xeno_canto_extra \
+    --box 8,72,22,80 --recent-from 2025-09-01 \
+    --output-config data/nilgiris_audio_v2.yaml --target "$target"
+done
+.venv-core/bin/python -m canopy.ingest.stage --config data/nilgiris_audio_v2.yaml --force
+export HF_HOME="$PWD/models_cache/huggingface" HF_HUB_OFFLINE=1
+.venv-audio/bin/python -m canopy.audio.stage --config data/nilgiris_audio_v2.yaml
+.venv-audio/bin/python -m canopy.audio.stage --config data/nilgiris_audio_v2.yaml
+.venv-core/bin/python -m canopy.common nilgiris_regional_audio
+```
+
+OUTPUTS: Local recordings and attribution CSV under `data/raw/nilgiris_audio_v2/`; local ingest config `data/nilgiris_audio_v2.yaml`; checkpoints and phase reports under `data/raw/.nilgiris_audio_v2-checkpoint/`. The collection is 2,940,503,413 bytes including the manifest, of which 2,940,304,204 bytes are WAVs. The 6,000,000,000-byte stop was not reached.
+
+CHOICES: Used Data's checklist from `adbbe0e28b0f3b1b1a004b0c73d11284c5af18a0` via `git show`. The species CSV was not committed. Queried each canonical name and distinct listed alias in the prior pilot's broader regional box (8–22°N, 72–80°E), then filed each WAV under the checklist's canonical scientific name. The recorded-year query supplements the general search. Recency counts use recording date, not upload date. Selection favours recent clips and spreads requests across recordists and dates, using recording quality as a tie-breaker. Allowed derivative-compatible Creative Commons licences. Saved clips are capped at 60 seconds and compared as decoded PCM, including sample rate and channels. No missing species was replaced with another.
+
+RESULTS: First pass saved 342 clips with 9 recent recordings; 24 species had at least 10 clips, 3 had 1–9, and 15 had none. Final collection has 695 clips from 27 species including 15 recorded on or after 2025-09-01. It spans 125 recordists and 463 dated recordist/day groups; one recording has no exact date. Seven species reached 40 clips. The catalogue column counts matching regional API recording IDs before eligibility checks, not recordings worldwide.
+
+SKIPPED: 13 clips under three seconds; 5 exact decoded-audio duplicates, including XC335670 and XC577886 from the known pairs; 567 licence exclusions; 6 media/decode errors. The retained pair representatives are XC335671 and XC577887. Counts are unique rejected IDs across both passes.
+
+| Species | First pass | Final | From 2025-09-01 | XC catalogue |
+|---|---:|---:|---:|---:|
+| Psilopogon haemacephalus | 10 | 28 | 0 | 53 |
+| Centropus sinensis | 10 | 34 | 0 | 54 |
+| Acritillas indica | 10 | 22 | 3 | 44 |
+| Copsychus saularis | 0 | 0 | 0 | 0 |
+| Pavo cristatus | 10 | 25 | 0 | 42 |
+| Duttaphrynus melanostictus | 0 | 0 | 0 | 2 |
+| Rhacophorus malabaricus | 0 | 0 | 0 | 6 |
+| Spilornis cheela | 10 | 20 | 0 | 34 |
+| Pseudophilautus wynaadensis | 0 | 0 | 0 | 0 |
+| Passer domesticus | 10 | 13 | 0 | 20 |
+| Clinotarsus curtipes | 1 | 1 | 0 | 1 |
+| Saxicola caprata | 10 | 11 | 0 | 39 |
+| Raorchestes signatus | 0 | 0 | 0 | 0 |
+| Pycnonotus cafer | 10 | 22 | 0 | 39 |
+| Rhacophorus lateralis | 0 | 0 | 0 | 0 |
+| Spilopelia chinensis | 10 | 12 | 1 | 34 |
+| Pedostibes tuberculosus | 0 | 0 | 0 | 0 |
+| Raorchestes akroparallagi | 0 | 0 | 0 | 0 |
+| Motacilla maderaspatensis | 10 | 26 | 1 | 40 |
+| Raorchestes ponmudi | 0 | 0 | 0 | 0 |
+| Dinopium benghalense | 10 | 17 | 1 | 38 |
+| Raorchestes ochlandrae | 0 | 0 | 0 | 0 |
+| Acridotheres fuscus | 9 | 9 | 0 | 13 |
+| Uperodon triangularis | 0 | 0 | 0 | 0 |
+| Ardeola grayii | 4 | 4 | 0 | 10 |
+| Polypedates occidentalis | 0 | 0 | 0 | 0 |
+| Cyornis tickelliae | 10 | 40 | 2 | 100 |
+| Raorchestes anili | 0 | 0 | 0 | 0 |
+| Merops orientalis | 10 | 17 | 0 | 27 |
+| Micrixalus saxicola | 0 | 0 | 0 | 0 |
+| Ghatixalus variabilis | 0 | 0 | 0 | 0 |
+| Psilopogon viridis | 20 | 40 | 2 | 107 |
+| Pycnonotus jocosus | 19 | 35 | 0 | 63 |
+| Dicrurus macrocercus | 11 | 31 | 0 | 55 |
+| Leptocoma zeylonica | 20 | 35 | 1 | 58 |
+| Halcyon smyrnensis | 20 | 40 | 3 | 61 |
+| Orthotomus sutorius | 20 | 40 | 1 | 80 |
+| Pycnonotus luteolus | 19 | 31 | 0 | 48 |
+| Acridotheres tristis | 11 | 22 | 0 | 32 |
+| Prinia socialis | 20 | 40 | 0 | 79 |
+| Eudynamys scolopaceus | 19 | 40 | 0 | 97 |
+| Oriolus xanthornus | 19 | 40 | 0 | 86 |
+
+EMBEDDING: Ingest printed `695 of 695 rows matched 695 files` and `warnings=0`. CPU Perch wrote 7,734 windows from 695 readable clips with 0 skipped. The initial audio stage took 267.000 seconds for 339.173 minutes of source audio, or **0.787 seconds of processing per source audio minute**. A second run printed `audio: skipped (7734 cached windows)` and logged 0.0175 seconds. The shared validator returned `artifacts/nilgiris_regional_audio: contract OK`.
+
+QUIET WINDOWS: Using a diagnostic cutoff of native mono RMS ≤ −50 dBFS, 629 of 7,734 windows from 95 clips were near-silent. Their quality scores had minimum 0.0000, median 0.0704 and maximum 0.2195. This cutoff is for reporting quiet windows, not a gate threshold.
+
+VOICE CHECK: The audio input interface could not play back the six eight-second excerpts to the reviewer. An offline Whisper screen on XC212061, XC163842, XC196707, XC426341, XC196576 and XC241798 gave ambiguous or invalid transcriptions, so recordist speech remains unverified.
+
+TESTS: `.venv-audio/bin/python -m pytest -q tests/audio` passed 16 tests; the final `.venv-core/bin/python -m pytest -q --ignore tests/vision` passed 161 tests after rebasing onto the latest main. The first API search returned HTTP 400 on an unquoted year comparison. Quoting the comparison resumed successfully. Libsndfile logged some MPEG header warnings during acquisition; corpus ingest subsequently verified every retained WAV. No exact duplicate files remained in ingestion.
+
+NOT TESTED: Kenya field audio, because `configs/soundscape.yaml` was absent on main; direct listening of the speech excerpts; split-specific or detection metrics on the combined Data dataset.
+
+REVIEW FIRST: Candidate eligibility, `_digest`, collection byte accounting and resume in `scripts/download_nilgiris_audio.py`.
+
+DOCS UPDATED: Audio README and this worklog.
+
+CONTRACT: Shared validator passed the local regional artifacts. Data owns the published combined config and source checklist. No recordings, cached responses or credentials entered Git, and no Release was created.
+
+DEPENDENCIES ADDED: none.
+
+### Verification against the merged species list
+
+Merged `origin/main` at `ba8ad04` into `audio/regional`. The checked-in `configs/reference/nilgiris_species.csv` is byte-identical to the checklist used above. Re-ran the 40-clip command with `--species-list configs/reference/nilgiris_species.csv` and the existing checkpoints. It completed all 42 bird and frog entries with the same totals: 695 clips, 27 covered species, 15 clips dated from 2025-09-01, and 15 species with zero eligible regional clips. No new recordings were needed for this verification.
