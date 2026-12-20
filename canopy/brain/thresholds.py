@@ -10,6 +10,7 @@ from .gates import Evidence, Thresholds
 
 
 _CATEGORIES = ("AMBIGUOUS", "NOISE", "KNOWN", "UNFAMILIAR")
+FALSE_ACCEPTANCE_CAP = 0.2
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,7 @@ def _macro_f1(expected: np.ndarray, predicted: np.ndarray) -> float:
     return float(np.divide(2 * correct, totals, out=np.zeros(4), where=totals > 0).mean())
 
 
-def fit_thresholds(cases: Sequence[ValidationCase], max_false_acceptance: float = 0.2) -> ThresholdFit:
+def fit_thresholds(cases: Sequence[ValidationCase], max_false_acceptance: float = FALSE_ACCEPTANCE_CAP) -> ThresholdFit:
     """Maximise four-category validation macro-F1 under the holdout-val cap."""
     if not 0 <= max_false_acceptance <= 1:
         raise ValueError("False-acceptance cap must be between zero and one")
@@ -65,10 +66,10 @@ def fit_thresholds(cases: Sequence[ValidationCase], max_false_acceptance: float 
     ], dtype=float).T
     audio = np.array([case.evidence.detection is None for case in cases])
     non_animal = np.array([case.evidence.detection not in (None, "animal") for case in cases])
-    # Image-only spaces use the categorical detector gate. Their unused audio
-    # slots span the score domain for compatibility with the threshold schema.
-    if audio.any():
-        noises = _grid(noise[audio])
+    # Scores without a measured noise gate go straight to the species gates.
+    measured = audio & np.isfinite(noise)
+    if measured.any():
+        noises = _grid(noise[measured])
         noise_pairs = [(lo, hi) for lo, hi in product(noises, repeat=2) if lo <= hi]
     else:
         noise_pairs = [(0.0, 1.0)]
@@ -82,8 +83,8 @@ def fit_thresholds(cases: Sequence[ValidationCase], max_false_acceptance: float 
     ):
         # Apply the gate order in batches while testing threshold candidates.
         quality_pass = ~non_animal & (quality >= q)
-        is_noise = non_animal | (quality_pass & audio & (noise >= hi))
-        biological = quality_pass & (~audio | ((noise <= lo) & ~is_noise))
+        is_noise = non_animal | (quality_pass & measured & (noise >= hi))
+        biological = quality_pass & (~measured | ((noise <= lo) & ~is_noise))
         known = biological & (probability >= p) & (margin >= m) & (distance <= d_known)
         false_acceptance = float(known[holdout].mean())
         if false_acceptance > max_false_acceptance:

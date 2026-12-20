@@ -41,7 +41,8 @@ def classify(evidence: Evidence, thresholds: Thresholds) -> Verdict:
     """Apply the sequential gates to one unit using supplied thresholds."""
     trace: list[dict] = []
 
-    def record(gate: str, value, threshold, passed: bool) -> bool:
+    def record(gate: str, value, threshold, passed: bool | None) -> bool | None:
+        passed = None if passed is None else bool(passed)
         trace.append({"gate": gate, "value": value, "threshold": threshold, "passed": passed})
         return passed
 
@@ -56,11 +57,13 @@ def classify(evidence: Evidence, thresholds: Thresholds) -> Verdict:
 
     noise = evidence.noise_prob
     if evidence.detection is None:
-        if record("noise_high", noise, thresholds.noise_hi, noise is not None and noise >= thresholds.noise_hi):
+        if noise is None:
+            record("noise_high", None, thresholds.noise_hi, None)
+            record("biological_evidence", None, thresholds.noise_lo, None)
+        elif record("noise_high", noise, thresholds.noise_hi, noise >= thresholds.noise_hi):
             return Verdict("NOISE", "The noise score met the noise threshold.", trace)
-        if not record("biological_evidence", noise, thresholds.noise_lo,
-                      noise is not None and noise <= thresholds.noise_lo):
-            return Verdict("AMBIGUOUS", "Biological evidence is missing or uncertain.", trace)
+        elif not record("biological_evidence", noise, thresholds.noise_lo, noise <= thresholds.noise_lo):
+            return Verdict("AMBIGUOUS", "Biological evidence is uncertain.", trace)
 
     prob, margin, distance = evidence.top_prob, evidence.margin, evidence.knn_dist
     known_prob = record("known_probability", prob, thresholds.p_min, prob is not None and prob >= thresholds.p_min)
@@ -72,5 +75,5 @@ def classify(evidence: Evidence, thresholds: Thresholds) -> Verdict:
         return Verdict("KNOWN", "Probability, margin, and distance support a known match.", trace)
     if record("unfamiliar_distance", distance, thresholds.d_unknown,
               distance is not None and distance >= thresholds.d_unknown):
-        return Verdict("UNFAMILIAR", "Biological evidence is distant from known references.", trace)
+        return Verdict("UNFAMILIAR", "The unit is distant from known references.", trace)
     return Verdict("AMBIGUOUS", "The evidence is insufficient for a known or unfamiliar match.", trace)

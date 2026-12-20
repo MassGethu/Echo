@@ -1,5 +1,7 @@
 """BRN-03 category and trace checks using explicit fixture thresholds."""
 
+from dataclasses import replace
+
 import pytest
 
 from canopy.brain.gates import Evidence, Thresholds, classify
@@ -42,6 +44,22 @@ def test_validation_fit_uses_distance_even_when_known_and_unfamiliar_scores_matc
     ]
     unfamiliar = classify(cases[1].evidence, result.thresholds)
     assert any(gate["gate"] == "known_distance" and not gate["passed"] for gate in unfamiliar.trace)
+
+
+@pytest.mark.parametrize("all_null", [False, True])
+def test_vectorised_fit_matches_classifier_with_unmeasured_noise(all_null):
+    cases = _validation_cases()
+    if all_null:
+        cases = [replace(case, evidence=replace(case.evidence, noise_prob=None)) for case in cases[:2]]
+    else:
+        cases[0] = replace(cases[0], evidence=replace(cases[0].evidence, noise_prob=None))
+    result = fit_thresholds(cases, max_false_acceptance=0)
+    verdicts = [classify(case.evidence, result.thresholds) for case in cases]
+    assert [verdict.category for verdict in verdicts] == [case.category for case in cases]
+    assert result.macro_f1 == (0.5 if all_null else 1.0)
+    trace = {row["gate"]: row for row in verdicts[0].trace}
+    assert trace["noise_high"]["passed"] is None
+    assert trace["biological_evidence"]["passed"] is None
 
 
 @pytest.mark.parametrize("split", ["train", "test", "holdout_test"])

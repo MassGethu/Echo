@@ -1,6 +1,6 @@
 """Apply the reference dataset's fitted Brain models to one upload."""
 
-from canopy.common import Config, read_json, write_table
+from canopy.common import Config, read_json, stage_run, write_table
 
 from .decide import decision_rows
 from .fit import model_paths
@@ -23,7 +23,9 @@ def decide_upload(reference: Config, upload: Config) -> None:
         fitted = reference_spaces.get((query.name, query.unit_type))
         if fitted is not None and all(path.is_file() for path in model_paths(reference, fitted.name).values()):
             predictions.extend(score_space(reference, fitted, query, exclude_train_group=False))
-    rows = decision_rows(upload, predictions, thresholds)
-    write_table(upload, "predictions", predictions)
-    write_table(upload, "decisions", rows)
-    write_table(upload, "fused", single_rows(rows))
+    with stage_run(upload, "decide") as log:
+        rows = decision_rows(upload, predictions, thresholds, warn=log.warn)
+        write_table(upload, "predictions", predictions)
+        write_table(upload, "decisions", rows)
+        write_table(upload, "fused", single_rows(rows, thresholds.get("primary_spaces", {})))
+        log.n_in, log.n_out = len(predictions), len(rows)

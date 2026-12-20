@@ -3,7 +3,7 @@
 import json
 import math
 
-from canopy.common import Config, load_config, read_table, stage_parser, stage_run, table_path, write_table
+from canopy.common import Config, load_config, read_json, read_table, stage_parser, stage_run, table_path, write_table
 
 from .ecology import load_ecology
 from .fusion_rows import single_rows
@@ -13,7 +13,9 @@ def run(config: Config) -> None:
     """Write one fused row per observation, with optional bounded ecological adjustment."""
     with stage_run(config, "fuse") as log:
         decisions = read_table(config, "decisions").to_dict("records") if table_path(config, "decisions").is_file() else []
-        rows = single_rows(decisions)
+        path = config.artifacts / "models" / "thresholds.json"
+        primary_spaces = read_json(path).get("primary_spaces", {}) if path.is_file() else {}
+        rows = single_rows(decisions, primary_spaces)
         ecology = load_ecology(config)
         scale = float(config["fusion"]["eco_lambda"])
         if not math.isfinite(scale) or scale < 0:

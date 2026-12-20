@@ -42,12 +42,25 @@ For reference datasets, run `python -m canopy.brain.decide --config <config>`
 after predict and then `python -m canopy.brain.fuse --config <config>`.
 Decide fits gates from `val` and `holdout_val` and records thresholds, the
 validation objective and case counts in `models/thresholds.json`. Every
-measured unit gets a reason and a gate trace. An unexecuted gate has null
-trace fields. Missing scores or an unavailable fit give an ambiguous verdict,
-while a detector result without an animal gives a noise verdict.
+scored unit gets a reason and a gate trace. A null audio noise score leaves
+both noise gates unevaluated and the species gates still run. Animal and
+audio units without a vector are counted in a warning and skipped. Empty,
+person, and vehicle detections are noise rows in the BioCLIP space.
+Each fitted space records the false-acceptance cap and whether it was met,
+plus the absence of degraded validation data.
+
+An unfamiliar verdict's confidence field carries a support score in
+`[0, 1]`. It is the fraction of the cosine-distance range above the fitted
+unfamiliar cutoff, reaching one at cosine distance two when the cutoff is
+below two. This score measures distance beyond the gate.
 
 Upload scoring reuses the reference probes, train neighbours, and thresholds
 and writes only upload artifacts. Batch fusion uses a single-source row per
-observation, optionally adjusting the selected known verdict's confidence
+observation. The primary space for each modality is selected by validation
+macro-F1 with ties broken by space name, then recorded in `primary_spaces`.
+Fusion uses one verdict per unit before ranking across units. When the
+primary row is missing, it uses the available row, breaking ties among
+alternatives by name. Both scored spaces remain in the decision table.
+Batch fusion can adjust the selected known verdict's confidence
 by a bounded ecological prior. Without a matching ecological row, the
 decision records `no_data` and fusion remains `single`.

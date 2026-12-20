@@ -7,10 +7,15 @@ import json
 _PRIORITY = {"NOISE": 0, "AMBIGUOUS": 1, "UNFAMILIAR": 2, "KNOWN": 3}
 
 
-def single_rows(decisions: list[dict]) -> list[dict]:
-    """Combine units from one observation into one single-source verdict."""
-    by_obs = defaultdict(list)
+def single_rows(decisions: list[dict], primary_spaces: dict[str, str]) -> list[dict]:
+    """Select one space per unit before ranking units within an observation."""
+    by_unit = defaultdict(list)
     for row in decisions:
+        by_unit[row["unit_id"]].append(row)
+    by_obs = defaultdict(list)
+    for choices in by_unit.values():
+        primary = primary_spaces.get(choices[0]["unit_type"])
+        row = min(choices, key=lambda choice: (choice["space"] != primary, choice["space"]))
         by_obs[row["obs_id"]].append(row)
     output = []
     for obs_id, rows in sorted(by_obs.items()):
