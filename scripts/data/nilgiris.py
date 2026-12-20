@@ -207,9 +207,9 @@ def organism_evidence(record: dict) -> bool:
     return not present or any(isinstance(v, str) and re.search(r'\borganism\b', v, re.I) for v in values)
 
 
-def exclusions(settings: dict) -> dict[str, dict]:
-    """Read the reviewed no-animal exclusions; absence means no manual exclusions."""
-    path = Path(settings.get('exclusions', ''))
+def exclusions(settings: dict, key: str = 'exclusions') -> dict[str, dict]:
+    """Read the configured reasoned exclusion list, keeping curation causes separate."""
+    path = Path(settings.get(key, ''))
     if not path.is_file():
         return {}
     with path.open() as stream:
@@ -217,6 +217,25 @@ def exclusions(settings: dict) -> dict[str, dict]:
     if any(not r.get('record_id') or not r.get('species') or not r.get('reason') for r in rows):
         raise ValueError('Exclusions require record_id, species and reason')
     return {r['record_id']: r for r in rows}
+
+
+def holdout_conflict(candidate: dict, rows: list[dict], settings: dict) -> bool:
+    """Reject a new photo when its observer/day already has the opposite holdout set."""
+    val = set(settings.get('holdout_val_species', []))
+    test = set(settings.get('holdout_test_species', []))
+    opposite = test if candidate['species'] in val else val if candidate['species'] in test else set()
+    return any(row['species'] in opposite and row['observer'] == candidate['observer'] and
+               row['timestamp'][:10] == candidate['timestamp'][:10] for row in rows)
+
+
+def record_split_conflict(candidate: dict, settings: dict) -> None:
+    """Persist a metadata-only rejection separately from no-visible-animal exclusions."""
+    rows = exclusions(settings, 'split_conflicts')
+    rows[candidate['record_id']] = {
+        'record_id': candidate['record_id'], 'species': candidate['species'],
+        'reason': 'Observer/day group would contain species from both fixed holdout sets',
+    }
+    write_csv(Path(settings['split_conflicts']), list(rows.values()))
 
 
 def curate_existing(settings: dict) -> list[dict]:
@@ -229,6 +248,7 @@ def curate_existing(settings: dict) -> list[dict]:
     rejected_path = root/settings['curation_rejections']
     rejected = json.loads(rejected_path.read_text()) if rejected_path.exists() else []
     excluded = exclusions(settings)
+    conflicts = exclusions(settings, 'split_conflicts')
     pages = {}
     retained = []
     for row in rows:
@@ -243,7 +263,8 @@ def curate_existing(settings: dict) -> list[dict]:
         present, evidence = evidence_of_presence(record)
         row['evidenceOfPresence'] = evidence if present else None
         reason = ('evidence_rule' if not organism_evidence(record) else
-                  'visual_exclusion' if row['record_id'] in excluded else None)
+                  'visual_exclusion' if row['record_id'] in excluded else
+                  'split_conflict' if row['record_id'] in conflicts else None)
         if reason:
             target = root/settings['quarantine']/Path(row['filename']).name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -252,6 +273,7 @@ def curate_existing(settings: dict) -> list[dict]:
                 origin.replace(target)
             rejected.append({**row, 'removal_method':reason,
                              'reason':excluded[row['record_id']]['reason'] if reason=='visual_exclusion'
+                             else conflicts[row['record_id']]['reason'] if reason=='split_conflict'
                              else 'Declared evidence does not include organism',
                              'quarantined_file':str(target)})
         else:
@@ -263,7 +285,8 @@ def curate_existing(settings: dict) -> list[dict]:
 
 def photo_candidate(record: dict, settings: dict) -> dict | None:
     """Reject specimens and declared non-animal subjects; retain only licensed media."""
-    if not organism_evidence(record) or str(record.get('key')) in exclusions(settings):
+    if (not organism_evidence(record) or str(record.get('key')) in exclusions(settings)
+            or str(record.get('key')) in exclusions(settings, 'split_conflicts')):
         return None
     if record.get('basisOfRecord') in settings['excluded_basis']:
         return None
@@ -344,6 +367,9 @@ def photos(source: Source, taxa: list[dict]) -> list[dict]:
                     if not row or row['record_id'] in seen or row['source_url'] in urls or row['species'] != species:
                         continue
                     if observers[row['observer']] >= s['observer_cap']:
+                        continue
+                    if holdout_conflict(row, existing+candidates, s):
+                        record_split_conflict(row, s)
                         continue
                     if len(chosen) + len(candidates) >= s['photos_per_species']:
                         break

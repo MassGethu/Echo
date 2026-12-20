@@ -58,7 +58,7 @@ learn the source. No same-event linkage is asserted.
 Aryan’s released handoff is available: run `python -m scripts.data.import_audio_handoff`
 after the release download, then assemble with `--size 60 --assemble`. The importer
 verifies fingerprints, safely resumes extraction and decodes all 215 WAV recordings.
-Audio globs follow actual suffixes. The current set has 3,209 photos, 215 wildlife
+Audio globs follow actual suffixes. The current set has 3,208 photos, 215 wildlife
 recordings and 1,120 ESC-50 noise clips. The PR 12 correction rejects declared
 non-organism evidence, preserves it in the manifest, rechecks cached GBIF responses,
 and applies the reviewed ID exclusions. Every remaining mammal/three requested
@@ -68,7 +68,9 @@ new download received visual inspection without project model outputs.
 `--curate-existing` quarantines rejected photos; `--photos` refills under unchanged
 licence/observer/size rules; `nilgiris_review` renders review sheets. See NILGIRIS.md
 for commands, per-species counts and accepted shortages. The fresh full-set
-20-photo sheet is `data/raw/nilgiris/review_sheet.jpg`; Aadarsh's check is pending.
+20-photo sheet is `data/raw/nilgiris/review_sheet.jpg`; Aadarsh approved it on
+20 Dec 2026 for a visible animal only, not species identification. The original
+seed-44 population-3,209 sheet is unchanged.
 
 Xeno-canto sessions group by recordist and source date, with recording-ID fallback
 for unavailable dates. Split priority starts with session_id. The complete
@@ -81,8 +83,8 @@ nilgiris_sources.yaml. Run:
 .venv-core/bin/python -m pytest -q --ignore tests/vision
 ```
 
-Current acceptance is blocked: ingest/profile rebuilt 4,544 rows, but a new
-Uperodon refill shares an observer/day group with a validation holdout. The
-splitter fell back to automatic search and was stopped. The previous split is
-stale; no new split counts or contract pass are claimed. See NILGIRIS.md for the
-record IDs and required manager decision.
+The split-conflict list is separate from visible-animal exclusions. New candidates
+cannot put opposite holdout sets in the same observer/day group. Dropping the
+approved conflicting refill left 3,208 photos; no replacement was available under
+the unchanged rules. Ingest/profile/split rebuilt 4,543 rows, disjoint holdouts,
+zero split warnings; contract passes. Audit has no errors, with accepted shortages.

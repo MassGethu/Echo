@@ -131,6 +131,7 @@ holdout_test_species:
 - Uperodon triangularis
 
 exclusions: configs/reference/nilgiris_exclusions.csv
+split_conflicts: configs/reference/nilgiris_split_conflicts.csv
 curation_rejections: curation_rejections.json
 quarantine: quarantine
 common_name_overrides:

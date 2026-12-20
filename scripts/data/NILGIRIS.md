@@ -113,19 +113,21 @@ embedding or other project model output informed exclusions. This is a visible
 animal check, not expert species identification.
 
 The metadata rule removed 51 original photos; visual review removed another 24
-original photos and five new refill photos. Of 61 new downloads, 56 remain.
-The final set contains 3,209 photos. Per-species removal/refill/final counts are in
+original photos and five new refill photos. Of 61 new downloads, 55 remain after the separately approved split-conflict removal.
+The final set contains 3,208 photos. Per-species removal/refill/final counts are in
 [`nilgiris_curation_summary.csv`](../../configs/reference/nilgiris_curation_summary.csv).
 Its `removed_by_eye` includes rejected refills, so the row identity is
-`before - removed_by_rule - removed_by_eye + new_downloads_reviewed = final`.
+`before - removed_by_rule - removed_by_eye - removed_by_split_conflict + new_downloads_reviewed = final`.
 Licence, observer, query-page, retry and byte caps were unchanged.
 
-The original 20-photo approval (population 260) is archived locally under
-`visual_review/prior_approved_sample/`. A fresh seed-44 sample is drawn from all
-3,209 retained photos, at `data/raw/nilgiris/review_sheet.jpg`, with exact IDs and
-hashes in `review_sample.json`. **Aadarsh's new check is pending.** No current
-`human_review.json` approval is asserted. `--audit` intentionally exits 1 while
-human review or accepted quotas remain unmet.
+The original population-260 approval is archived locally under
+`visual_review/prior_approved_sample/`. The seed-44 sample drawn from 3,209 photos
+is retained unchanged at `data/raw/nilgiris/review_sheet.jpg` and
+`review_sample.json`. **Aadarsh approved all 20 on 20 Dec 2026 for a visible animal,
+not species identification.** Local `human_review.json` records the 20 record IDs,
+file hashes, date, reviewer and scope. The removed split-conflict photo was not
+in this sheet. Its SHA-1 remains `492061c31ce1018a210ba78b14f50534577a1722`.
+`--audit` now has no errors; accepted quota shortfalls still cause exit 1.
 
 Photo SHA-1 duplicates are excluded and listed in `duplicates.json`; reviewed
 sample copies are retained when choosing between duplicate source records.
@@ -154,18 +156,28 @@ licence or observer rules. The two additional shortages are a result of curation
 | Raorchestes ponmudi | 26 | 26 |
 | Raorchestes signatus | 34 | 34 |
 | Semnopithecus hypoleucos | 59 | 59 |
-| Uperodon triangularis | 29 | 32 |
+| Uperodon triangularis | 29 | 31 |
 
 Additional shortages: Panthera tigris 51/60; Panthera pardus 50/60.
 
-Ingest/profile rebuilt successfully with 4,544 rows (3,209 photos, 215 wildlife
-recordings, 1,120 noise clips), including the same two exact audio/noise duplicates.
-The approved holdout lists survive the rebuild unchanged, but the new Uperodon
-photo `6320062741` shares `["Kalandika Bhati", "2026-05-12"]` with the existing
-validation-holdout Duttaphrynus photo `6320450729` (and known-species companion
-`6320726302`). The splitter falls back to automatic search for this cross-set
-conflict; that process was stopped as instructed. **No new split is claimed.**
-The previous 4,563-row split files are stale and have not been committed as new
-results. Contract/core acceptance currently fails on that stale split until the
-manager decides how to handle this metadata conflict. No split implementation,
-approved holdout list, or visual exclusion reason was changed to work around it.
+The manager approved dropping Uperodon photo `6320062741` because its observer/day
+group spans both fixed holdout sets. This is recorded in
+`configs/reference/nilgiris_split_conflicts.csv`, separately from visual exclusions.
+A new candidate is rejected before download if its observer/day already contains
+an opposite-set species, including candidates reserved in the current batch.
+These metadata-only rejections persist in the separate list. No replacement was
+available within the existing query/observer/licence/evidence/size limits; the
+shortage is accepted. No new media were retained in this final pass.
+
+Final ingest/profile/split rebuilt 4,543 rows in **disjoint** mode with unchanged
+holdout lists and zero split warnings. Ingest retains two exact duplicate warnings.
+Contract check passes. The generated split CSV is committed.
+
+| Split | Photos | Wildlife audio | Noise audio |
+|---|---:|---:|---:|
+| train | 1181 | 66 | 669 |
+| val | 396 | 26 | 217 |
+| test | 381 | 30 | 234 |
+| holdout_val | 600 | 40 | 0 |
+| holdout_test | 536 | 40 | 0 |
+| excluded | 114 | 13 | 0 |
