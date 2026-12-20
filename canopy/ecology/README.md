@@ -34,6 +34,12 @@ species counts. The private ledger verifies membership through the same backend
 filters: raw status strings can differ from query vocabulary. Missing/unverified
 IDs or inconsistent snapshots disable public counts and log a train-only fallback.
 Use the own-ledger command above after ingest, before scoring a GBIF dataset.
+For a one-worker resume, copy the settings to a local sidecar with `workers: 1`
+and pass it with `--settings data/ecology/own_single_worker.yaml`. HTTP 429 stops
+network work immediately without retries or queued follow-up requests; other
+transient errors retain the three-attempt limit. Successful cached responses
+remain usable. Prior checkpoint IDs are verified first against that cache, and
+completed verifications survive an interruption regardless of completion order.
 The ledger checkpoints every 25 completed IDs and on a handled interruption.
 Rerunning verifies from the same bounded response cache; it never trusts a stale
 ledger as a substitute for cached API evidence. A partial ledger fails closed.
@@ -57,10 +63,19 @@ probabilities. The default grid covers the configured Western Ghats region;
 refresh references for another region. Ecology cannot veto categories: downstream
 fusion owns the contract's bounded `eco_lambda`. Model inference and ecological calibration are not validated by these counts. [GBIF API](https://techdocs.gbif.org/en/openapi/).
 
-Nilgiris real-data check: 4,563 input observations produced 132,560 eco rows;
+Previous Nilgiris real-data check (before PR 12 curation): 4,563 input observations produced 132,560 eco rows;
 contract check passed. GBIF rate limiting (HTTP 429) blocked the full own-ID
 ledger after single-worker and paused retries: 2,040 / 3,228 IDs verified,
 1,188 still missing. **This run used train-only counts** with one provenance
 warning. No own-record subtraction was applied because public counts were
 disabled entirely. Cache and partial ledger remain local for a later resume;
 this is not acceptance of the public-count path on the full Nilgiris data.
+
+Latest Nilgiris check after merging finished DAT-02: all **3,208 / 3,208** current
+photo provenance IDs verified with one worker; no HTTP 429 recurred. All 3,208
+counted own records were removed before fitting. This run used **decontaminated
+public counts plus train groups**, not the train-only fallback. Rebuilding from
+4,543 observations wrote 131,760 eco rows in 4.342 s. The single logged warning
+reports the successful own-record removal/verification; contract check passed.
+Cache, full private ledger and scores remain ignored. Reference counts are still
+opportunistic context evidence, not calibrated biodiversity probabilities.

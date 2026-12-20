@@ -2139,3 +2139,21 @@ CONTRACT: compliant
 DEPENDENCIES ADDED: none
 KNOWN ISSUES / RISKS: Accepted shortages and opportunistic-source/domain limitations remain. PR 12 is ready to merge; manager merges, not Data. PR 14 depends on it and must merge second. No SmartWilds or Kenya media downloaded.
 TIME SPENT: not measured
+
+
+TASK: DAT-04 / completed one-worker own-record verification after DAT-02 (20 Dec 2026)
+BRANCH: data/ecology
+STATUS: done
+WHAT CHANGED: Merged origin/main at 744bae4 and finished data/nilgiris fa81ab7 at 0444139. Resolved only the expected Data worklog conflict by keeping both histories. Refreshed ignored observations/splits/summary/profile from the finished DAT-02 worktree; existing raw Nilgiris media is available locally without committing it. counts.Client now stops all further network work immediately on HTTP 429, without retrying that status; other transient errors keep the existing three-attempt limit. Own-ledger resume verifies prior checkpoint IDs first against response cache (checkpoint values are never trusted) and preserves successful completed verifications even if an error future is yielded first. Added regression tests for both behaviors.
+HOW TO RUN: .venv-core/bin/python -m canopy.ecology.counts --settings data/ecology/own_single_worker.yaml --own-only --observations artifacts/nilgiris_v1/observations.parquet ; .venv-core/bin/python -m canopy.ecology.stage --config configs/nilgiris.yaml --force ; .venv-core/bin/python -m canopy.common nilgiris_v1 ; .venv-core/bin/python -m pytest -q --ignore tests/vision
+OUTPUTS: data/ecology/own_records.csv has all 3,208 current photo provenance IDs, membership_verified=true and included=true, no duplicate IDs. Successful one-worker resume returned own_records=3208; HTTP 429 did NOT recur. Cached responses remained within the unchanged 64 MiB cap: 6,576 files, 48,596,362 bytes (per-response cap 4 MiB). Raw cache/private ledger remain ignored.
+CHOICES: Used the existing one-worker sidecar and bounded cache, with no new network attempt after any hypothetical 429. Verification completed, so the requested train-only fallback was not needed. Kept all DAT-02 holdout lists/split code unchanged. Audio-v2 was imported separately in data/nilgiris-audio-v2/PR 20; this ecology run still uses the finished 215-recording audio-v1 dataset and valid 4,543-row split.
+RESULTS: DECONTAMINATED PUBLIC COUNTS PLUS TRAIN GROUPS, NOT TRAIN-ONLY FALLBACK. All 3,208 counted own records removed before fitting. Stage input 4,543 observations; output 131,760 eco_scores rows, 4.342 s. Single logged warning: Removed 3208 counted own GBIF records; verified 3208 provenance IDs before fitting. No provenance-incomplete or fallback warning. No recognition metrics computed.
+TESTS: .venv-core/bin/python -m pytest -q tests/ecology => 14 passed in 0.68s. .venv-core/bin/python -m pytest -q tests/ecology tests/data => 54 passed in 0.54s. Stage command above completed. .venv-core/bin/python -m canopy.common nilgiris_v1 => contract OK. .venv-core/bin/python -m pytest -q --ignore tests/vision => 229 passed in 27.04s. git diff --check passed. HTTP 429 stopping was exercised by fixture, not triggered by the successful real-data resume.
+NOT TESTED: Cold full API-cache rebuild, ecology calibration/biological accuracy, model inference or downstream recognition/category metrics. Real external rate-limit behavior did not recur during this run; stop behavior is regression-tested.
+REVIEW FIRST: immediate rate-limit stop, completion harvesting/checkpoint ordering, and full-ledger public-count removal evidence.
+DOCS UPDATED: canopy/ecology/README.md; Data worklog.
+CONTRACT: compliant
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: Counts remain opportunistic context evidence, not calibrated occurrence probabilities. PR 14 depends on finished DAT-02 PR 12 and must merge second. No raw data, artifacts, cache, ledger or review receipt committed. No merge into main, no rebase, no force-push; no SmartWilds/ Kenya media downloaded. PR: https://github.com/MassGethu/Echo/pull/14
+TIME SPENT: not measured

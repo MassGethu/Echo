@@ -234,3 +234,55 @@ def test_own_ledger_checkpoints_and_resumes_from_response_cache(tmp_path: Path) 
     assert own_ledger(client, path, []) == 3
     assert len(pd.read_csv(settings['own_ledger'])) == 3
     assert client.fetched.count('/occurrence/1') == 1
+
+
+def test_rate_limit_stops_without_retry_or_later_network(tmp_path: Path, monkeypatch) -> None:
+    """HTTP 429 ends network work immediately while successful cache stays usable."""
+    import hashlib
+    from urllib.error import HTTPError
+    from canopy.ecology import counts
+    settings=yaml.safe_load(DEFAULT_SETTINGS.read_text())
+    settings['cache']=str(tmp_path/'cache')
+    client=counts.Client(settings)
+    calls=[]
+    def limited(request, **kwargs):
+        calls.append(request.full_url)
+        raise HTTPError(request.full_url,429,'Too Many Requests',None,None)
+    monkeypatch.setattr(counts,'urlopen',limited)
+    with pytest.raises(HTTPError) as caught:
+        client.get('/fixture/blocked')
+    assert caught.value.code==429
+    with pytest.raises(RuntimeError,match='no further network'):
+        client.get('/fixture/another')
+    assert len(calls)==1
+    url=settings['api']+'/fixture/cached'
+    cached=Path(settings['cache'])/hashlib.sha1(url.encode()).hexdigest()
+    cached.write_text('{"fixture": true}')
+    assert client.get('/fixture/cached')[0]=={'fixture':True}
+    assert len(calls)==1
+
+
+def test_resume_reverifies_prior_ids_before_new_requests_and_keeps_completions(tmp_path: Path) -> None:
+    """A new low-sorted ID failing cannot discard already cached verification work."""
+    from canopy.ecology.counts import own_ledger
+    settings,_,_=make_inputs(tmp_path)
+    settings['workers']=1
+    pd.DataFrame([{'gbif_id':'2','membership_verified':True,'included':True}]).to_csv(settings['own_ledger'],index=False)
+    path=tmp_path/'provenance.parquet'
+    pd.DataFrame({'env_json':[json.dumps({'source':'GBIF','record_id':str(i)}) for i in [1,2]]}).to_parquet(path,index=False)
+    class FakeClient:
+        def __init__(self):
+            self.settings=settings
+            self.calls=[]
+        def get(self,endpoint,params=None):
+            self.calls.append(endpoint)
+            if endpoint.endswith('/1'):
+                raise OSError('fixture rate limit')
+            return {},'https://example.invalid/cached','fixture-sha'
+    client=FakeClient()
+    with pytest.raises(OSError,match='rate limit'):
+        own_ledger(client,path,[])
+    assert client.calls==['/occurrence/2','/occurrence/1']
+    ledger=pd.read_csv(settings['own_ledger'])
+    assert ledger.gbif_id.tolist()==[2]
+    assert not bool(ledger.iloc[0].included)  # Did not trust the checkpoint's old True.

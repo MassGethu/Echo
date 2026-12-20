@@ -12,6 +12,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -32,6 +33,7 @@ class Client:
         self.lock = threading.Lock()
         self.used = sum(p.stat().st_size for p in self.cache.iterdir() if p.is_file())
         self.sources: dict[str, str] = {}
+        self.rate_limited = threading.Event()
 
     def get(self, endpoint: str, params: dict | None = None) -> tuple[dict, str, str]:
         """Read verified HTTPS JSON with a generic agent, retries and byte limits."""
@@ -41,6 +43,8 @@ class Client:
         path = self.cache / hashlib.sha1(url.encode()).hexdigest()
         if not path.exists():
             for attempt in range(3):
+                if self.rate_limited.is_set():
+                    raise RuntimeError('GBIF HTTP 429 already received; no further network requests this run')
                 reserved = 0
                 try:
                     data = bytearray()
@@ -60,8 +64,11 @@ class Client:
                 except (OSError, ValueError) as error:
                     with self.lock:
                         self.used -= reserved
+                    limited = isinstance(error, HTTPError) and error.code == 429
+                    if limited:
+                        self.rate_limited.set()
                     print(f'GBIF attempt {attempt+1}: {url}: {error}', flush=True)
-                    if attempt == 2 or isinstance(error, ValueError):
+                    if limited or attempt == 2 or isinstance(error, ValueError):
                         raise
                     time.sleep(attempt + 1)
         content = path.read_bytes()
@@ -168,12 +175,19 @@ def own_ledger(client: Client, observations: Path, taxa: list[dict]) -> int:
     # Resume verified contributions from the bounded response cache, never from
     # a potentially stale ledger. Checkpoint completed rows even on interruption;
     # the scorer rejects partial ledgers until every input ID is verified.
+    # Prior ledger IDs only order work; every contribution is verified again
+    # from API responses/cache, never accepted from checkpoint values.
+    checkpoint = Path(settings['own_ledger'])
+    prior_ids = set()
+    if checkpoint.exists():
+        with checkpoint.open() as stream:
+            prior_ids = {row['gbif_id'] for row in csv.DictReader(stream)}
     rows = []
     fields = ['gbif_id','membership_verified','included','month','cell_id','class','species','query_url']
     pool = ThreadPoolExecutor(max_workers=settings['workers'])
     futures = []
     try:
-        futures = [pool.submit(contribution, identifier) for identifier in sorted(identifiers)]
+        futures = [pool.submit(contribution, identifier) for identifier in sorted(identifiers, key=lambda i: (i not in prior_ids, i))]
         for future in tqdm(as_completed(futures), total=len(futures), desc='Own GBIF exclusions'):
             rows.append(future.result())
             if len(rows) % 25 == 0:
@@ -184,6 +198,13 @@ def own_ledger(client: Client, observations: Path, taxa: list[dict]) -> int:
         for future in futures:
             future.cancel()
         pool.shutdown(wait=True, cancel_futures=True)
+        # Preserve verified completions even if the error future was yielded first.
+        completed = {row['gbif_id']: row for row in rows}
+        for future in futures:
+            if not future.cancelled() and future.done() and future.exception() is None:
+                row = future.result()
+                completed[row['gbif_id']] = row
+        rows = list(completed.values())
         write_text(settings['own_ledger'], csv_text(sorted(rows, key=lambda r: r['gbif_id']), fields))
     return len(rows)
 
