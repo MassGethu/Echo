@@ -31,6 +31,33 @@ class ThresholdFit:
     holdout_false_acceptance: float
 
 
+def fit_msp_cutoff(cases: Sequence[ValidationCase], max_false_acceptance: float = FALSE_ACCEPTANCE_CAP) -> float:
+    """Pick the least restrictive MSP cutoff that respects the holdout-val cap."""
+    if not 0 <= max_false_acceptance <= 1:
+        raise ValueError("False-acceptance cap must be between zero and one")
+    if any(case.split not in {"val", "holdout_val"} for case in cases):
+        raise ValueError("MSP fitting accepts only val and holdout_val")
+    known = []
+    unknown = []
+    for case in cases:
+        score = case.evidence.top_prob
+        if score is None or not np.isfinite(score):
+            continue
+        if case.split == "val" and case.category == "KNOWN":
+            known.append(score)
+        elif case.split == "holdout_val" and case.category == "UNFAMILIAR":
+            unknown.append(score)
+    if not known or not unknown:
+        raise ValueError("MSP fitting requires scored known val and unfamiliar holdout_val cases")
+    allowed = int(np.floor(max_false_acceptance * len(unknown)))
+    if allowed == len(unknown):
+        return 0.0
+    # Acceptance is inclusive. Step above the first score that would exceed
+    # the budget, excluding all ties there, including ties at 1.0.
+    boundary = sorted(unknown, reverse=True)[allowed]
+    return float(np.nextafter(boundary, np.inf))
+
+
 def _grid(values: np.ndarray) -> list[float]:
     observed = values[np.isfinite(values)]
     if not len(observed):

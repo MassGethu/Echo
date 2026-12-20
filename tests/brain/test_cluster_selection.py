@@ -12,13 +12,14 @@ def test_validation_comparison_chooses_means_for_clear_gain():
     lengths = []
 
     def density(data):
-        assert (data >= 0).all()
+        assert (data < 0).any()  # unlabelled neighbours enter density, not the score
         lengths.append(len(data))
-        assignments = np.repeat([0, 1, 0, 1], 2) if len(data) == 8 else np.array([0, 0, 1, 1])
+        assignments = np.repeat([0, 1, 0, 1, 2], 2) if len(data) == 10 else np.array([0, 0, 1, 1, 2])
         return assignments, np.ones(len(data))
 
     report = compare_granularity(vectors, ids, labels, density)
-    assert lengths == [8, 4]
+    assert lengths == [10, 5]
+    assert report["n_observations"] == 4
     assert report["selected"] == "observation_mean"
     assert report["observation_mean"]["ari"] == 1
     assert report["gain"] >= report["min_gain"]
@@ -53,3 +54,22 @@ def test_fewer_validation_fragments_can_break_a_score_tie():
     assert report["window"]["density_clusters"] == 4
     assert report["observation_mean"]["density_clusters"] == 2
     assert report["selected"] == "observation_mean"
+
+
+def test_validation_subset_collapses_but_the_full_neighbourhood_separates():
+    ids = ["a", "a", "b", "b", "c", "c", "d", "d", "unlabelled"]
+    vectors = np.array([[1., 0.]] * 4 + [[0., 1.]] * 4 + [[-1., 0.]])
+    labels = dict(a="one", b="one", c="two", d="two")
+
+    def density(data):
+        if not (data < 0).any():
+            return np.zeros(len(data), dtype=int), np.ones(len(data))
+        if len(data) == 9:
+            return np.array([0, 2, 1, 3, 0, 2, 1, 3, 4]), np.ones(len(data))
+        return np.array([0, 0, 1, 1, 2]), np.ones(len(data))
+
+    subset, _ = density(vectors[:-1])
+    assert set(subset) == {0}
+    result = compare_granularity(vectors, ids, labels, density)
+    assert result["selected"] == "observation_mean"
+    assert result["observation_mean"]["ari"] == 1 and result["n_observations"] == 4

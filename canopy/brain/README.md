@@ -45,6 +45,10 @@ validation objective and case counts in `models/thresholds.json`. Every
 threshold grid uses seven quantiles, and the noise grid also includes the
 midpoint of the largest observed gap. The search still enforces the 0.20
 holdout validation false-acceptance cap. Every
+space also gets a separate MSP-only cutoff chosen to retain as many known
+validation units as possible under the same cap. It may sit just above one
+when inclusive acceptance would otherwise admit too many tied examples.
+Every
 scored unit gets a reason and a gate trace. A null audio noise score leaves
 both noise gates unevaluated and the species gates still run. Animal and
 audio units without a vector are counted in a warning and skipped. Empty,
@@ -70,9 +74,10 @@ decision records `no_data` and fusion remains `single`.
 
 Run `python -m canopy.brain.cluster --config <config>` after decisions.
 It clusters primary unfamiliar verdicts per embedding space with HDBSCAN
-and publishes `clusters.parquet` and ranked `cases.json`. For audio, it compares
-clustering windows with one normalised mean per recording, using only
-labelled `holdout_val` observations. The comparison counts each observation
+and publishes `clusters.parquet` and ranked `cases.json`. For audio, both
+window and recording-mean clustering use all unfamiliar vectors without labels,
+with single-cluster fits disabled. Only labelled `holdout_val` recordings
+enter the strategy score. The comparison counts each observation
 once. It uses nonnegative ARI times coverage, disallowing a one-cluster
 solution as evidence of improvement. A gain of at least 0.05 selects means.
 Means can also win by reducing fragmentation without reducing the score or

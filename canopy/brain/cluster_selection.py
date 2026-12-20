@@ -1,4 +1,4 @@
-"""Compare clustering granularity on holdout validation observations only."""
+"""Compare label-free clusterings using holdout validation observations only."""
 
 from collections import Counter, defaultdict
 from typing import Callable, Sequence
@@ -47,7 +47,7 @@ def _fragmentation(observations: Sequence[str], assignments: np.ndarray) -> dict
 def compare_granularity(
     vectors: np.ndarray, observations: Sequence[str], labels: dict[str, str], density: Density,
 ) -> dict:
-    """Use only supplied holdout_val labels and select by observation-level agreement."""
+    """Cluster all candidates without labels, then score holdout_val observations."""
     selected = np.array([obs in labels for obs in observations], dtype=bool)
     ids = np.asarray(observations)[selected]
     unique = sorted(set(ids))
@@ -55,19 +55,23 @@ def compare_granularity(
     report = {
         "selected": "window", "validation_split": "holdout_val", "n_units": len(ids),
         "n_observations": len(unique), "n_species": len(counts), "min_gain": _MIN_GAIN,
+        "n_candidates": len(observations),
     }
     if len(counts) < 2 or min(counts.values()) < 2:
         return {**report, "reason": "Need two labelled holdout_val observations per species and at least two species."}
-    sample = vectors[selected]
-    means, inverse = observation_means(sample, ids)
-    window_labels, _ = density(sample)
+    means, _ = observation_means(vectors, observations)
+    all_window_labels, _ = density(vectors)
+    all_mean_labels, _ = density(means)
+    window_labels = all_window_labels[selected]
+    mean_by_obs = dict(zip(np.unique(observations), all_mean_labels))
     # Collapse each observation's window votes before comparison. A tie
     # retains the lowest ID, preferring abstention if -1 is among the ties.
     votes = [Counter() for _ in unique]
-    for index, label in zip(inverse, window_labels):
-        votes[index][int(label)] += 1
+    index_by_obs = {obs: index for index, obs in enumerate(unique)}
+    for obs, label in zip(ids, window_labels):
+        votes[index_by_obs[obs]][int(label)] += 1
     window_votes = np.array([min(vote, key=lambda label: (-vote[label], label)) for vote in votes])
-    mean_labels, _ = density(means)
+    mean_labels = np.array([mean_by_obs[obs] for obs in unique])
     truth = [labels[obs] for obs in unique]
     window = {**_score(truth, window_votes), **_fragmentation(ids, window_labels)}
     observation = {**_score(truth, mean_labels), **_fragmentation(unique, mean_labels)}

@@ -42,7 +42,7 @@ def _density(vectors: np.ndarray, settings: dict) -> tuple[np.ndarray, np.ndarra
     if dims and dims < min(vectors.shape):
         vectors = PCA(n_components=dims, svd_solver="full").fit_transform(vectors)
     model = HDBSCAN(min_cluster_size=settings["min_cluster_size"], min_samples=settings["min_samples"],
-                    allow_single_cluster=True, copy=True)
+                    allow_single_cluster=False, copy=True)
     return model.fit_predict(vectors), model.probabilities_
 
 

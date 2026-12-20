@@ -80,7 +80,7 @@ def _unknown(rows, seed):
     result = _result(examples, unknown(truth, distance, category == "UNFAMILIAR", category == "KNOWN", gated_correct),
                      "max_softmax_probability", unknown(truth, 1 - msp, ~accepted, accepted, probe_correct),
                      "auroc", lambda ix: auc(truth[ix], distance[ix]), lambda ix: auc(truth[ix], 1 - msp[ix]), seed)
-    result["notes"] = "MSP rule uses the saved per-space probability cutoffs fitted on validation."
+    result["notes"] = "MSP uses its own per-space validation cutoff under the holdout false-acceptance cap."
     return result
 
 
@@ -254,7 +254,7 @@ def run(config: Config) -> None:
                 **decision, **assignments[decision["obs_id"]], "label": labels.get(decision["obs_id"]),
                 "msp": next(iter(probe.get("probe_top_probs") or []), None),
                 "top_label": next(iter(probe.get("probe_top_labels") or []), None),
-                "msp_cutoff": thresholds.get(decision["space"], {}).get("p_min"), "distance": probe.get("knn_dist"),
+                "msp_cutoff": thresholds.get(decision["space"], {}).get("msp_cutoff"), "distance": probe.get("knn_dist"),
             })
         case_path = config.artifacts / "cases.json"
         memberships = _read(config, "clusters")

@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from canopy.brain.gates import Evidence, Thresholds, classify
-from canopy.brain.thresholds import ValidationCase, fit_thresholds
+from canopy.brain.thresholds import ValidationCase, fit_msp_cutoff, fit_thresholds
 
 
 @pytest.mark.parametrize(("evidence", "category"), [
@@ -79,3 +79,16 @@ def test_noise_search_can_separate_unknowns_below_the_noise_band():
     assert fitted.holdout_false_acceptance == 0
     assert fitted.macro_f1 == .75  # no ambiguous examples in this fixture
     assert all(classify(case.evidence, fitted.thresholds).category == case.category for case in cases)
+
+
+def test_msp_baseline_fits_its_own_cutoff_when_the_gate_probability_is_low():
+    known = [.26, .91, .95]
+    unfamiliar = [.71, .76, .80, .90, .90]
+    cases = [ValidationCase(Evidence(.9, .05, p, .24, .1), "val", "KNOWN") for p in known]
+    cases += [ValidationCase(Evidence(.9, .05, p, .24, .8), "holdout_val", "UNFAMILIAR") for p in unfamiliar]
+    gate = fit_thresholds(cases).thresholds
+    cutoff = fit_msp_cutoff(cases)
+    assert gate.p_min == .26
+    assert cutoff > .90
+    assert sum(score >= cutoff for score in unfamiliar) / len(unfamiliar) <= .20
+    assert sum(score >= cutoff for score in known) == 2

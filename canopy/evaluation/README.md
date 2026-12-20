@@ -7,8 +7,9 @@ It records the Git revision, config and split hashes, and input snapshot time.
 Identical inputs and revision produce identical report bytes.
 
 E1 compares gated recognition with the closed-set probe. E2 compares
-cosine distance and gate decisions with max-softmax probability using saved
-validation cutoffs. E1, E2, E3 and E9 report separate modality/space strata.
+cosine distance and gate decisions with max-softmax probability using separate
+saved MSP cutoffs fitted on validation under the same false-acceptance cap.
+E1, E2, E3 and E9 report separate modality/space strata.
 The headline uses the largest available stratum by sample count, with ties
 broken by name. E3 reports the measured four-category slice and explicitly
 marks degraded inputs as absent. E7

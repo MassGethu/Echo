@@ -218,3 +218,15 @@ The full synthetic fixture contained 40 eligible windows from 20 observations ov
 - `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --available` ended with `Available stages finished; artifacts match the contract.` The smoke validator also passed. Audio and vision model environments were absent, so smoke exercised the empty artifact path.
 - The shared synthetic fixture ran through fit, predict, decide, fuse and cluster. Ran `python -m canopy.evaluation.stage --config artifacts/fixture/fixture.yaml` twice, copied each report, and ran `cmp first.json second.json`. The files matched byte for byte. The fixture contract check reported `artifacts/fixture: contract OK`.
 - PR 16 was closed after verifying its head is an ancestor of PR 18. Main was not merged into from the task branch.
+
+### PR 18 final review / independent MSP and clustering context
+
+Branch `brain/evaluate`. E2 and E3 now use `msp_cutoff` fitted separately per space on known val and unfamiliar holdout_val. The least restrictive cutoff under the 0.20 cap keeps the most known validation rows. Inclusive ties above the budget are rejected together. On the synthetic low-gate regression, the gate uses 0.26 while the MSP cutoff is just above 0.90 and retains two of three known units within the cap.
+
+Both audio methods cluster all unfamiliar vectors without labels with single-cluster fits disabled. Only holdout_val recordings enter strategy scoring. Tested a case where fitting the validation subset alone collapses, yet adding the unlabeled neighbourhood allows observation means to win. Coherence and HDBSCAN settings otherwise stayed unchanged.
+
+- `.venv-core/bin/python -m pytest -q -p no:cacheprovider tests/brain tests/evaluation` → 38 passed.
+- `.venv-core/bin/python -m pytest -q --ignore tests/vision` → `197 passed, 2 warnings in 33.23s`. The warnings came from the existing ingest audio-decoding fixture.
+- `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --available` ended with `artifacts match the contract`. `.venv-core/bin/python -m canopy.common smoke` reported `artifacts/smoke: contract OK`.
+- A fresh shared fixture passed fit → predict → decide → fuse → cluster → evaluate and the fixture contract check. Its `p_min / msp_cutoff` was 0.634051 / 0.976390 for BioCLIP, 0.653044 / 0.979103 for DINOv2, and 0.984623 / 0.999972 for Perch. The shared fixture had one eligible audio holdout validation species, so it retained windows. The separate regression exercises observation-mean selection.
+- Real Nilgiris data are unavailable locally. The manager's reported audio cutoff and expected clustering choice remain to be verified on that dataset. No test or holdout-test labels were used to select either setting.
