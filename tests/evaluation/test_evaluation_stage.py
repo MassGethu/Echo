@@ -67,6 +67,9 @@ def test_dataset_report_is_deterministic_with_baselines_counts_and_intervals(tmp
     first = path.read_bytes()
     results = read_json(path)["experiments"]
     for key, report in results.items():
+        if key.startswith(("E4_", "E11_")):
+            assert report["status"] == "unavailable" and "mix_test" in report["reason"]
+            continue
         assert report["n"] >= report["n_groups"] > 1, key
         assert report["baseline"]["metrics"] and report["interval"]["n_resamples"] == 1000, key
         assert report["baseline"]["interval"]["n_resamples"] == 1000
@@ -83,6 +86,8 @@ def test_dataset_report_is_deterministic_with_baselines_counts_and_intervals(tmp
     fewshot = results["E8_fewshot"]
     assert fewshot["baseline"]["name"] == "no_new_class"
     assert all(set(space["by_k"]) == {"1", "3", "5"} for space in fewshot["by_space"].values())
+    assert all(row["n_draws"] == 10 and len(row["draw_range"]["query_accuracy"]) == 2
+               for space in fewshot["by_space"].values() for row in space["by_k"].values())
     stage.run(cfg)
     assert path.read_bytes() == first
     assert check_dataset(cfg.artifacts) == []

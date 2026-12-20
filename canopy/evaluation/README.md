@@ -24,6 +24,20 @@ or interval is null. Clustering ARI, NMI and purity describe assigned units.
 Coverage shows how many units were assigned. E8 tests 1, 3 and 5 support
 groups per held-out class, excludes entire support groups from the query,
 and reports query accuracy, class recall, known accuracy and rejection
-of other held-out classes against the frozen base decisions. Its prototypes
+of other held-out classes against the frozen base decisions. It averages ten
+seeded support draws equally and records their min/max ranges. Its prototypes
 are built in memory. Pretrained models may have seen
 held-out species or older source files. Report real datasets separately.
+
+E4 and E11 read the contracted `<dataset_id>_mix_test` dataset when present.
+They score with frozen reference probes and gates entirely in memory.
+E4 reports a clip verdict at each target SNR against the same decision model
+with just the noise gate bypassed. Its intervals resample original recording
+groups. E11 collects accepted species across windows and compares with one
+clip-level softmax argmax. Its intervals resample connected components of
+pairs sharing an original recording group. A single connected component
+cannot provide an interval. E3 shows the noisy audio slice separately.
+
+BRN-07 starts with `plan_rotations(reference)`, which specifies five seeded
+isolated output configs and a common encoder input directory. Running the
+rotation refits and E13–E16 remains separate work.
