@@ -50,6 +50,6 @@ Review of PR 13 (first half of AUD-04): **merged.** Resume, licence filter, dupl
 
 ## AUD-06 Noise and overlap tests (do this before AUD-05)
 - READ: EVALUATION E4, E11.
-- OUTPUTS: seeded builders for noise mixes at 20, 10, 5, 0 and −5 dB and for two-species overlaps, using only clips and noise of the requested split. Brain calls them from `evaluate`.
+- OUTPUTS: `canopy/audio/mixtures.py`, as in CONTRACT §7.13: seeded noise mixes at 20, 10, 5, 0 and −5 dB and two-species overlaps, using only clips and noise of the requested split. Brain reads the result in `evaluate`.
 - On the Kenya set, use real overlapping annotations as well as synthetic mixes.
 - ACCEPTANCE: measured SNR is within 0.5 dB of the target; a test proves no clip or noise crosses splits.
