@@ -5,6 +5,12 @@ and reads only the referenced embedding rows. Each observation has equal total
 weight in its space. Logistic regression fits on train. Scalar temperature
 scaling minimises known-validation negative log likelihood and reports weighted
 top-label calibration error before and after using ten equal-width bins.
+The search uses a temperature floor of 0.1, which caps sharpening at ten times
+the original logit scale. The floor is a fixed guardrail against the
+degenerate optimum on perfectly separable validation data. A fit that
+reaches it logs a warning and records `temperature_min` and
+`temperature_min_reached` in its report. Re-running fit refreshes reports
+written before the floor was introduced.
 
 ```bash
 python -m tests.fixtures.make_artifacts
@@ -31,3 +37,30 @@ validation units belong to fitted classes, the fit records the missing
 calibration evidence and uses temperature one. Detections without a vector,
 such as empty image detections, are represented in `image_dets.parquet`.
 Thresholds and verdicts belong to the later decision stage.
+
+For reference datasets, run `python -m canopy.brain.decide --config <config>`
+after predict and then `python -m canopy.brain.fuse --config <config>`.
+Decide fits gates from `val` and `holdout_val` and records thresholds, the
+validation objective and case counts in `models/thresholds.json`. Every
+scored unit gets a reason and a gate trace. A null audio noise score leaves
+both noise gates unevaluated and the species gates still run. Animal and
+audio units without a vector are counted in a warning and skipped. Empty,
+person, and vehicle detections are noise rows in the BioCLIP space.
+Each fitted space records the false-acceptance cap and whether it was met,
+plus the absence of degraded validation data.
+
+An unfamiliar verdict's confidence field carries a support score in
+`[0, 1]`. It is the fraction of the cosine-distance range above the fitted
+unfamiliar cutoff, reaching one at cosine distance two when the cutoff is
+below two. This score measures distance beyond the gate.
+
+Upload scoring reuses the reference probes, train neighbours, and thresholds
+and writes only upload artifacts. Batch fusion uses a single-source row per
+observation. The primary space for each modality is selected by validation
+macro-F1 with ties broken by space name, then recorded in `primary_spaces`.
+Fusion uses one verdict per unit before ranking across units. When the
+primary row is missing, it uses the available row, breaking ties among
+alternatives by name. Both scored spaces remain in the decision table.
+Batch fusion can adjust the selected known verdict's confidence
+by a bounded ecological prior. Without a matching ecological row, the
+decision records `no_data` and fusion remains `single`.

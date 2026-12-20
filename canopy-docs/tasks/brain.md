@@ -41,11 +41,23 @@ Review of PR 10 (`brain/calibration`): **returned, not merged.** The warning, th
 - 0.5 is above the temperature real data needs. On 2,239 Nilgiris photos (whole images, grouped by observer and day, 5 random splits) the best temperature averaged 0.23 to 0.32. With the 0.5 floor, calibration error on unseen groups rose from 0.03 to 0.22 (BioCLIP 2, 40 species) and from 0.05 to 0.16 (DINOv2, 40 species).
 - Set `MIN_TEMPERATURE = 0.1`. It never bound on those photos and still stops the 0.03 collapse. Update the README, worklog and the test's literal 0.5.
 
+Second review of PR 10: **merged.** Checked against a grid search on 200 random problems. On the smoke set with real Perch embeddings the temperature went from 0.0067 to the 0.1 floor, with the warning. Read that run as a check of the code only; it has 3 `val` clips.
+
 ## BRN-03 Gates, thresholds and fuse stub (Phase B)
 - READ: CONTEXT §7, EVALUATION §4, CONTRACT §7.8–§7.9.
 - OUTPUTS: `thresholds.json`, `decisions.parquet`, `fused.parquet` with `branch = single`, then the ecological branch from `eco_scores.parquet`.
 - ACCEPTANCE: one test per category; every decision has a full gate trace and reason; thresholds come only from `val` and `holdout_val`; a missing ecology file gives `no_data`.
+- Cases the docs left open:
+  - A photo unit that is `empty`, `person` or `vehicle` needs no embedding: it is **NOISE** at gate 2, in space `bioclip`.
+  - An `animal` unit or an audio window without an embedding gets no row. Count these in a warning. Until VIS-03 this is every animal photo.
+  - `noise_prob` can be null, when no noise gate was fitted. Mark gate 2 as not measured in the trace and go on; never treat null as 0.
+  - There is no degraded `val` data yet. Fit without it, and store in `thresholds.json` which parts were used, their counts, and whether the 20 % limit on held-out false acceptance was met.
+  - If `holdout_val` or `val` is too small to fit, stop with a clear message. Do not invent a threshold.
 - ALSO: `canopy/brain/infer.py` with `decide_upload(reference, upload)`, exactly as in CONTRACT §8. The upload page calls it, so this is what turns an upload into a verdict (gate: Sun 23:00). Share the scoring code with `predict.py` and `decide.py`; do not write it twice. Test it with an upload whose vectors are copied from one known and one held-out unit, and check that nothing in `reference` changed.
+
+Review of BRN-03 (PR 11): first **returned**, then **merged.**
+- Returned because a photo was KNOWN if either image space said so. On 1,549 real Nilgiris photos (no reserved test groups or species, 12 random splits) that accepted 25 % of held-out species as known; the primary space alone accepts 18 %, under the 20 % cap. Single splits still exceed it. This is a check on `val`-type data, not a result.
+- A null `noise_prob` no longer blocks a verdict, and UNFAMILIAR has a support score. It is small by design; never compare it with the KNOWN probability.
 
 ## BRN-04 Clusters, cases and priority (Phase B)
 - READ: CONTEXT §7, CONTRACT §7.10.

@@ -52,7 +52,7 @@ def test_photo_from_upload_to_evidence(client, models):
     reply = send(client, photo())
     shown = client.get(reply.url, follow=True)
     page = shown.content.decode()
-    assert shown.status_code == 200 and "No decision yet" in page and "has not been built yet" in page
+    assert shown.status_code == 200 and "No decision yet" in page and "has not been trained on this dataset yet" in page
     assert "animal, score 0.91" in page and "Panthera tigris" in page and "not our decision" in page
     unit = shown.redirect_chain[-1][0].rstrip("/").rsplit("/", 1)[1]
     home = shown.redirect_chain[-1][0].split("/inspector/")[0]
