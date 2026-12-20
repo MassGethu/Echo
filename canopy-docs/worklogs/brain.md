@@ -160,3 +160,73 @@ Branch `brain/decide`. Merged `origin/main` and applied the new BRN-03 edge-case
 - In a fresh temporary workspace, ran `python -m tests.fixtures.make_artifacts`, then `python -m canopy.brain.<stage> --config artifacts/fixture/fixture.yaml` for fit, predict, decide, and fuse. The fixture fitted three spaces and emitted 464 predictions, 484 decisions, and 252 fused observations. It selected `audio=perch` and `image=dinov2`. Synthetic fixture counts and false acceptance: BioCLIP used 16 val and 20 holdout_val rows and had false acceptance 0.15; DINOv2 used 16 and 20 with 0.10; Perch used 32 and 40 with 0.125. All met the 0.20 cap.
 - `python -m canopy.common fixture` returned `thresholds.json[primary_spaces]: missing keys ['d_known', 'd_unknown', 'margin_min', 'noise_hi', 'noise_lo', 'p_min', 'quality_min']`. The shared validator's top-level metadata allowlist predates `primary_spaces`. Brain table checks and both upload fixture contract checks passed. Updating `canopy/common/validate.py` is outside this PR's edit scope.
 - Updated the Brain README. Did not expand the optional search grid or rerun real-photo evaluation. The new regression tests cover disagreeing photo spaces in both batch and upload, null audio noise in scalar and vectorised gates, and positive distance-based unfamiliar support.
+
+## BRN-04 / clusters and investigation priority
+
+TASK: BRN-04
+BRANCH: `brain/cluster`
+STATUS: done
+WHAT CHANGED: Shared primary-space selection with fusion. Added label-free HDBSCAN, recording-level recurrence, source checks, and decomposed case ranking.
+HOW TO RUN: `.venv-core/bin/python -m canopy.brain.cluster --config <config>`.
+OUTPUTS: `clusters.parquet` and `cases.json`. Smoke produced zero rows and zero cases because model environments were absent. The synthetic cluster test exercised both pattern and likely artefact outputs.
+CHOICES: Separate HDBSCAN fits per space. Count independent observations for recurrence and coherence. Derive the coherence cutoff from the fitted known-distance gate. Use PCA for display coordinates in the legacy UMAP columns. Keep unavailable evidence and stability null.
+RESULTS: The fixture confirms that primary KNOWN suppresses secondary UNFAMILIAR and missing primary rows use the alphabetical fallback. Repeated audio windows each count once per observation.
+TESTS: `.venv-core/bin/python -m pytest -q -p no:cacheprovider tests/brain/test_cluster_stage.py tests/brain/test_cluster_support.py tests/test_contract.py` reported 37 passed. The core run with `--ignore tests/vision` reported `188 passed, 2 warnings in 31.92s`. Smoke `--available` ended with `artifacts match the contract`; `.venv-core/bin/python -m canopy.common smoke` reported `artifacts/smoke: contract OK`.
+NOT TESTED: Real Nilgiris embeddings and case quality.
+REVIEW FIRST: `canopy/brain/cluster.py` input projections and case promotion.
+DOCS UPDATED: Brain README.
+CONTRACT: Synthetic and smoke artifact validation passed.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: The projection is PCA. Source attribution is limited to session and site metadata.
+TIME SPENT: Not tracked.
+
+## BRN-05 / held-out evaluation
+
+TASK: BRN-05
+BRANCH: `brain/evaluate`, based on BRN-04 since it consumes its cluster and case artifacts.
+STATUS: done for the available inputs.
+WHAT CHANGED: Added `canopy/evaluation/stage.py`, metric helpers, grouped confidence intervals, and deterministic missing-input reports. Evaluation projects labels only for eligible test and holdout_test observations.
+HOW TO RUN: `.venv-core/bin/python -m canopy.evaluation.stage --config <config>` after cluster.
+OUTPUTS: `eval.json` with all five requested experiment entries and `logs/evaluate.json`.
+CHOICES: Headline 95% intervals and baseline intervals use 1,000 whole-group bootstrap draws. E2 and E3 use saved validation MSP cutoffs. E7 keeps spaces separate and compares assigned clusters with oracle-K k-means, reporting coverage separately. E9 uses labelled test-side case membership and fixed seeded random order. The metadata timestamp follows the input snapshot so a repeat run gives identical bytes.
+RESULTS: Synthetic fixture only. End-to-end stages produced 161 cluster rows and 108 eligible evaluation units. Available headline sample/group counts were E1 36/12, E2 96/32, E7 40/10, and E9 67/22. E3 stored non-degraded subset metrics for 108 units in 36 groups. Its complete experiment is unavailable because degraded-test artifacts are absent.
+TESTS: `.venv-core/bin/python -m pytest -q -p no:cacheprovider tests/evaluation` reported `3 passed`, including byte-identical repeat output. macOS joblib fell back to logical core counting in that sandbox run. The fresh fixture sequence ran `python -m tests.fixtures.make_artifacts`, then `python -m canopy.brain.{fit,predict,decide,fuse,cluster}` as individual commands with `--config artifacts/fixture/fixture.yaml`, then `python -m canopy.evaluation.stage --config artifacts/fixture/fixture.yaml`. The validator reported `artifacts/fixture: contract OK`.
+SMOKE AND CORE: `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --available` ended with `artifacts match the contract`; `.venv-core/bin/python -m canopy.common smoke` reported `artifacts/smoke: contract OK`. Evaluation emitted five unavailable entries because model environments were absent. The full core command with `-q -p no:cacheprovider --ignore tests/vision` reported `191 passed in 31.37s`.
+NOT TESTED: Real Nilgiris data, degraded-test safety, and any second image space without cluster memberships. The fixture is synthetic and provides no real-data performance evidence.
+REVIEW FIRST: Filtered test-only label reads and E7/E9 baseline definitions.
+DOCS UPDATED: Evaluation README.
+CONTRACT: Smoke and fixture validators passed.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: E3 awaits degraded-test input. Intervals condition on the fixed model and memberships.
+TIME SPENT: Not tracked.
+
+## PR 18 review / thresholds and stratified evaluation
+
+Branch `brain/evaluate`, merged `origin/main`. The first push covers review items 1–3. Fitting still accepts only `val` and `holdout_val` and enforces the 0.20 held-out validation cap. Seven quantiles and a noise-gap midpoint improve search resolution. The vectorised objective aggregates confusion counts by distance band rather than reclassifying every unit for each threshold combination.
+
+On the synthetic separated-noise regression (30 known val, 80 unfamiliar holdout_val, 20 noise val), the old → new thresholds were `quality_min 0.9 → 0.9`, `noise_hi 0.108625 → 0.524875`, `noise_lo 0.108625 → 0.524875`, `p_min 0.9 → 0.9`, `margin_min 0.8 → 0.8`, and `d_known/d_unknown 0.1/0.1 → 0.1/0.1`. Macro-F1 changed from 0.519821 to 0.75. Holdout_val windows classified as NOISE changed from 45 to 0. False acceptance was 0 in both runs. These are fixture checks, separate from the manager's Nilgiris report.
+
+E1, E2, E3 and E9 now report baselines and bootstrap intervals independently by modality and space, with each headline marked with its space. E3 is available for its measured inputs and records `degraded_inputs_included: false`. `.venv-core/bin/python -m pytest -q -p no:cacheprovider tests/brain/test_gates.py tests/evaluation` reported 16 passed in 7.50s. The first run found a stale fixture variable, which was corrected. The passing run retained the local joblib physical-core discovery warning. Real Nilgiris artifacts are unavailable in this checkout.
+
+### PR 18 second push / audio clustering granularity
+
+Compared window and observation-mean clustering using only the unfamiliar audio candidates whose observations belong to `holdout_val`. Both methods fit on those vectors for selection. Window memberships are reduced to one vote per observation, and rejected observations count as separate singletons in ARI. The default remains windows. Means replace them for an improvement of at least 0.05 in nonnegative ARI times coverage, or a reduction in fragmentation without loss of score or coverage. `models/cluster_selection.json` records both comparisons, raw cluster counts, single-observation clusters, and the selected strategy. The final label-free clustering applies the selection without consulting test labels.
+
+The full synthetic fixture contained 40 eligible windows from 20 observations over one holdout_val species, so it kept windows. A separate seeded HDBSCAN comparison with 32 windows, 16 observations, and two synthetic holdout_val species reduced density clusters from 4 to 2 with observation means. Observation ARI and coverage both stayed at 1.0 on that fixture, so means were selected. These are synthetic checks. The manager still needs to rerun the strategy choice and thresholds on Nilgiris.
+
+- Final `.venv-core/bin/python -m pytest -q --ignore tests/vision` returned `195 passed, 2 warnings in 31.49s`. The warnings were from the existing audio-decoding fixture. The initial clustering-scope test created split leakage in its own fixture and failed the split validator. Assigning whole fixture groups corrected it.
+- `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --available` ended with `Available stages finished; artifacts match the contract.` The smoke validator also passed. Audio and vision model environments were absent, so smoke exercised the empty artifact path.
+- The shared synthetic fixture ran through fit, predict, decide, fuse and cluster. Ran `python -m canopy.evaluation.stage --config artifacts/fixture/fixture.yaml` twice, copied each report, and ran `cmp first.json second.json`. The files matched byte for byte. The fixture contract check reported `artifacts/fixture: contract OK`.
+- PR 16 was closed after verifying its head is an ancestor of PR 18. Main was not merged into from the task branch.
+
+### PR 18 final review / independent MSP and clustering context
+
+Branch `brain/evaluate`. E2 and E3 now use `msp_cutoff` fitted separately per space on known val and unfamiliar holdout_val. The least restrictive cutoff under the 0.20 cap keeps the most known validation rows. Inclusive ties above the budget are rejected together. On the synthetic low-gate regression, the gate uses 0.26 while the MSP cutoff is just above 0.90 and retains two of three known units within the cap.
+
+Both audio methods cluster all unfamiliar vectors without labels with single-cluster fits disabled. Only holdout_val recordings enter strategy scoring. Tested a case where fitting the validation subset alone collapses, yet adding the unlabeled neighbourhood allows observation means to win. Coherence and HDBSCAN settings otherwise stayed unchanged.
+
+- `.venv-core/bin/python -m pytest -q -p no:cacheprovider tests/brain tests/evaluation` → 38 passed.
+- `.venv-core/bin/python -m pytest -q --ignore tests/vision` → `197 passed, 2 warnings in 33.23s`. The warnings came from the existing ingest audio-decoding fixture.
+- `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --available` ended with `artifacts match the contract`. `.venv-core/bin/python -m canopy.common smoke` reported `artifacts/smoke: contract OK`.
+- A fresh shared fixture passed fit → predict → decide → fuse → cluster → evaluate and the fixture contract check. Its `p_min / msp_cutoff` was 0.634051 / 0.976390 for BioCLIP, 0.653044 / 0.979103 for DINOv2, and 0.984623 / 0.999972 for Perch. The shared fixture had one eligible audio holdout validation species, so it retained windows. The separate regression exercises observation-mean selection.
+- Real Nilgiris data are unavailable locally. The manager's reported audio cutoff and expected clustering choice remain to be verified on that dataset. No test or holdout-test labels were used to select either setting.

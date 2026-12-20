@@ -13,7 +13,7 @@ from canopy.common import table_path, utc_now, write_json, write_table
 from .gates import Evidence, Thresholds, Verdict, classify
 from .ecology import load_ecology
 from .spaces import discover
-from .thresholds import FALSE_ACCEPTANCE_CAP, ValidationCase, fit_thresholds
+from .thresholds import FALSE_ACCEPTANCE_CAP, ValidationCase, fit_msp_cutoff, fit_thresholds
 
 
 _UNIT_TABLES = {
@@ -156,11 +156,13 @@ def validation_thresholds(config: Config, warn) -> dict:
         examples = cases[space] + (image_without_probe if space in image_spaces else [])
         try:
             fitted = fit_thresholds(examples, max_false_acceptance=FALSE_ACCEPTANCE_CAP)
+            msp_cutoff = fit_msp_cutoff(examples, max_false_acceptance=FALSE_ACCEPTANCE_CAP)
         except ValueError as error:
             warn(f"{space}: {error}")
             continue
         result[space] = {
             **asdict(fitted.thresholds), "macro_f1": fitted.macro_f1,
+            "msp_cutoff": msp_cutoff,
             "holdout_false_acceptance": fitted.holdout_false_acceptance,
             "false_acceptance_cap": FALSE_ACCEPTANCE_CAP,
             "false_acceptance_cap_met": fitted.holdout_false_acceptance <= FALSE_ACCEPTANCE_CAP,
