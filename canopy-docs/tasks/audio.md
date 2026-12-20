@@ -48,7 +48,7 @@ Review of PR 13 (first half of AUD-04): **merged.** Resume, licence filter, dupl
 - OUTPUTS: `models/ssl_head.pt` and `.json`, `embeddings/audio_ssl.npy`, `ssl_emb_row`.
 - ACCEPTANCE: compare with frozen Perch on `val`: noisy-vs-clean cosine, kNN accuracy and clustering score. Keep it only if it helps on `val`; report it either way. Higher cosine alone is not success, since a collapsed head also gives that.
 
-## AUD-06 Noise and overlap tests (Phase C)
+## AUD-06 Noise and overlap tests (do this before AUD-05)
 - READ: EVALUATION E4, E11.
 - OUTPUTS: seeded builders for noise mixes at 20, 10, 5, 0 and −5 dB and for two-species overlaps, using only clips and noise of the requested split. Brain calls them from `evaluate`.
 - On the Kenya set, use real overlapping annotations as well as synthetic mixes.

@@ -25,7 +25,9 @@ Rules for every task: scripts resume after a failed download, cap the total size
 - ACCEPTANCE: 20 random photos opened and checked by a person; licences present for every file; a table of recent and older files per species and modality; ingest runs once INT-02 merges.
 - Start the download before you sleep. Share the folder with Prachi.
 
-Review of PR 12 (20 Dec 04:05): **returned, one fix.** Licences, checksums, tests, smoke and an exact split rebuild all pass. The species list is already on `main`.
+**Merged 20 Dec 18:25.** All points below are fixed: 80 photos removed, 55 refilled, splits disjoint.
+
+First review of PR 12 (20 Dec 04:05): returned, one fix. Licences, checksums, tests, smoke and an exact split rebuild all pass. The species list is already on `main`.
 - **Some photos show no animal.** GBIF marks 51 photos as only a track, scat, feather, bone, hair or construction (`dynamicProperties.evidenceOfPresence`), 12 of them tiger. The script reads only the free-text fields. Others carry no mark: in a random 16 tiger photos about half show no tiger. The human check covered 4 bird species, because it was drawn when 260 photos existed.
 - Reject records whose `evidenceOfPresence` has no `organism`. Keep the field in the manifest.
 - Look at every remaining photo of the mammals, *Eudynamys scolopaceus*, *Pavo cristatus* and *Centropus sinensis*, and at 10 random photos of each other species. List what has no visible animal in `configs/reference/nilgiris_exclusions.csv` (`record_id`, `species`, `reason`). Keep dark, blurred, distant and dead animals: removing hard photos would flatter our results.
