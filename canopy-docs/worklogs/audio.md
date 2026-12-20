@@ -436,3 +436,57 @@ DEPENDENCIES ADDED: none.
 ### Verification against the merged species list
 
 Merged `origin/main` at `ba8ad04` into `audio/regional`. The checked-in `configs/reference/nilgiris_species.csv` is byte-identical to the checklist used above. Re-ran the 40-clip command with `--species-list configs/reference/nilgiris_species.csv` and the existing checkpoints. It completed all 42 bird and frog entries with the same totals: 695 clips, 27 covered species, 15 clips dated from 2025-09-01, and 15 species with zero eligible regional clips. No new recordings were needed for this verification.
+
+### AUD-06 split-local noise and overlap mixtures
+
+TASK: AUD-06 noise and overlap tests
+
+BRANCH: `audio/mixtures` from `origin/main` at `cd9dea9`, contract 1.7
+
+STATUS: done for smoke validation
+
+WHAT CHANGED: `canopy/audio/mixtures.py` builds split-local WAVs and provenance, runs the existing Perch audio stage and applies the reference noise gate. `canopy/audio/stage.py` exposes the existing stage under its dataset lock and accepts the Perch model already loaded by the mixture builder. `tests/audio/test_mixtures.py` checks split and role isolation, SNR, deterministic provenance, overlap eligibility and cap, and bad-clip handling.
+
+HOW TO RUN:
+
+```sh
+SSL_CERT_FILE=/etc/ssl/cert.pem .venv-core/bin/python -m scripts.data.make_smoke
+.venv-core/bin/python -m canopy.ingest.stage --config configs/smoke.yaml
+.venv-core/bin/python -m canopy.split.stage --config configs/smoke.yaml
+export HF_HOME="$PWD/models_cache/huggingface"
+export HF_HUB_OFFLINE=1
+.venv-audio/bin/python -m canopy.audio.stage --config configs/smoke.yaml
+.venv-audio/bin/python -m canopy.audio.fit --config configs/smoke.yaml
+.venv-core/bin/python -m canopy.brain.fit --config configs/smoke.yaml
+.venv-core/bin/python -m canopy.brain.predict --config configs/smoke.yaml
+.venv-core/bin/python -m canopy.brain.decide --config configs/smoke.yaml
+.venv-audio/bin/python -m canopy.audio.mixtures --config configs/smoke.yaml --split val
+.venv-core/bin/python -m canopy.common smoke_mix_val
+.venv-core/bin/python - <<'PY'
+from canopy.audio.mixtures import mixture_config
+from canopy.brain.infer import decide_upload
+from canopy.common import load_config
+reference = load_config("configs/smoke.yaml")
+decide_upload(reference, mixture_config(reference, "val"))
+PY
+```
+
+OUTPUTS: `data/smoke_mix_val/` has 17 WAVs. `artifacts/smoke_mix_val/` has 17 rows each in observations, mixtures and audio windows, plus 17 Perch vectors. All 17 windows have reference-gate probabilities. `decide_upload` wrote 17 predictions, 17 decisions and 17 fused rows. The ordinary artifact validator reported `contract OK`.
+
+RESULTS: Three noise mixes each at 20, 10, 5, 0 and −5 dB, plus two overlaps, from three known validation clips and one validation noise clip. Recovered the source and added-noise gains by least squares from the 15 saved validation WAVs and their matched resampled inputs. Maximum absolute SNR error was 0.000000281 dB. SHA-256 lists from a normal run, a cached rerun, and a forced rerun matched for all WAVs, the observations, mixtures and window Parquets, and the Perch array. Stage timings were 5.963 s, 0.038 s and 6.222 s respectively. Upload decisions took 0.020 s.
+
+CHOICES: Mono at Perch's input rate. RMS matching and joint peak scaling preserve relative levels. Overlaps use the shared duration and cap at 100 seeded distinct pairs. SciPy writes float WAV without the timestamped PEAK chunk that caused the first forced-run checksum comparison to fail. The smoke builder initially found the older local audio-only fixture at its destination. It was preserved under `data/smoke-local-backup.3Q334csh/original` before rebuilding the official smoke set. The fit commands above establish the missing smoke reference artifacts; the mixture command performs inference only.
+
+TESTS: `.venv-audio/bin/python -m pytest tests/test_contract.py tests/audio -q` passed 63 tests, with 35 pandas deprecation warnings. `git diff --check` passed.
+
+NOT TESTED: Nilgiris, because `configs/nilgiris.yaml` points to absent `data/raw/nilgiris` and the local release WAVs have a separate layout. Real test-split inference and Kenya were deferred. No test results informed settings.
+
+REVIEW FIRST: `_candidates`, `_pairs`, and the frozen-gate call in `canopy/audio/mixtures.py`.
+
+DOCS UPDATED: Audio README and this worklog.
+
+CONTRACT: Compliant with 1.7 on smoke validation. No mixture split table is written.
+
+DEPENDENCIES ADDED: None. SciPy is already installed through the existing audio dependencies.
+
+TIME SPENT: About four minutes from branch creation to verification.
