@@ -179,3 +179,23 @@ CONTRACT: Synthetic and smoke artifact validation passed.
 DEPENDENCIES ADDED: None.
 KNOWN ISSUES / RISKS: The projection is PCA. Source attribution is limited to session and site metadata.
 TIME SPENT: Not tracked.
+
+## BRN-05 / held-out evaluation
+
+TASK: BRN-05
+BRANCH: `brain/evaluate`, based on BRN-04 since it consumes its cluster and case artifacts.
+STATUS: done for the available inputs.
+WHAT CHANGED: Added `canopy/evaluation/stage.py`, metric helpers, grouped confidence intervals, and deterministic missing-input reports. Evaluation projects labels only for eligible test and holdout_test observations.
+HOW TO RUN: `.venv-core/bin/python -m canopy.evaluation.stage --config <config>` after cluster.
+OUTPUTS: `eval.json` with all five requested experiment entries and `logs/evaluate.json`.
+CHOICES: Headline 95% intervals and baseline intervals use 1,000 whole-group bootstrap draws. E2 and E3 use saved validation MSP cutoffs. E7 keeps spaces separate and compares assigned clusters with oracle-K k-means, reporting coverage separately. E9 uses labelled test-side case membership and fixed seeded random order. The metadata timestamp follows the input snapshot so a repeat run gives identical bytes.
+RESULTS: Synthetic fixture only. End-to-end stages produced 161 cluster rows and 108 eligible evaluation units. Available headline sample/group counts were E1 36/12, E2 96/32, E7 40/10, and E9 67/22. E3 stored non-degraded subset metrics for 108 units in 36 groups. Its complete experiment is unavailable because degraded-test artifacts are absent.
+TESTS: `.venv-core/bin/python -m pytest -q -p no:cacheprovider tests/evaluation` reported `3 passed`, including byte-identical repeat output. macOS joblib fell back to logical core counting in that sandbox run. The fresh fixture sequence ran `python -m tests.fixtures.make_artifacts`, then `python -m canopy.brain.{fit,predict,decide,fuse,cluster}` as individual commands with `--config artifacts/fixture/fixture.yaml`, then `python -m canopy.evaluation.stage --config artifacts/fixture/fixture.yaml`. The validator reported `artifacts/fixture: contract OK`.
+SMOKE AND CORE: `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --available` ended with `artifacts match the contract`; `.venv-core/bin/python -m canopy.common smoke` reported `artifacts/smoke: contract OK`. Evaluation emitted five unavailable entries because model environments were absent. The full core command with `-q -p no:cacheprovider --ignore tests/vision` reported `191 passed in 31.37s`.
+NOT TESTED: Real Nilgiris data, degraded-test safety, and any second image space without cluster memberships. The fixture is synthetic and provides no real-data performance evidence.
+REVIEW FIRST: Filtered test-only label reads and E7/E9 baseline definitions.
+DOCS UPDATED: Evaluation README.
+CONTRACT: Smoke and fixture validators passed.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: E3 awaits degraded-test input. Intervals condition on the fixed model and memberships.
+TIME SPENT: Not tracked.
