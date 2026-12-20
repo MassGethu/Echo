@@ -39,18 +39,18 @@ def test_dataset_report_is_deterministic_with_baselines_counts_and_intervals(tmp
     decisions = read_table(cfg, "decisions")
     splits = read_table(cfg, "splits")
     joined = decisions.merge(splits[["obs_id", "split"]], on="obs_id")
-    audio = joined.query("space == 'perch' and split == 'holdout_test' and category == 'UNFAMILIAR'")
+    primary = read_json(cfg.artifacts / "models" / "thresholds.json")["primary_spaces"]
+    unfamiliar = joined.query("split == 'holdout_test' and category == 'UNFAMILIAR'")
+    unfamiliar = unfamiliar[unfamiliar.space.eq(unfamiliar.unit_type.map(primary))]
     clusters, cases = [], []
-    for index, row in enumerate(audio.itertuples()):
-        label = index % 2
-        clusters.append(dict(unit_id=row.unit_id, space=row.space, cluster_id=label,
-                             membership_prob=0.8, umap_x=0.0, umap_y=0.0))
-    assert len(clusters) >= 2
-    for label in (0, 1):
-        cases.append(dict(case_id=f"perch-{label}", space="perch", cluster_id=label,
-                          size=sum(row["cluster_id"] == label for row in clusters), status="pattern",
+    for space, rows in unfamiliar.groupby("space"):
+        for row in rows.itertuples():
+            clusters.append(dict(unit_id=row.unit_id, space=space, cluster_id=0,
+                                 membership_prob=0.8, umap_x=0.0, umap_y=0.0))
+        cases.append(dict(case_id=f"{space}-0", space=space, cluster_id=0,
+                          size=len(rows), status="pattern",
                           coherence=None, stability=None, source_entropy=None, n_sources=0, nearest_known=None,
-                          nearest_known_dist=None, fallback=None, time_span=[], sites=[], priority=float(label),
+                          nearest_known_dist=None, fallback=None, time_span=[], sites=[], priority=0.5,
                           priority_breakdown={}, representatives=[], contradictions=[], next_step="fixture"))
     write_table(cfg, "clusters", clusters)
     write_json(cfg.artifacts / "cases.json", cases)
@@ -70,8 +70,15 @@ def test_dataset_report_is_deterministic_with_baselines_counts_and_intervals(tmp
         assert report["n"] >= report["n_groups"] > 1, key
         assert report["baseline"]["metrics"] and report["interval"]["n_resamples"] == 1000, key
         assert report["baseline"]["interval"]["n_resamples"] == 1000
-        assert report["status"] == ("unavailable" if key.startswith("E3_") else "available")
-    assert "degraded" in results["E3_four_category"]["reason"]
+        assert report["status"] == "available"
+        if not key.startswith("E7_"):
+            strata = report["by_space"]
+            assert set(strata) == {f"{kind}/{space}" for kind, space in primary.items()}
+            assert all(row["n"] >= row["n_groups"] > 1 and row["baseline"]["metrics"]
+                       and row["interval"]["n_resamples"] == 1000 for row in strata.values())
+            assert report["n"] == strata[f'{report["unit_type"]}/{report["space"]}']["n"]
+    assert not results["E3_four_category"]["degraded_inputs_included"]
+    assert "Degraded" in results["E3_four_category"]["notes"]
     assert results["E9_prioritisation"]["additional_baselines"][0]["name"] == "random"
     stage.run(cfg)
     assert path.read_bytes() == first

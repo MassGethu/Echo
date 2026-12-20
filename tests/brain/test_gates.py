@@ -67,3 +67,15 @@ def test_gate_fit_rejects_non_validation_cases(split):
     cases = _validation_cases()
     with pytest.raises(ValueError, match="only val and holdout_val"):
         fit_thresholds([*cases, ValidationCase(cases[0].evidence, split, "KNOWN")])
+
+
+def test_noise_search_can_separate_unknowns_below_the_noise_band():
+    cases = [ValidationCase(Evidence(.9, .03 + i * .0001, .9, .8, .1), "val", "KNOWN") for i in range(30)]
+    cases += [ValidationCase(Evidence(.9, .10 + i * .00025, .9, .8, .8), "holdout_val", "UNFAMILIAR")
+              for i in range(80)]
+    cases += [ValidationCase(Evidence(.9, .93 + i * .003, .9, .8, .8), "val", "NOISE") for i in range(20)]
+    fitted = fit_thresholds(cases)
+    assert .12 < fitted.thresholds.noise_hi <= .93
+    assert fitted.holdout_false_acceptance == 0
+    assert fitted.macro_f1 == .75  # no ambiguous examples in this fixture
+    assert all(classify(case.evidence, fitted.thresholds).category == case.category for case in cases)

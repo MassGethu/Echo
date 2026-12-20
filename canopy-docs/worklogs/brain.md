@@ -199,3 +199,11 @@ CONTRACT: Smoke and fixture validators passed.
 DEPENDENCIES ADDED: None.
 KNOWN ISSUES / RISKS: E3 awaits degraded-test input. Intervals condition on the fixed model and memberships.
 TIME SPENT: Not tracked.
+
+## PR 18 review / thresholds and stratified evaluation
+
+Branch `brain/evaluate`, merged `origin/main`. The first push covers review items 1–3. Fitting still accepts only `val` and `holdout_val` and enforces the 0.20 held-out validation cap. Seven quantiles and a noise-gap midpoint improve search resolution. The vectorised objective aggregates confusion counts by distance band rather than reclassifying every unit for each threshold combination.
+
+On the synthetic separated-noise regression (30 known val, 80 unfamiliar holdout_val, 20 noise val), the old → new thresholds were `quality_min 0.9 → 0.9`, `noise_hi 0.108625 → 0.524875`, `noise_lo 0.108625 → 0.524875`, `p_min 0.9 → 0.9`, `margin_min 0.8 → 0.8`, and `d_known/d_unknown 0.1/0.1 → 0.1/0.1`. Macro-F1 changed from 0.519821 to 0.75. Holdout_val windows classified as NOISE changed from 45 to 0. False acceptance was 0 in both runs. These are fixture checks, separate from the manager's Nilgiris report.
+
+E1, E2, E3 and E9 now report baselines and bootstrap intervals independently by modality and space, with each headline marked with its space. E3 is available for its measured inputs and records `degraded_inputs_included: false`. `.venv-core/bin/python -m pytest -q -p no:cacheprovider tests/brain/test_gates.py tests/evaluation` reported 16 passed in 7.50s. The first run found a stale fixture variable, which was corrected. The passing run retained the local joblib physical-core discovery warning. Real Nilgiris artifacts are unavailable in this checkout.

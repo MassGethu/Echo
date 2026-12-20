@@ -42,6 +42,9 @@ For reference datasets, run `python -m canopy.brain.decide --config <config>`
 after predict and then `python -m canopy.brain.fuse --config <config>`.
 Decide fits gates from `val` and `holdout_val` and records thresholds, the
 validation objective and case counts in `models/thresholds.json`. Every
+threshold grid uses seven quantiles, and the noise grid also includes the
+midpoint of the largest observed gap. The search still enforces the 0.20
+holdout validation false-acceptance cap. Every
 scored unit gets a reason and a gate trace. A null audio noise score leaves
 both noise gates unevaluated and the species gates still run. Animal and
 audio units without a vector are counted in a warning and skipped. Empty,

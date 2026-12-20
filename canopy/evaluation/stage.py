@@ -1,5 +1,6 @@
 """Evaluate frozen Canopy artifacts on test and holdout_test."""
 
+from collections import defaultdict
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
@@ -116,8 +117,8 @@ def _four_categories(rows, seed):
 
     report = _result(examples, metrics(gated, gated_match), "msp_only", metrics(msp_rule, probe_match), "macro_f1",
                      lambda ix: score(gated, gated_match, ix), lambda ix: score(msp_rule, probe_match, ix), seed)
-    report.update(status="unavailable", reason="No contracted degraded-test artifact is available.",
-                  notes="Metrics and intervals cover the available non-degraded subset. Category matrix and species-aware macro-F1 are reported separately.")
+    report.update(degraded_inputs_included=False,
+                  notes="Degraded test inputs are not included. Category matrix and species-aware macro-F1 are reported separately.")
     return report
 
 
@@ -201,6 +202,20 @@ def _priority(rows, memberships, cases, seed):
     return report
 
 
+def _per_space(rows, evaluate, baseline: str) -> dict:
+    """Report independent strata and pick a headline by sample count."""
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["unit_type"], row["space"]].append(row)
+    strata = {}
+    for (unit_type, space), examples in sorted(groups.items()):
+        strata[f"{unit_type}/{space}"] = {**evaluate(examples), "unit_type": unit_type, "space": space}
+    if not strata:
+        return {**_missing("No eligible test decisions.", baseline), "by_space": {}}
+    headline = min(strata, key=lambda key: (strata[key]["status"] != "available", -strata[key]["n"], key))
+    return {**strata[headline], "by_space": strata}
+
+
 def _snapshot(config: Config, paths: list[Path]) -> dict:
     root = Path(__file__).resolve().parents[2]
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=False)
@@ -250,9 +265,12 @@ def run(config: Config) -> None:
         ], *sorted((config.artifacts / "embeddings").glob("*.npy"))]
         report = _snapshot(config, paths)
         report["experiments"] = {
-            "E1_known_recognition": _known(rows, seed), "E2_unknown_detection": _unknown(rows, seed),
-            "E3_four_category": _four_categories(rows, seed), "E7_clustering": _clusters(config, rows, memberships, seed),
-            "E9_prioritisation": _priority(rows, memberships, cases, seed),
+            "E1_known_recognition": _per_space(rows, lambda group: _known(group, seed), "closed_set_probe"),
+            "E2_unknown_detection": _per_space(rows, lambda group: _unknown(group, seed), "max_softmax_probability"),
+            "E3_four_category": _per_space(rows, lambda group: _four_categories(group, seed), "msp_only"),
+            "E7_clustering": _clusters(config, rows, memberships, seed),
+            "E9_prioritisation": _per_space(rows, lambda group: _priority(group, memberships, cases, seed),
+                                             "lowest_confidence_and_random"),
         } if assignments else {name: _missing("No test or holdout_test split rows.", baseline)
                                for name, baseline in _EXPERIMENTS.items()}
         if case_path.is_file() and not cases:

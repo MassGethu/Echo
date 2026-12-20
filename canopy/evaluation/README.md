@@ -8,8 +8,10 @@ Identical inputs and revision produce identical report bytes.
 
 E1 compares gated recognition with the closed-set probe. E2 compares
 cosine distance and gate decisions with max-softmax probability using saved
-validation cutoffs. E3 reports the available four-category slice and marks the
-full experiment unavailable until degraded test evidence is available. E7
+validation cutoffs. E1, E2, E3 and E9 report separate modality/space strata.
+The headline uses the largest available stratum by sample count, with ties
+broken by name. E3 reports the measured four-category slice and explicitly
+marks degraded inputs as absent. E7
 scores each available space separately against oracle-k K-means. E9 compares
 discovery priority with least-confident and seeded random ordering among cases
 with labelled test-side members. The report includes sample and group counts
