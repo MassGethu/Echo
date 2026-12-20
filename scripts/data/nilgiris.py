@@ -154,7 +154,7 @@ def reference(source: Source, size: int) -> list[dict]:
             result, url = source.api('/occurrence/search', {**s['region'], 'taxonKey': key,
                                       'mediaType': media, 'license': s['licenses'], 'limit': 0})
             counts[kind], count_urls[kind] = result['count'], url
-        return {'scientific_name': taxon.get('canonicalName'), 'common_name': common_name(common.get('results', [])),
+        return {'scientific_name': taxon.get('canonicalName'), 'common_name': s.get('common_name_overrides', {}).get(taxon.get('canonicalName'), common_name(common.get('results', []))),
                 'genus': taxon.get('genus'), 'family': taxon.get('family'), 'order': taxon.get('order'),
                 'class': taxon.get('class'), 'gbif_key': key, **counts, 'recording_count': None,
                 'source_names':json.dumps(aliases.get(key,[])),
@@ -186,8 +186,108 @@ def license_open(value: str | None) -> bool:
         re.fullmatch(r'/(publicdomain/zero|licenses/by(?:-nc)?(?:-sa)?)/[0-9.]+/?', u.path))
 
 
+
+def evidence_of_presence(record: dict) -> tuple[bool, object]:
+    """Read GBIF's optional dynamic property without inventing absent evidence."""
+    properties = record.get('dynamicProperties')
+    if isinstance(properties, str):
+        try:
+            properties = json.loads(properties)
+        except ValueError:
+            properties = {}
+    if not isinstance(properties, dict):
+        return False, None
+    return 'evidenceOfPresence' in properties, properties.get('evidenceOfPresence')
+
+
+def organism_evidence(record: dict) -> bool:
+    """Accept missing evidence or a string/list explicitly containing organism."""
+    present, value = evidence_of_presence(record)
+    values = value if isinstance(value, list) else [value]
+    return not present or any(isinstance(v, str) and re.search(r'\borganism\b', v, re.I) for v in values)
+
+
+def exclusions(settings: dict, key: str = 'exclusions') -> dict[str, dict]:
+    """Read the configured reasoned exclusion list, keeping curation causes separate."""
+    path = Path(settings.get(key, ''))
+    if not path.is_file():
+        return {}
+    with path.open() as stream:
+        rows = list(csv.DictReader(stream))
+    if any(not r.get('record_id') or not r.get('species') or not r.get('reason') for r in rows):
+        raise ValueError('Exclusions require record_id, species and reason')
+    return {r['record_id']: r for r in rows}
+
+
+def holdout_conflict(candidate: dict, rows: list[dict], settings: dict) -> bool:
+    """Reject a new photo when its observer/day already has the opposite holdout set."""
+    val = set(settings.get('holdout_val_species', []))
+    test = set(settings.get('holdout_test_species', []))
+    opposite = test if candidate['species'] in val else val if candidate['species'] in test else set()
+    return any(row['species'] in opposite and row['observer'] == candidate['observer'] and
+               row['timestamp'][:10] == candidate['timestamp'][:10] for row in rows)
+
+
+def record_split_conflict(candidate: dict, settings: dict) -> None:
+    """Persist a metadata-only rejection separately from no-visible-animal exclusions."""
+    rows = exclusions(settings, 'split_conflicts')
+    rows[candidate['record_id']] = {
+        'record_id': candidate['record_id'], 'species': candidate['species'],
+        'reason': 'Observer/day group would contain species from both fixed holdout sets',
+    }
+    write_csv(Path(settings['split_conflicts']), list(rows.values()))
+
+
+def curate_existing(settings: dict) -> list[dict]:
+    """Recheck downloaded evidence from exact cached GBIF pages and quarantine removals."""
+    root = Path(settings['root'])
+    path = root/settings['manifest']
+    if not path.exists():
+        return []
+    rows = json.loads(path.read_text())
+    rejected_path = root/settings['curation_rejections']
+    rejected = json.loads(rejected_path.read_text()) if rejected_path.exists() else []
+    excluded = exclusions(settings)
+    conflicts = exclusions(settings, 'split_conflicts')
+    pages = {}
+    retained = []
+    for row in rows:
+        url = row['metadata_url']
+        if url not in pages:
+            cached = Path(settings['cache'])/hashlib.sha1(url.encode()).hexdigest()
+            records = json.loads(cached.read_text()).get('results', [])
+            pages[url] = {str(r['key']):r for r in records}
+        record = pages[url].get(row['record_id'])
+        if record is None:
+            raise ValueError('Downloaded photo missing from cached provenance: '+row['record_id'])
+        present, evidence = evidence_of_presence(record)
+        row['evidenceOfPresence'] = evidence if present else None
+        reason = ('evidence_rule' if not organism_evidence(record) else
+                  'visual_exclusion' if row['record_id'] in excluded else
+                  'split_conflict' if row['record_id'] in conflicts else None)
+        if reason:
+            target = root/settings['quarantine']/Path(row['filename']).name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            origin = root/row['filename']
+            if origin.exists():
+                origin.replace(target)
+            rejected.append({**row, 'removal_method':reason,
+                             'reason':excluded[row['record_id']]['reason'] if reason=='visual_exclusion'
+                             else conflicts[row['record_id']]['reason'] if reason=='split_conflict'
+                             else 'Declared evidence does not include organism',
+                             'quarantined_file':str(target)})
+        else:
+            retained.append(row)
+    path.write_text(json.dumps(retained, indent=2, ensure_ascii=False)+'\n')
+    rejected_path.write_text(json.dumps(rejected, indent=2, ensure_ascii=False)+'\n')
+    return retained
+
+
 def photo_candidate(record: dict, settings: dict) -> dict | None:
     """Reject specimens and declared non-animal subjects; retain only licensed media."""
+    if (not organism_evidence(record) or str(record.get('key')) in exclusions(settings)
+            or str(record.get('key')) in exclusions(settings, 'split_conflicts')):
+        return None
     if record.get('basisOfRecord') in settings['excluded_basis']:
         return None
     fields = ['occurrenceRemarks', 'organismRemarks', 'samplingProtocol', 'type', 'description']
@@ -218,7 +318,7 @@ def photo_candidate(record: dict, settings: dict) -> dict | None:
                 'site_id': record.get('locality'), 'session_id': json.dumps([observer, event[:10]], ensure_ascii=False),
                 'license': media['license'], 'author': media.get('creator') or None,
                 'rights_holder': media.get('rightsHolder'), 'source_url': url,
-                'source': 'GBIF', 'occurrence_url': f'https://www.gbif.org/occurrence/{record["key"]}'}
+                'source': 'GBIF', 'evidenceOfPresence': evidence_of_presence(record)[1], 'occurrence_url': f'https://www.gbif.org/occurrence/{record["key"]}'}
     return None
 
 
@@ -228,7 +328,7 @@ def photos(source: Source, taxa: list[dict]) -> list[dict]:
     root = Path(s['root'])
     root.mkdir(parents=True, exist_ok=True)
     manifest = root / s['manifest']
-    existing = json.loads(manifest.read_text()) if manifest.exists() else []
+    existing = curate_existing(s) if manifest.exists() else []
     existing = [r for r in existing if (root/r['filename']).is_file() and digest(root/r['filename']) == r['sha1']]
     duplicates_path=root/s['duplicates_file']
     duplicates=json.loads(duplicates_path.read_text()) if duplicates_path.exists() else []
@@ -267,6 +367,9 @@ def photos(source: Source, taxa: list[dict]) -> list[dict]:
                     if not row or row['record_id'] in seen or row['source_url'] in urls or row['species'] != species:
                         continue
                     if observers[row['observer']] >= s['observer_cap']:
+                        continue
+                    if holdout_conflict(row, existing+candidates, s):
+                        record_split_conflict(row, s)
                         continue
                     if len(chosen) + len(candidates) >= s['photos_per_species']:
                         break
@@ -366,7 +469,7 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
     root = Path(settings['root'])
     root.mkdir(parents=True, exist_ok=True)
     manifest = root/settings['manifest']
-    media = json.loads(manifest.read_text()) if manifest.exists() else []
+    media = curate_existing(settings) if manifest.exists() else []
     if media:
         write_csv(root/settings['photos_table'], [{k:v for k,v in row.items() if k not in {'sha1','bytes'}} for row in media])
     fields = ['filename', 'species', 'recording_id', 'recordist', 'timestamp', 'site_id',
@@ -432,6 +535,7 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
         raise ValueError('No attributed ESC-50 noise available')
     # The reference records only actual handoff recordings, not GBIF sound counts.
     for taxon in taxa:
+        taxon['common_name'] = settings.get('common_name_overrides', {}).get(taxon['scientific_name'], taxon.get('common_name'))
         taxon['recording_count'] = sum(r['species'] == taxon['scientific_name'] for r in audio) if settings['audio_tables'] else None
     write_csv(Path(settings['reference']), taxa)
     config = {'dataset_id': settings['dataset_id'], 'root': str(root), 'device': 'cpu', 'seed': settings['seed'],
@@ -539,7 +643,7 @@ def review_sample(settings: dict) -> None:
     draw = ImageDraw.Draw(sheet)
     for index,row in enumerate(chosen):
         with Image.open(root/row['filename']) as image:
-            thumb = ImageOps.contain(image.convert('RGB'),(275,215))
+            thumb = ImageOps.contain(ImageOps.exif_transpose(image).convert('RGB'),(275,215))
         x,y=(index%5)*280,(index//5)*260
         sheet.paste(thumb,(x,y))
         draw.text((x+3,y+218),f'{index+1}: {row["record_id"]}',fill='black')
@@ -621,6 +725,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sources', type=Path, default=Path('scripts/data/nilgiris_sources.yaml'))
     parser.add_argument('--size', type=int, choices=[30,60], default=30)
+    parser.add_argument('--curate-existing', action='store_true')
     parser.add_argument('--photos', action='store_true')
     parser.add_argument('--assemble', action='store_true')
     parser.add_argument('--review-sample', action='store_true')
@@ -629,12 +734,14 @@ def main() -> None:
     args = parser.parse_args()
     settings = yaml.safe_load(args.sources.read_text())
     source = Source(settings)
-    if args.photos or args.assemble or args.review_sample or args.audit or args.noise:
+    if args.curate_existing or args.photos or args.assemble or args.review_sample or args.audit or args.noise:
         with Path(settings['reference']).open() as stream:
             taxa = list(csv.DictReader(stream))
         if len(taxa) != args.size:
             raise ValueError('Reference size does not match requested handoff')
-        if args.noise:
+        if args.curate_existing:
+            curate_existing(settings)
+        elif args.noise:
             prepare_noise(settings)
         elif args.review_sample:
             review_sample(settings)

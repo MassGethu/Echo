@@ -14,7 +14,7 @@ review_file: human_review.json
 review_sample: review_sample.json
 review_sheet: review_sheet.jpg
 review_count: 20
-review_seed: 42
+review_seed: 44
 config: configs/nilgiris.yaml
 taxonomy_relative: ../../../configs/reference/nilgiris_species.csv
 seed: 42
@@ -129,3 +129,20 @@ holdout_test_species:
 - Spilopelia chinensis
 - Sus scrofa
 - Uperodon triangularis
+
+exclusions: configs/reference/nilgiris_exclusions.csv
+split_conflicts: configs/reference/nilgiris_split_conflicts.csv
+curation_rejections: curation_rejections.json
+quarantine: quarantine
+common_name_overrides:
+  Eudynamys scolopaceus: Asian Koel
+visual_review:
+  directory: visual_review
+  full_classes: [Mammalia]
+  full_species: [Eudynamys scolopaceus, Pavo cristatus, Centropus sinensis]
+  sample_per_species: 10
+  seed: 43
+  tile_width: 320
+  tile_height: 250
+  columns: 5
+  page_size: 30
