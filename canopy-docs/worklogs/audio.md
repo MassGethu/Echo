@@ -436,3 +436,37 @@ DEPENDENCIES ADDED: none.
 ### Verification against the merged species list
 
 Merged `origin/main` at `ba8ad04` into `audio/regional`. The checked-in `configs/reference/nilgiris_species.csv` is byte-identical to the checklist used above. Re-ran the 40-clip command with `--species-list configs/reference/nilgiris_species.csv` and the existing checkpoints. It completed all 42 bird and frog entries with the same totals: 695 clips, 27 covered species, 15 clips dated from 2025-09-01, and 15 species with zero eligible regional clips. No new recordings were needed for this verification.
+
+### AUD-04 Nilgiris audio v2 release
+
+TASK: AUD-04 regional audio release
+BRANCH: `audio/release-v2`, based on merged main at `148990a`
+STATUS: done
+
+OUTPUTS: [GitHub release](https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v2) · [Download ZIP](https://github.com/MassGethu/Echo/releases/download/data-nilgiris-audio-v2/data-nilgiris-audio-v2.zip)
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `data-nilgiris-audio-v2.zip` | 1,189,779,786 | `70dd3ce98887904c6c84e4e36424bb962cc4480039d34ce4e56c82610d3f2cc9` |
+
+RESULTS: 695 recordings across 27 species. All 695 PCM-16 WAVs were encoded as PCM-16 FLAC and checked for exact decoded samples, sample rates and channels. The source WAVs were retained. The manifest was checked field by field after changing the filename extensions. Its per-recording recordist, source URL and licence provide attribution. Licence counts are 625 CC BY-NC-SA 4.0, 39 CC BY-NC-SA 3.0 and 31 CC BY-SA 4.0. The archive contains 695 FLACs and the manifest, passed the ZIP CRC check and fit below 1.9 GB.
+
+TESTS: `.venv-core/bin/python -m pytest tests/test_contract.py tests/audio -q` passed 47 tests. After approval and publication, `gh release download data-nilgiris-audio-v2 --repo MassGethu/Echo --pattern data-nilgiris-audio-v2.zip --dir "$release_verify_dir"` downloaded the asset into a fresh directory. `shasum -a 256` on the downloaded file matched the SHA-256 above.
+
+HUMAN REVIEW: Silero VAD 6.2.0 (ONNX, 16 kHz mono) ranked clips by their peak mean score across a 0.8-second window. These are listening candidates. Human confirmation is pending.
+
+| Xeno-canto ID | Seconds from start |
+| --- | ---: |
+| XC489908 | 35.648–36.448 |
+| XC676987 | 4.320–5.120 |
+| XC198407 | 5.216–6.016 |
+| XC195760 | 14.368–15.168 |
+| XC195756 | 6.368–7.168 |
+| XC575100 | 18.880–19.680 |
+| XC565301 | 14.176–14.976 |
+| XC571419 | 59.200–60.000 |
+| XC358515 | 15.488–16.288 |
+| XC684252 | 2.912–3.712 |
+
+DOCS UPDATED: Audio worklog and release notes.
+DEPENDENCIES ADDED: None to the repository. Silero VAD was installed locally for the one-off review.
