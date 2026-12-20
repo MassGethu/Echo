@@ -45,3 +45,46 @@ Sara Beery, Grant Van Horn and Pietro Perona, CDLA Permissive. No media may be
 committed. The ingest/profile pipeline is verified. Full model-pipeline runtime and actual
 grouped split assignment remain untested; the Brain split stage is not present
 in this checkout.
+
+## Nilgiris reference (DAT-02)
+
+`python -m scripts.data.nilgiris --size 30` builds the first sourced taxonomy
+handoff; `--photos` resumes licensed photos and `--assemble` joins available
+recordings/noise and writes `configs/nilgiris.yaml`. Read
+[NILGIRIS.md](NILGIRIS.md) for provenance, controls and current handoff limits.
+Wildlife and ESC-50 noise come from different sources; the noise gate may partly
+learn the source. No same-event linkage is asserted.
+
+Aryan’s released handoff is available: run `python -m scripts.data.import_audio_handoff`
+after the release download, then assemble with `--size 60 --assemble`. The importer
+verifies fingerprints, safely resumes extraction and decodes all 215 WAV recordings.
+Audio globs follow actual suffixes. The current set has 3,208 photos, 215 wildlife
+recordings and 1,120 ESC-50 noise clips. The PR 12 correction rejects declared
+non-organism evidence, preserves it in the manifest, rechecks cached GBIF responses,
+and applies the reviewed ID exclusions. Every remaining mammal/three requested
+bird photo, other-species random samples (with expansion on failure), and every
+new download received visual inspection without project model outputs.
+
+`--curate-existing` quarantines rejected photos; `--photos` refills under unchanged
+licence/observer/size rules; `nilgiris_review` renders review sheets. See NILGIRIS.md
+for commands, per-species counts and accepted shortages. The fresh full-set
+20-photo sheet is `data/raw/nilgiris/review_sheet.jpg`; Aadarsh approved it on
+20 Dec 2026 for a visible animal only, not species identification. The original
+seed-44 population-3,209 sheet is unchanged.
+
+Xeno-canto sessions group by recordist and source date, with recording-ID fallback
+for unavailable dates. Split priority starts with session_id. The complete
+60-species rebuild preserves the manager-approved explicit holdout lists from
+nilgiris_sources.yaml. Run:
+
+```sh
+.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split --force
+.venv-core/bin/python -m canopy.common nilgiris_v1
+.venv-core/bin/python -m pytest -q --ignore tests/vision
+```
+
+The split-conflict list is separate from visible-animal exclusions. New candidates
+cannot put opposite holdout sets in the same observer/day group. Dropping the
+approved conflicting refill left 3,208 photos; no replacement was available under
+the unchanged rules. Ingest/profile/split rebuilt 4,543 rows, disjoint holdouts,
+zero split warnings; contract passes. Audit has no errors, with accepted shortages.

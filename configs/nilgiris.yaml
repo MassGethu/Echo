@@ -1,0 +1,131 @@
+dataset_id: nilgiris_v1
+root: data/raw/nilgiris
+device: cpu
+seed: 42
+files:
+  audio_glob:
+  - audio/*.wav
+  - noise/*.wav
+  image_glob:
+  - images/*.jpg
+  label_from: table
+tables:
+- path: photos.csv
+  file_key: filename
+  columns:
+    label: species
+    timestamp: timestamp
+    session_id: session_id
+    site_id: site_id
+    lat: lat
+    lon: lon
+  extra_columns:
+  - record_id
+  - observer
+  - license
+  - author
+  - source_url
+  - source
+  timezone: Asia/Kolkata
+- path: audio.csv
+  file_key: filename
+  columns:
+    label: species
+    timestamp: timestamp
+    session_id: session_id
+    site_id: site_id
+    lat: lat
+    lon: lon
+  extra_columns:
+  - recordist
+  - license
+  - source_url
+  - source
+  - source_species
+  - recording_id
+  - date
+  - time
+  timezone: Asia/Kolkata
+- path: noise.csv
+  file_key: filename
+  columns:
+    label: species
+    session_id: session_id
+  extra_columns:
+  - license
+  - author
+  - source_url
+  - source
+  - source_session_id
+taxonomy:
+  path: ../../../configs/reference/nilgiris_species.csv
+  columns:
+    species: scientific_name
+    common: common_name
+    genus: genus
+    family: family
+    order: order
+    class: class
+labels:
+  noise_labels:
+  - airplane
+  - can_opening
+  - car_horn
+  - chainsaw
+  - church_bells
+  - clock_alarm
+  - clock_tick
+  - crackling_fire
+  - door_wood_creaks
+  - door_wood_knock
+  - engine
+  - fireworks
+  - glass_breaking
+  - hand_saw
+  - helicopter
+  - keyboard_typing
+  - mouse_click
+  - pouring_water
+  - rain
+  - sea_waves
+  - siren
+  - thunderstorm
+  - toilet_flush
+  - train
+  - vacuum_cleaner
+  - washing_machine
+  - water_drops
+  - wind
+linkage:
+  method: none
+evaluation:
+  unseen_after: '2025-09-01'
+split:
+  group_priority:
+  - session_id
+  - site_date
+  - source_file
+  - obs_id
+  holdout_species_per_set: 10
+  holdout_val_species:
+  - Ardeola grayii
+  - Copsychus saularis
+  - Duttaphrynus melanostictus
+  - Eudynamys scolopaceus
+  - Macaca radiata
+  - Macaca silenus
+  - Pavo cristatus
+  - Polypedates occidentalis
+  - Psilopogon viridis
+  - Ratufa indica
+  holdout_test_species:
+  - Cuon alpinus
+  - Herpestes vitticollis
+  - Leptocoma zeylonica
+  - Orthotomus sutorius
+  - Passer domesticus
+  - Pycnonotus cafer
+  - Raorchestes signatus
+  - Spilopelia chinensis
+  - Sus scrofa
+  - Uperodon triangularis
