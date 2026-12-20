@@ -37,7 +37,7 @@ class Detection:
 
 _Detect = Callable[[list[Image.Image]], list[list[Detection]]]
 _MAX_BOX_IOU = 0.7
-_DETECTION_REVISION = 2
+_DETECTION_REVISION = 3
 
 
 def _load_detector(cfg: Config, offline: bool) -> _Detect:
@@ -121,15 +121,22 @@ def _iou(a: tuple[float, ...], b: tuple[float, ...]) -> float:
     return overlap / (area_a + area_b - overlap)
 
 
+def _keep_boxes(detections: list[Detection], width: int, height: int
+                ) -> list[tuple[Detection, tuple[float, float, float, float]]]:
+    kept = []
+    # A higher-scoring non-animal prediction must never suppress an animal box.
+    for detection in sorted(detections, key=lambda det: (det.category != "animal", -det.confidence)):
+        box = _box(detection, width, height)
+        if not any(_iou(box, previous) > _MAX_BOX_IOU for _, previous in kept):
+            kept.append((detection, box))
+    return sorted(kept, key=lambda item: -item[0].confidence)
+
+
 def _rows(obs_id: str, image: Image.Image, detections: list[Detection],
           padding: float, crop_dir: Path, temporary: Path) -> list[dict]:
     width, height = image.size
     rows = []
-    kept = []
-    for detection in sorted(detections, key=lambda det: -det.confidence):
-        box = _box(detection, width, height)
-        if not any(_iou(box, previous) > _MAX_BOX_IOU for _, previous in kept):
-            kept.append((detection, box))
+    kept = _keep_boxes(detections, width, height)
     for index, (detection, (x0, y0, x1, y1)) in enumerate(kept):
         w, h = x1 - x0, y1 - y0
         crop = image.crop((
