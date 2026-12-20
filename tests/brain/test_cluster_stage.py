@@ -65,18 +65,29 @@ def test_clusters_use_primary_and_fallback_and_separate_incompatible_spaces(tmp_
     assert check_dataset(cfg.artifacts) == []
 
 
-def test_cluster_never_loads_observation_labels_or_splits(tmp_path, monkeypatch):
+def test_cluster_projects_labels_only_for_holdout_val(tmp_path, monkeypatch):
     cfg, _ = _fixture(tmp_path)
     original = cluster.pq.read_table
+    audio = read_table(cfg, "audio_windows")
+    splits = read_table(cfg, "splits")
+    groups = sorted(set(splits.loc[splits.obs_id.isin(audio.obs_id), "group_id"]))[:2]
+    in_group = splits.group_id.isin(groups)
+    ids = sorted(set(splits.loc[in_group, "obs_id"]) & set(audio.obs_id))
+    splits.loc[in_group, ["split", "role"]] = ["holdout_val", "heldout"]
+    write_table(cfg, "splits", splits)
+    projected = []
 
     def checked(path, *args, **kwargs):
-        assert path.name != "splits.parquet"
-        if path.name == "observations.parquet":
-            assert "label" not in kwargs["columns"] and "label_raw" not in kwargs["columns"]
+        if path.name == "splits.parquet":
+            assert ("split", "=", "holdout_val") in kwargs["filters"]
+        if path.name == "observations.parquet" and "label" in kwargs["columns"]:
+            assert set(kwargs["filters"][0][2]) == set(ids)
+            projected.extend(kwargs["filters"][0][2])
         return original(path, *args, **kwargs)
 
     monkeypatch.setattr(cluster.pq, "read_table", checked)
     cluster.run(cfg)
+    assert sorted(projected) == ids
 
 
 def test_zero_unfamiliar_outputs_empty_contract_artifacts(tmp_path):

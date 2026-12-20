@@ -3,6 +3,7 @@
 from collections import defaultdict
 import json
 from math import log1p
+from pathlib import Path
 
 import numpy as np
 import pyarrow.parquet as pq
@@ -13,6 +14,7 @@ from canopy.common import Config, is_fresh, load_config, read_json, stage_parser
 from canopy.common import table_path, write_json, write_table
 
 from .cluster_support import measure_recurrence
+from .cluster_selection import compare_granularity, observation_means
 from .fit import model_paths
 from .fusion_rows import primary_rows
 from .spaces import discover, normalise
@@ -30,6 +32,33 @@ def _projection(vectors: np.ndarray) -> np.ndarray:
 def _mean(values) -> float | None:
     observed = [value for value in values if value is not None]
     return float(np.mean(observed)) if observed else None
+
+
+def _density(vectors: np.ndarray, settings: dict) -> tuple[np.ndarray, np.ndarray]:
+    minimum = max(settings["min_cluster_size"], settings["min_samples"] or 1)
+    if len(vectors) < minimum:
+        return np.full(len(vectors), -1), np.zeros(len(vectors))
+    dims = settings["pca_dims"]
+    if dims and dims < min(vectors.shape):
+        vectors = PCA(n_components=dims, svd_solver="full").fit_transform(vectors)
+    model = HDBSCAN(min_cluster_size=settings["min_cluster_size"], min_samples=settings["min_samples"],
+                    allow_single_cluster=True, copy=True)
+    return model.fit_predict(vectors), model.probabilities_
+
+
+def _holdout_val_labels(config: Config, ids: list[str]) -> dict[str, str]:
+    """Read labels only after selecting candidate holdout_val observation IDs."""
+    splits, observations = (table_path(config, name) for name in ("splits", "observations"))
+    if not ids or not splits.is_file() or not observations.is_file():
+        return {}
+    allowed = pq.read_table(splits, columns=["obs_id"], filters=[
+        ("split", "=", "holdout_val"), ("role", "=", "heldout"), ("obs_id", "in", ids),
+    ])["obs_id"].to_pylist()
+    if not allowed:
+        return {}
+    return {row["obs_id"]: row["label"] for row in pq.read_table(
+        observations, columns=["obs_id", "label"], filters=[("obs_id", "in", allowed)],
+    ).to_pylist() if row["label"] is not None}
 
 
 def _case(config, space, cluster_id, members, vectors, probabilities, metadata, thresholds):
@@ -113,16 +142,18 @@ def _case(config, space, cluster_id, members, vectors, probabilities, metadata, 
 
 
 def run(config: Config, force: bool = False) -> None:
-    """Cluster separately by space and publish cases. Observation labels are never projected."""
+    """Cluster by space and choose audio granularity using only holdout_val."""
     decisions = table_path(config, "decisions")
     observations = table_path(config, "observations")
     threshold_path = config.artifacts / "models" / "thresholds.json"
     case_path = config.artifacts / "cases.json"
+    selection_path = config.artifacts / "models" / "cluster_selection.json"
     spaces = discover(config) if decisions.is_file() else []
-    inputs = [config.path, __file__, decisions, observations, threshold_path]
+    inputs = [config.path, __file__, Path(__file__).with_name("cluster_selection.py"),
+              decisions, observations, table_path(config, "splits"), threshold_path]
     for space in spaces:
         inputs.extend([space.path, space.table, space.path.with_suffix(".json"), *model_paths(config, space.name).values()])
-    if not force and is_fresh([table_path(config, "clusters"), case_path], inputs):
+    if not force and is_fresh([table_path(config, "clusters"), case_path, selection_path], inputs):
         return
     with stage_run(config, "cluster") as report:
         thresholds = read_json(threshold_path) if threshold_path.is_file() else {}
@@ -140,7 +171,7 @@ def run(config: Config, force: bool = False) -> None:
                 observations, columns=["obs_id", "session_id", "site_id", "timestamp"],
                 filters=[("obs_id", "in", ids)],
             ).to_pylist()}
-        output, cases = [], []
+        output, cases, selection = [], [], {}
         settings = config["cluster"]
         mapped = {space.name: space for space in spaces}
         for name, rows in sorted(candidates.items()):
@@ -156,17 +187,17 @@ def run(config: Config, force: bool = False) -> None:
                 continue
             vectors = space.vectors(unit_rows.loc[[row["unit_id"] for row in members]].to_numpy())
             xy = _projection(vectors)
-            labels, probabilities = np.full(len(vectors), -1), np.zeros(len(vectors))
-            minimum = max(settings["min_cluster_size"], settings["min_samples"] or 1)
-            if len(vectors) >= minimum:
-                reduced = vectors
-                dims = settings["pca_dims"]
-                if dims and dims < min(vectors.shape):
-                    reduced = PCA(n_components=dims, svd_solver="full").fit_transform(vectors)
-                model = HDBSCAN(min_cluster_size=settings["min_cluster_size"], min_samples=settings["min_samples"],
-                                allow_single_cluster=True, copy=True)
-                labels = model.fit_predict(reduced)
-                probabilities = model.probabilities_
+            if space.unit_type == "audio":
+                ids = [row["obs_id"] for row in members]
+                validation = _holdout_val_labels(config, sorted(set(ids)))
+                selection[name] = compare_granularity(vectors, ids, validation, lambda vec: _density(vec, settings))
+                print(f"cluster {name}: {selection[name]}")
+            if selection.get(name, {}).get("selected") == "observation_mean":
+                means, inverse = observation_means(vectors, ids)
+                labels, probabilities = _density(means, settings)
+                labels, probabilities = labels[inverse], probabilities[inverse]
+            else:
+                labels, probabilities = _density(vectors, settings)
             for row, label, probability, (x, y) in zip(members, labels, probabilities, xy):
                 output.append({"unit_id": row["unit_id"], "space": name, "cluster_id": int(label),
                                "membership_prob": float(probability), "umap_x": float(x), "umap_y": float(y)})
@@ -178,6 +209,7 @@ def run(config: Config, force: bool = False) -> None:
             print("cluster: display coordinates use PCA")
         write_table(config, "clusters", output)
         write_json(case_path, sorted(cases, key=lambda case: (-case["priority"], case["case_id"])))
+        write_json(selection_path, selection)
         report.n_out = len(output)
 
 

@@ -70,8 +70,15 @@ decision records `no_data` and fusion remains `single`.
 
 Run `python -m canopy.brain.cluster --config <config>` after decisions.
 It clusters primary unfamiliar verdicts per embedding space with HDBSCAN
-and publishes `clusters.parquet` and ranked `cases.json`. It reads no
-observation labels or split assignments. Case recurrence and source
+and publishes `clusters.parquet` and ranked `cases.json`. For audio, it compares
+clustering windows with one normalised mean per recording, using only
+labelled `holdout_val` observations. The comparison counts each observation
+once. It uses nonnegative ARI times coverage, disallowing a one-cluster
+solution as evidence of improvement. A gain of at least 0.05 selects means.
+Means can also win by reducing fragmentation without reducing the score or
+coverage. Otherwise the existing window path stays. The comparison counts
+single-recording fragments for both paths. Metrics and rationale are stored
+in `models/cluster_selection.json`. Case recurrence and source
 entropy count each observation once. Promotion uses `cluster.min_cluster_size`
 independent observations and a coherence cutoff of `1 - d_known / 2` from
 the fitted gate. Cases with one attributed source are flagged. Weights come
