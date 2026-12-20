@@ -87,10 +87,10 @@ def test_embeddings_and_known_taxonomy_come_from_separate_batched_inputs(artifac
 
     def load(_cfg):
         loads.append(True)
-        return embeddings._Encoders(image, text, {"bioclip": ("clip-fixture", "r1"),
+        return embeddings.Encoders(image, text, {"bioclip": ("clip-fixture", "r1"),
                                                   "dinov2": ("dino-fixture", "r2")}, (2, 3), 1.0)
 
-    monkeypatch.setattr(embeddings, "_load_encoders", load)
+    monkeypatch.setattr(embeddings, "load_encoders", load)
     output = embeddings.run_stage(cfg, batch_size=2)
     table = read_table(cfg, "image_dets")
     assert batches == [2, 2, 1]
@@ -127,3 +127,70 @@ def test_embeddings_and_known_taxonomy_come_from_separate_batched_inputs(artifac
     assert batches == [2, 2, 1, 1]
     assert len(read_table(cfg, "image_dets")["bioclip_emb_row"].dropna()) == 6
     assert not check_dataset(cfg.artifacts)
+
+
+def test_upload_with_reference_and_without_splits_reuses_models(artifacts, monkeypatch, tmp_path):
+    from canopy.pipeline import worker
+    from canopy.vision import stage
+
+    reference, source = artifacts
+    loads, batches, prompts = [], [], []
+
+    def image(crops):
+        batches.append(len(crops))
+        return np.ones((len(crops), 2)), np.ones((len(crops), 3))
+
+    def text(values):
+        prompts.extend(values)
+        return np.ones((len(values), 2))
+
+    def load(cfg):
+        loads.append(cfg.dataset_id)
+        return embeddings.Encoders(image, text, {"bioclip": ("clip", "r1"),
+                                                 "dinov2": ("dino", "r1")}, (2, 3), 1.0)
+
+    def upload(name):
+        path = tmp_path / f"{name}.yaml"
+        path.write_text(f"dataset_id: {name}\nroot: {tmp_path}\ndevice: cpu\n")
+        cfg = load_config(path, tmp_path / "uploads")
+        write_table(cfg, "image_dets", source[:1])
+        return cfg
+
+    monkeypatch.setattr(stage, "_load_detector", lambda *_: object())
+    monkeypatch.setattr(stage, "run_stage", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(embeddings, "load_encoders", load)
+    warm, measure = worker.vision()
+    warm(reference)
+    first, second = upload("first"), upload("second")
+    measure(reference, first)
+    measure(reference, second)
+    assert loads == [reference.dataset_id]
+    assert not (first.artifacts / "splits.parquet").exists()
+    assert np.load(second.artifacts / "embeddings/bioclip.npy").shape == (1, 2)
+    assert set(read_table(first, "image_dets").iloc[0].pt_top_labels) == {"Lynx rufus", "Canis latrans"}
+    assert "a photo of Procyon lotor" not in prompts
+
+    unscored = upload("unscored")
+    embeddings.run_stage(unscored, encoders=load(reference))
+    row = read_table(unscored, "image_dets").iloc[0]
+    assert row.bioclip_emb_row == 0 and row.dino_emb_row == 0
+    assert row.pt_top_labels.tolist() == [] and row.taxo_json == "{}"
+    assert batches == [1, 1, 1]
+
+
+def test_dinov2_preprocess_keeps_both_edges_of_square():
+    from transformers import BitImageProcessor
+    from canopy.vision.benchmark import dino_inputs
+
+    processor = BitImageProcessor(
+        size={"shortest_edge": 12}, crop_size={"height": 8, "width": 8},
+        do_rescale=False, do_normalize=False, resample=Image.Resampling.NEAREST,
+    )
+    square = Image.new("RGB", (8, 8), "green")
+    square.paste((255, 0, 0), (0, 0, 1, 8))
+    square.paste((0, 0, 255), (7, 0, 8, 8))
+    default = processor(images=[square], return_tensors="pt").pixel_values
+    full = dino_inputs(processor, [square]).pixel_values
+    assert tuple(full.shape) == (1, 3, 8, 8)
+    assert not default[0, 0, :, 0].any() and not default[0, 2, :, -1].any()
+    assert (full[0, 0, :, 0] == 255).all() and (full[0, 2, :, -1] == 255).all()

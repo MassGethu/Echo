@@ -160,3 +160,17 @@ def test_rtdetr_adapter_batches_with_width_height_and_configured_cutoff(sample, 
     ])
     assert [[d.category for d in rows] for rows in result] == [["vehicle"], ["vehicle"]]
     assert result[1][0].xyxy == (11, 12, 20, 23)
+
+
+def test_suppression_keeps_strongest_across_categories_and_keeps_boundary(tmp_path):
+    image = Image.new("RGB", (40, 20))
+    rows = stage._rows(
+        "0000000000000000", image,
+        [Detection("person", 0.5, (0, 0, 10, 10)),
+         Detection("animal", 0.9, (0, 0, 10, 10)),
+         Detection("vehicle", 0.6, (0, 0, 7, 10)),
+         Detection("animal", 0.8, (20, 0, 30, 10))],
+        0, tmp_path, tmp_path,
+    )
+    assert [row["det_category"] for row in rows] == ["animal", "animal", "vehicle"]
+    assert [row["det_conf"] for row in rows] == [0.9, 0.8, 0.6]

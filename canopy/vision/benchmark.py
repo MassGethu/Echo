@@ -17,6 +17,13 @@ _CLASSIFIERS = {
 _SSL_MODELS = {"dinov2_small": ("facebook/dinov2-small", "Apache-2.0")}
 
 
+def dino_inputs(processor, images):
+    """Resize the whole padded square to the processor's model input size."""
+    return processor(
+        images=images, size=processor.crop_size, do_center_crop=False, return_tensors="pt",
+    )
+
+
 def _cached_snapshot(repo_id: str, filenames: tuple[str, ...]) -> Path:
     from huggingface_hub import try_to_load_from_cache
 
@@ -67,7 +74,7 @@ def _dinov2(settings: dict, path: Path, device: str, offline: bool) -> Callable[
         model_id, ("config.json", "preprocessor_config.json", "model.safetensors")
     ) if offline else model_id
 
-    from PIL import Image
+    from PIL import Image, ImageOps
     from transformers import AutoImageProcessor, Dinov2Model
 
     preprocess = AutoImageProcessor.from_pretrained(
@@ -79,7 +86,9 @@ def _dinov2(settings: dict, path: Path, device: str, offline: bool) -> Callable[
 
     def run() -> str:
         with Image.open(path) as source:
-            inputs = preprocess(images=source.convert("RGB"), return_tensors="pt").to(device)
+            image = source.convert("RGB")
+            side = max(image.size)
+            inputs = dino_inputs(preprocess, [ImageOps.pad(image, (side, side))]).to(device)
         embedding = model(**inputs).last_hidden_state[:, 0]
         return f"embedding_shape={tuple(embedding.shape)}"
 

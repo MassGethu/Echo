@@ -20,14 +20,16 @@ from canopy.common import (
     stage_run, table_path, write_embeddings, write_json, write_table,
 )
 
-from .benchmark import _CLASSIFIERS, _SSL_MODELS, _cached_snapshot
+from .benchmark import _CLASSIFIERS, _SSL_MODELS, _cached_snapshot, dino_inputs
 
 _RANKS = ("genus", "family", "order")
 _SPACES = {"bioclip": "bioclip_emb_row", "dinov2": "dino_emb_row"}
+_CACHE_REVISION = 2
 
 
 @dataclass(frozen=True)
-class _Encoders:
+class Encoders:
+    """Loaded image and text encoders that a caller can reuse across uploads."""
     image: Callable[[list[Image.Image]], tuple[np.ndarray, np.ndarray]]
     text: Callable[[list[str]], np.ndarray]
     versions: dict[str, tuple[str, str]]
@@ -35,7 +37,8 @@ class _Encoders:
     scale: float
 
 
-def _load_encoders(cfg: Config) -> _Encoders:
+def load_encoders(cfg: Config) -> Encoders:
+    """Load the configured BioCLIP and DINOv2 from local snapshots."""
     import open_clip
     import torch
     from transformers import AutoImageProcessor, Dinov2Model
@@ -60,7 +63,7 @@ def _load_encoders(cfg: Config) -> _Encoders:
     def images(crops: list[Image.Image]) -> tuple[np.ndarray, np.ndarray]:
         with torch.inference_mode():
             clip_batch = torch.stack([preprocess(crop) for crop in crops]).to(device)
-            dino_batch = dino_preprocess(images=crops, return_tensors="pt").to(device)
+            dino_batch = dino_inputs(dino_preprocess, crops).to(device)
             return (
                 clip.encode_image(clip_batch, normalize=False).float().cpu().numpy(),
                 dino(**dino_batch).last_hidden_state[:, 0].float().cpu().numpy(),
@@ -70,7 +73,7 @@ def _load_encoders(cfg: Config) -> _Encoders:
         with torch.inference_mode():
             return clip.encode_text(tokenizer(prompts).to(device), normalize=False).float().cpu().numpy()
 
-    return _Encoders(
+    return Encoders(
         images, text, {"bioclip": (clip_id, clip_path.name), "dinov2": (dino_id, dino_path.name)},
         (clip.visual.output_dim, dino.config.hidden_size), float(clip.logit_scale.detach().exp().cpu()),
     )
@@ -98,7 +101,9 @@ def _taxonomy(cfg: Config) -> dict[str, tuple]:
     return {key: next(iter(names)) for key, names in aliases.items() if len(names) == 1}
 
 
-def _reference(cfg: Config, run: StageRun) -> dict[str, list[str]]:
+def _reference(cfg: Config | None, run: StageRun) -> dict[str, list[str]]:
+    if cfg is None:
+        return {"species": [], **{rank: [] for rank in _RANKS}}
     splits = read_table(cfg, "splits")
     known_ids = splits.loc[(splits["role"] == "known") & (splits["split"] == "train"), "obs_id"]
     obs = read_table(cfg, "observations")
@@ -126,7 +131,7 @@ def _norm(vectors: np.ndarray) -> np.ndarray:
     return vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), np.finfo(np.float32).eps)
 
 
-def _scores(encoders: _Encoders, vectors: np.ndarray, reference: dict[str, list[str]],
+def _scores(encoders: Encoders, vectors: np.ndarray, reference: dict[str, list[str]],
             batch_size: int) -> dict[str, np.ndarray]:
     scores = {}
     image = _norm(vectors)
@@ -161,7 +166,7 @@ def _crop(path: Path) -> Image.Image:
     return square
 
 
-def _encode(encoders: _Encoders, batch: list[tuple[str, Image.Image]], run: StageRun):
+def _encode(encoders: Encoders, batch: list[tuple[str, Image.Image]], run: StageRun):
     try:
         arrays = encoders.image([image for _, image in batch])
         if any(array.shape != (len(batch), dim) or not np.isfinite(array).all()
@@ -179,10 +184,11 @@ def _encode(encoders: _Encoders, batch: list[tuple[str, Image.Image]], run: Stag
         yield unit_id, (clip, dino)
 
 
-def _inputs(cfg: Config, detections: pd.DataFrame) -> tuple[dict, dict]:
-    dependencies = [cfg.path, table_path(cfg, "observations"), table_path(cfg, "splits")]
-    if cfg["taxonomy"]:
-        dependencies.append(cfg.root / cfg["taxonomy"]["path"])
+def _inputs(cfg: Config, reference: Config, detections: pd.DataFrame) -> tuple[dict, dict]:
+    dependencies = [cfg.path, reference.path, table_path(reference, "observations"),
+                    table_path(reference, "splits")]
+    if reference["taxonomy"]:
+        dependencies.append(reference.root / reference["taxonomy"]["path"])
     stamps = {str(path): _file_stamp(path) for path in dependencies}
     crops = {
         row.unit_id: [row.crop_path, _file_stamp(Path(row.crop_path))]
@@ -192,7 +198,7 @@ def _inputs(cfg: Config, detections: pd.DataFrame) -> tuple[dict, dict]:
     return stamps, crops
 
 
-def _cached_vectors(cfg: Config, cache: dict, crops: dict, encoders: _Encoders) -> dict:
+def _cached_vectors(cfg: Config, cache: dict, crops: dict, encoders: Encoders) -> dict:
     versions = {space: list(info) for space, info in encoders.versions.items()}
     if cache.get("versions") != versions:
         return {}
@@ -205,7 +211,7 @@ def _cached_vectors(cfg: Config, cache: dict, crops: dict, encoders: _Encoders) 
 
 
 def _add_scores(detections: pd.DataFrame, units: list[str], vectors: np.ndarray,
-                encoders: _Encoders, reference: dict[str, list[str]], top_k: int, batch_size: int) -> None:
+                encoders: Encoders, reference: dict[str, list[str]], top_k: int, batch_size: int) -> None:
     if not reference["species"]:
         return
     animal = detections["det_category"] == "animal"
@@ -227,8 +233,9 @@ def _add_scores(detections: pd.DataFrame, units: list[str], vectors: np.ndarray,
         detections.at[unit, "taxo_json"] = json.dumps(ranks, allow_nan=False)
 
 
-def run_stage(cfg: Config, *, force: bool = False, batch_size: int = 8) -> Path:
-    """Add raw embedding rows and known-species evidence to the detection artifact."""
+def run_stage(cfg: Config, *, reference: Config | None = None, encoders: Encoders | None = None,
+              force: bool = False, batch_size: int = 8) -> Path:
+    """Embed the input crops, optionally using a separate reference and preloaded models."""
     if batch_size < 1 or cfg["vision"]["top_k"] < 1:
         raise ValueError("batch size and vision.top_k must be positive")
     output = table_path(cfg, "image_dets")
@@ -239,17 +246,24 @@ def run_stage(cfg: Config, *, force: bool = False, batch_size: int = 8) -> Path:
     with (cfg.artifacts / ".vision.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         detections = read_table(cfg, "image_dets").set_index("unit_id", drop=False)
-        dependencies, crops = _inputs(cfg, detections)
+        reference_cfg = reference or cfg
+        dependencies, crops = _inputs(cfg, reference_cfg, detections)
         cache = read_json(marker) if marker.is_file() and not force else {}
         product_state = [_file_stamp(path) for path in products]
-        if cache.get("products") != product_state:
+        if cache.get("products") != product_state or cache.get("revision") != _CACHE_REVISION:
+            cache = {}
+        if encoders is not None and cache.get("versions") != {
+            space: list(info) for space, info in encoders.versions.items()
+        }:
             cache = {}
         if (cache and cache["dependencies"] == dependencies and cache["crops"] == crops
                 and cache["table"] == _file_stamp(output)):
             print(f"[vision_embeddings] up to date: {output}")
             return output
         with stage_run(cfg, "vision_embeddings") as run:
-            reference = _reference(cfg, run)
+            if not table_path(reference_cfg, "splits").is_file():
+                reference_cfg = None
+            roster = _reference(reference_cfg, run)
             run.n_in = len(crops)
             for column in _SPACES.values():
                 detections[column] = None
@@ -259,7 +273,8 @@ def run_stage(cfg: Config, *, force: bool = False, batch_size: int = 8) -> Path:
 
             versions, units = {}, []
             if crops:
-                encoders = _load_encoders(cfg)
+                if encoders is None:
+                    encoders = load_encoders(cfg)
                 versions = {space: list(info) for space, info in encoders.versions.items()}
                 vectors = _cached_vectors(cfg, cache, crops, encoders) if cache else {}
                 pending = [unit for unit in crops if unit not in vectors]
@@ -282,7 +297,7 @@ def run_stage(cfg: Config, *, force: bool = False, batch_size: int = 8) -> Path:
                     if units else np.empty((0, dim), dtype=np.float32)
                     for index, dim in enumerate(encoders.dimensions)
                 ]
-                _add_scores(detections, units, arrays[0], encoders, reference, cfg["vision"]["top_k"], batch_size)
+                _add_scores(detections, units, arrays[0], encoders, roster, cfg["vision"]["top_k"], batch_size)
                 for column in _SPACES.values():
                     detections.loc[units, column] = list(range(len(units)))
                 marker.unlink(missing_ok=True)
@@ -295,7 +310,7 @@ def run_stage(cfg: Config, *, force: bool = False, batch_size: int = 8) -> Path:
                     path.unlink(missing_ok=True)
 
             write_table(cfg, "image_dets", detections)
-            write_json(marker, {"dependencies": dependencies, "crops": crops, "units": units,
+            write_json(marker, {"revision": _CACHE_REVISION, "dependencies": dependencies, "crops": crops, "units": units,
                                 "versions": versions, "table": _file_stamp(output),
                                 "products": [_file_stamp(path) for path in products]})
             run.n_out = len(units)

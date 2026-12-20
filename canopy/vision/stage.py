@@ -36,6 +36,8 @@ class Detection:
 
 
 _Detect = Callable[[list[Image.Image]], list[list[Detection]]]
+_MAX_BOX_IOU = 0.7
+_DETECTION_REVISION = 2
 
 
 def _load_detector(cfg: Config, offline: bool) -> _Detect:
@@ -110,12 +112,25 @@ def _box(detection: Detection, width: int, height: int) -> tuple[float, float, f
     return left, top, right, bottom
 
 
+def _iou(a: tuple[float, ...], b: tuple[float, ...]) -> float:
+    overlap = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(
+        0, min(a[3], b[3]) - max(a[1], b[1])
+    )
+    area_a = (a[2] - a[0]) * (a[3] - a[1])
+    area_b = (b[2] - b[0]) * (b[3] - b[1])
+    return overlap / (area_a + area_b - overlap)
+
+
 def _rows(obs_id: str, image: Image.Image, detections: list[Detection],
           padding: float, crop_dir: Path, temporary: Path) -> list[dict]:
     width, height = image.size
     rows = []
-    for index, detection in enumerate(detections):
-        x0, y0, x1, y1 = _box(detection, width, height)
+    kept = []
+    for detection in sorted(detections, key=lambda det: -det.confidence):
+        box = _box(detection, width, height)
+        if not any(_iou(box, previous) > _MAX_BOX_IOU for _, previous in kept):
+            kept.append((detection, box))
+    for index, (detection, (x0, y0, x1, y1)) in enumerate(kept):
         w, h = x1 - x0, y1 - y0
         crop = image.crop((
             max(0, floor(x0 - padding * w)), max(0, floor(y0 - padding * h)),
@@ -215,7 +230,8 @@ def run_stage(cfg: Config, *, force: bool = False, limit: int | None = None,
         prior = read_table(cfg, "image_dets") if output.is_file() else None
         old_crops = set(prior["crop_path"].dropna().map(Path)) if prior is not None else set()
         if (not force and source.is_file() and crop_dir.is_dir() and is_fresh([output, marker], [source, cfg.path])
-                and read_json(marker) == {"limit": limit} and all(path.is_file() for path in old_crops)):
+                and read_json(marker) == {"limit": limit, "revision": _DETECTION_REVISION}
+                and all(path.is_file() for path in old_crops)):
             print(f"[vision] up to date: {output}")
             return output
         with stage_run(cfg, "vision") as run:
@@ -239,13 +255,13 @@ def run_stage(cfg: Config, *, force: bool = False, limit: int | None = None,
             for path in old_crops - new_crops:
                 if path.parent == crop_dir and path.suffix == ".jpg":
                     path.unlink(missing_ok=True)
-            write_json(marker, {"limit": limit})
+            write_json(marker, {"limit": limit, "revision": _DETECTION_REVISION})
             run.n_out = len(rows)
     return output
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run detection, followed by embeddings when split assignments are available."""
+    """Run detection and embeddings, with an optional detection-only mode."""
     parser = stage_parser(__doc__)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--offline", action="store_true", help="require cached detector weights")
@@ -254,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config(args.config)
     run_stage(cfg, force=args.force, limit=args.limit,
               batch_size=args.batch_size, offline=args.offline)
-    if not args.detections_only and table_path(cfg, "splits").is_file():
+    if not args.detections_only:
         from .embeddings import run_stage as embed
 
         embed(cfg, force=args.force, batch_size=args.batch_size)

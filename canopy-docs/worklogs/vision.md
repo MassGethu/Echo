@@ -331,3 +331,17 @@ Alternatively, populate the GH_TOKEN environment variable with a GitHub API auth
 ```
 
 The command exited 4. Stopped at the download failure as requested. Neither checksum ran, and no weights were unpacked. The CPU and MPS benchmark, real detections, 20-image visual review, validation counts, and real embeddings remain pending. The requested PR also requires an authenticated GitHub session.
+
+### VIS-03 upload and crop review fixes, 20 Dec 2026 17:59 IST
+
+Merged `origin/main` at `148990a`. The optional reference supplies known training species to uploads, while a config with no split artifact or reference still produces embeddings and empty scores. The persistent Vision worker warms and reuses the encoders. Added class-independent suppression above 0.7 IoU and resized the whole padded square for DINOv2. These changes invalidate the previous detection and embedding cache revisions. Updated the module README. No dependencies were added.
+
+```text
+$ .venv-vision/bin/python -m pytest -q -rs tests/test_contract.py tests/vision
+s.....................................                                   [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_contract.py:20: got empty parameter set for (folder)
+37 passed, 1 skipped in 5.33s
+```
+
+The public Release transfer was running while these code fixes were verified. Real Caltech benchmarks and validation measurements follow separately.
