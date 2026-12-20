@@ -98,6 +98,41 @@ TIME SPENT: Not tracked.
 - Core command `.venv-core/bin/python -m pytest -p no:cacheprovider --ignore tests/vision --ignore tests/brain/test_gates.py -q` reported `140 passed in 21.04s`. The additional ignore isolates the untracked BRN-03 work from PR 10.
 - The fixture generation, Brain fit, Brain predict, and fixture validator commands above succeeded again. Fit reported `in=144 out=3 warnings=3` and predict reported `in=464 out=464 warnings=0`. The validator printed `artifacts/fixture: contract OK`. Verified three persisted floor flags and three log warnings at `0.1`.
 
+## BRN-03 / gates, upload and fusion
+
+TASK: BRN-03
+BRANCH: `brain/decide`
+STATUS: Implementation pushed for review. The full-suite acceptance check is blocked by one app assertion outside Brain's edit scope.
+WHAT CHANGED: `decide.py` fits validation gates and emits one traced verdict per unit and available scoring space. `infer.py` uses the shared probe scorer and decision builder against read-only reference artifacts. `fuse.py` emits a single-source row per observation and applies existing ecological priors when available.
+HOW TO RUN: Run `.venv-core/bin/python -m canopy.brain.decide --config <config>` after predict, followed by `.venv-core/bin/python -m canopy.brain.fuse --config <config>`. Upload callers use `canopy.brain.infer.decide_upload(reference, upload)`.
+OUTPUTS: `models/thresholds.json`, `decisions.parquet`, and `fused.parquet`. Uploads also get `predictions.parquet`.
+CHOICES: Fitting selects val and holdout_val in the split read, then reads only those observations' prediction and unit evidence. Batch inference consumes existing predictions without test labels or test split assignments. Missing validation or required evidence yields ambiguity. Empty detections yield noise. Ecology adjusts confidence by a bounded log prior without changing the gate category.
+
+Fixture thresholds below are rounded to six decimals. They verify fitting mechanics using the shared synthetic artifact fixture and synthetic audio noise probabilities. They are not real-data performance claims.
+
+| Space | val / holdout_val units | Quality minimum | Noise low / high | Top probability minimum | Margin minimum | Known / unfamiliar kNN cutoff |
+|---|---:|---:|---:|---:|---:|---:|
+| BioCLIP | 16 / 20 | 0.405671 | unused | 0.634051 | 0.959576 | 0.707988 / 0.707988 |
+| DINOv2 | 16 / 20 | 0.405671 | unused | 0.653044 | 0.961582 | 0.686036 / 0.686036 |
+| Perch | 32 / 40 | 0.405089 | 0.1 / 0.9 | 0.984623 | 0.999971 | 0.525256 / 0.525256 |
+
+The image counts are 12 known, 4 noise, and 20 unfamiliar units per space. Audio counts are 24 known, 8 noise, and 40 unfamiliar windows. The fixture fit generated 464 predictions and 484 decisions. The copied-vector upload fixture checked a known val and a held-out val example, reference neighbour IDs, single-source fusion, and unchanged file hashes and mtimes under reference.
+
+TESTS:
+
+- `.venv-core/bin/python -m pytest -q -p no:cacheprovider tests/brain/test_decide.py tests/brain/test_gates.py` → `12 passed in 3.23s` at step 1.
+- First combined upload check hit an import-name collision with `tests/app/test_upload.py`. Renamed the Brain test to `test_brain_upload.py`. The subsequent combined check produced `1 failed, 34 passed`, with only the app's old placeholder assertion failing.
+- `.venv-core/bin/python -m pytest -q --ignore tests/vision` → `1 failed, 173 passed, 2 warnings in 26.35s`. The only failing test, `tests/app/test_upload.py::test_photo_from_upload_to_evidence`, expects “has not been built yet.” With the Brain module present and the app fixture untrained, `canopy.pipeline.infer` says “has not been trained on this dataset yet.” Both cache warnings reflect the local sandbox.
+- `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --available` → `Available stages finished; artifacts match the contract.` Ingest and split handled 32 rows. The audio and vision environments were absent, so the Brain smoke stages produced empty tables and no fitted thresholds.
+
+NOT TESTED: Real embedding quality, live upload workers using downloaded weights, or dedicated degraded-validation fixtures.
+REVIEW FIRST: Validation-only reads in `decide.py` and reference path protection in `infer.py`.
+DOCS UPDATED: Brain module README and this entry.
+CONTRACT: Fixture and smoke artifact checks passed. The uploaded inference reads no upload split table.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: Integrator needs to update the obsolete app assertion. The requested “Cases the docs left open” subsection was absent from the merged brief.
+TIME SPENT: Not tracked.
+
 ## BRN-02, 20 Dec 2026 02:55 IST
 
 TASK: BRN-02 / probes, calibration, and predict
@@ -116,3 +151,12 @@ CONTRACT: Shared validator passed on the generated fixture.
 DEPENDENCIES ADDED: None. Uses SciPy from the existing scikit-learn environment.
 KNOWN ISSUES / RISKS: Vectorless detections remain in the detection table. A space needs two train classes to fit. A space without usable known validation rows uses temperature one and records why.
 TIME SPENT: Not tracked.
+
+### PR 11 primary-space and missing-evidence review
+
+Branch `brain/decide`. Merged `origin/main` and applied the new BRN-03 edge-case guidance. Both fitted image verdicts remain in the decisions table. Batch and upload fusion first pick each modality's best validation macro-F1 space, with name as the tie-breaker, then rank different units of an observation. Unmeasured noise records two null gate outcomes and proceeds to the species gates. Missing vectors are counted and skipped. Non-animal detections emit a single BioCLIP noise row. Unfamiliar confidence measures normalised distance beyond the unfamiliar cutoff. Per-space JSON now records the false-acceptance cap, outcome, and absent degraded validation data.
+
+- `.venv-core/bin/python -m pytest -q --ignore tests/vision` reported `1 failed, 181 passed, 2 warnings in 26.14s`. The only failure was the unchanged `tests/app/test_upload.py::test_photo_from_upload_to_evidence` placeholder assertion. The other two warnings were sandbox pytest-cache warnings.
+- In a fresh temporary workspace, ran `python -m tests.fixtures.make_artifacts`, then `python -m canopy.brain.<stage> --config artifacts/fixture/fixture.yaml` for fit, predict, decide, and fuse. The fixture fitted three spaces and emitted 464 predictions, 484 decisions, and 252 fused observations. It selected `audio=perch` and `image=dinov2`. Synthetic fixture counts and false acceptance: BioCLIP used 16 val and 20 holdout_val rows and had false acceptance 0.15; DINOv2 used 16 and 20 with 0.10; Perch used 32 and 40 with 0.125. All met the 0.20 cap.
+- `python -m canopy.common fixture` returned `thresholds.json[primary_spaces]: missing keys ['d_known', 'd_unknown', 'margin_min', 'noise_hi', 'noise_lo', 'p_min', 'quality_min']`. The shared validator's top-level metadata allowlist predates `primary_spaces`. Brain table checks and both upload fixture contract checks passed. Updating `canopy/common/validate.py` is outside this PR's edit scope.
+- Updated the Brain README. Did not expand the optional search grid or rerun real-photo evaluation. The new regression tests cover disagreeing photo spaces in both batch and upload, null audio noise in scalar and vectorised gates, and positive distance-based unfamiliar support.
