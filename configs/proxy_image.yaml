@@ -21,6 +21,16 @@ labels:
   noise_labels: [empty]
   ignore_labels: [car, bird, rodent, insect, bat]
 
+taxonomy:
+  path: taxonomy.csv
+  columns:
+    common: common_name
+    species: scientific_name
+    genus: genus
+    family: family
+    order: order
+    class: class
+
 linkage:
   method: none
 

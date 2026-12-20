@@ -57,16 +57,25 @@ def audio() -> tuple[Callable[[Config], None], Callable[[Config, Config], None]]
 
 def vision() -> tuple[Callable[[Config], None], Callable[[Config, Config], None]]:
     """Functions that load the photo models, and that measure one upload."""
-    from canopy.vision import stage
+    from canopy.vision import embeddings, stage
 
     stage._load_detector = _keep_loaded(
         stage._load_detector,
         lambda cfg, offline: json.dumps([cfg["vision"], cfg["device"], cfg["seed"]], sort_keys=True))
+    load_encoders = _keep_loaded(
+        embeddings.load_encoders,
+        lambda cfg: json.dumps([cfg["vision"]["classifier"], cfg["vision"]["ssl_model"],
+                                cfg["device"], cfg["seed"]]))
+
+    def warm(reference: Config) -> None:
+        stage._load_detector(reference, True)
+        load_encoders(reference)
 
     def measure(reference: Config, upload: Config) -> None:
         stage.run_stage(upload, force=True, offline=True)
+        embeddings.run_stage(upload, reference=reference, encoders=load_encoders(upload), force=True)
 
-    return lambda reference: stage._load_detector(reference, True), measure
+    return warm, measure
 
 
 def serve(kind: str) -> None:
