@@ -345,3 +345,59 @@ SKIPPED [1] tests/test_contract.py:20: got empty parameter set for (folder)
 ```
 
 The public Release transfer was running while these code fixes were verified. Real Caltech benchmarks and validation measurements follow separately.
+
+### VIS-01b, VIS-02 and VIS-03 real Caltech run, 20 Dec 2026 18:19 IST
+
+**STATUS** Both public release archives downloaded and passed the requested checksum check. Offline CPU and MPS benchmarks passed on this Apple M4. Real Caltech detection, embeddings and contract validation passed. The priority fixes were pushed at `c305c43`. GitHub's PR form redirected to sign-in.
+
+```text
+$ (cd models_cache/handoff && shasum -c SHA1SUMS.txt)
+canopy_weights_1_detector_dinov2.tar: OK
+canopy_weights_2_bioclip2.tar: OK
+```
+
+**BENCHMARK** Used the README command on `data/raw/proxy_image/benchmark.jpg` before split, with `--threads 4` and `--offline`. Each median is from three repetitions after one warm-up, in seconds per image.
+
+| Model | CPU median | CPU repetitions | MPS median | MPS repetitions |
+|---|---:|---|---:|---|
+| MDV6-apa-rtdetr-c | 0.1647 | 0.1647, 0.1662, 0.1572 | 0.0581 | 0.0703, 0.0578, 0.0581 |
+| BioCLIP 2 | 0.2218 | 0.3668, 0.2174, 0.2218 | 0.1001 | 0.0992, 0.1001, 0.1009 |
+| DINOv2-small | 0.0643 | 0.0629, 0.0643, 0.0659 | 0.0434 | 0.0434, 0.0427, 0.0438 |
+
+**FULL RUN** Ran ingest and split with `--force` on `configs/proxy_image.yaml`. Split ran from a scratch directory with a link to the repository artifacts so its CSV stayed outside the checkout. The temporary inference config changed only `device` to `mps`.
+
+```text
+$ .venv-vision/bin/python -m canopy.vision.stage --config /private/tmp/canopy-vision-real/proxy-mps.yaml --offline --detections-only --batch-size 8
+[vision] in=1200 out=3545 warnings=0 69.349s
+
+$ .venv-vision/bin/python -m canopy.vision.embeddings --config /private/tmp/canopy-vision-real/proxy-mps.yaml --batch-size 8
+warning: Known training labels without species mapping: deer, rabbit, skunk, squirrel
+[vision_embeddings] in=3545 out=3545 warnings=1 339.132s
+
+$ .venv-vision/bin/python -m canopy.common proxy_image_v1
+artifacts/proxy_image_v1: contract OK
+
+$ .venv-vision/bin/python -m canopy.vision.embeddings --config /private/tmp/canopy-vision-real/proxy-mps.yaml --batch-size 8
+[vision_embeddings] up to date: artifacts/proxy_image_v1/image_dets.parquet
+```
+
+The 3,545 rows were 3,468 animal, 57 person and 20 vehicle. All embedded. BioCLIP wrote a 3,545 × 768 raw matrix and DINOv2 a 3,545 × 384 raw matrix. All animal rows carried reference scores.
+
+**VALIDATION ONLY** The held-out and test splits were outside the review. Of 176 readable validation images, 128 had wildlife labels and 48 were labeled empty. An animal miss means a wildlife-labeled frame had no animal box, including frames that had a person or vehicle box. False-box counts use boxes on labeled-empty images. Some labeled-empty images contain people, so the all-category counts alone do not measure detector precision. Filtering the 0.2 result at higher thresholds gives the same surviving boxes as applying those thresholds before greedy suppression, since weaker boxes cannot suppress stronger ones.
+
+| Detection threshold | Animal frames without an animal box / 128 | Animal frames with no box / 128 | Labeled-empty frames with any box / 48 | All boxes on labeled-empty frames | Animal boxes on labeled-empty frames |
+|---:|---:|---:|---:|---:|---:|
+| 0.2 | 0 | 0 | 48 | 326 | 315 |
+| 0.3 | 1 | 0 | 47 | 119 | 112 |
+| 0.4 | 4 | 4 | 40 | 56 | 52 |
+| 0.5 | 8 | 8 | 29 | 31 | 28 |
+
+I inspected 20 validation images in `artifacts/proxy_image_v1/vision_review/`. Strong boxes covered visible deer, cattle and other wildlife. Some weaker boxes covered brush, fencing, glints and glare. At every threshold there were two person-only images. Both showed people and neither had visible wildlife on inspection. At 0.3 there was also one vehicle-only frame labeled skunk (`ffd71a52795a5388`). I could not confirm a skunk even at higher contrast, and the vehicle box did not enclose a visible vehicle. No other threshold produced a vehicle-only frame, and there were no mixed person/vehicle-only frames. Across those three unique frames, zero wildlife were visually confirmed and one wildlife-labeled frame remained uncertain. The configured threshold stayed at 0.2.
+
+**REAL UPLOAD CHECK** Warmed the Vision worker and passed two isolated validation-image uploads with no splits of their own. Both used `proxy_image_v1` as the reference.
+
+```text
+upload-1: rows=1 clip_rows=1 dino_rows=1 scored=1
+upload-2: rows=1 clip_rows=1 dino_rows=1 scored=1
+Encoder loads across warm-up and two uploads: 1
+```
