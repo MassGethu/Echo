@@ -1,6 +1,6 @@
 # CONTRACT.md — Interfaces, Schemas, Layout
 
-**Contract version: 1.6** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+**Contract version: 1.7** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
 
 Everything here is binding. If code and this file disagree, the code is wrong.
 
@@ -357,6 +357,15 @@ Runs after `split` and is fitted on `train` known species only. One row per obse
 | context_json | str | context used, e.g. `{"hour_bin": "dawn", "site_id": "…"}` |
 
 `decide` copies `eco_plausibility` for its species and sets `eco_flag`; `fuse` applies `log_prior` scaled by `fusion.eco_lambda`.
+
+### 7.13 Noise and overlap sets — Audio (`canopy.audio.mixtures`)
+
+`python -m canopy.audio.mixtures --config <cfg> --split val|test`, run in `.venv-audio` after `fit`, writes a dataset of its own, `artifacts/<dataset_id>_mix_<split>/`:
+
+- the ordinary `observations`, `audio_windows` and `embeddings/perch.*`, with `noise_prob` from the noise gate fitted on the reference dataset. There is no `splits.parquet`, so `decide_upload(reference, mixtures)` can judge it like an upload. Mixed WAV files stay under the Git-ignored `data/`.
+- `mixtures.parquet`, one row per mixed file: `obs_id`, `kind` (`noise` / `overlap`), `snr_db` (target) and `snr_db_measured` (null for overlaps), `source_obs_id`, `source_label`, `other_obs_id` and `other_label` (the noise clip, or the second species), `split`, `seed`.
+
+`evaluate` runs in `.venv-core`, which has no Perch. It therefore reads this folder if it exists, and otherwise reports E4 and E11 as unavailable.
 
 ---
 

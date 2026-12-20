@@ -25,6 +25,16 @@ Rules for every task: scripts resume after a failed download, cap the total size
 - ACCEPTANCE: 20 random photos opened and checked by a person; licences present for every file; a table of recent and older files per species and modality; ingest runs once INT-02 merges.
 - Start the download before you sleep. Share the folder with Prachi.
 
+**Merged 20 Dec 18:25.** All points below are fixed: 80 photos removed, 55 refilled, splits disjoint.
+
+First review of PR 12 (20 Dec 04:05): returned, one fix. Licences, checksums, tests, smoke and an exact split rebuild all pass. The species list is already on `main`.
+- **Some photos show no animal.** GBIF marks 51 photos as only a track, scat, feather, bone, hair or construction (`dynamicProperties.evidenceOfPresence`), 12 of them tiger. The script reads only the free-text fields. Others carry no mark: in a random 16 tiger photos about half show no tiger. The human check covered 4 bird species, because it was drawn when 260 photos existed.
+- Reject records whose `evidenceOfPresence` has no `organism`. Keep the field in the manifest.
+- Look at every remaining photo of the mammals, *Eudynamys scolopaceus*, *Pavo cristatus* and *Centropus sinensis*, and at 10 random photos of each other species. List what has no visible animal in `configs/reference/nilgiris_exclusions.csv` (`record_id`, `species`, `reason`). Keep dark, blurred, distant and dead animals: removing hard photos would flatter our results.
+- **Never use our own detector or classifier to choose what to remove.** MegaDetector finds no animal in 125 photos, and many of those clearly show a frog or bird.
+- Refill from GBIF under the same rules, then rebuild the table, config and split with the same held-out lists.
+- Name *Eudynamys scolopaceus* "Asian Koel".
+
 ## DAT-03 Linked and field data (Phase B)
 - READ: DATA §2.6, §4; CONTEXT §8.
 - SmartWilds: use the published tables to find cameras and recorders at the same site and time, then download only matching media, up to 5 GB. Start with TW06. Include times with audio only, camera only and neither, so it is not all easy cases.
