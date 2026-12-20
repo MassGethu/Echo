@@ -1907,3 +1907,27 @@ CONTRACT: existing artifacts compliant; split not produced due metadata prefligh
 DEPENDENCIES ADDED: none
 KNOWN ISSUES / RISKS: Import complete, split blocked as described. This branch depends on PR 12 and must merge after it. No SmartWilds or Kenya media downloaded.
 TIME SPENT: not measured
+
+
+TASK: DAT-02 / PR 20 ready with approved smaller-side audio exclusions (20 Dec 2026)
+BRANCH: data/nilgiris-audio-v2
+STATUS: done
+WHAT CHANGED: Ran git fetch origin and merged origin/main at eb60208. scripts/data/nilgiris.py adds pure derive_audio_exclusions using the unchanged audio_session_id grouping: in each cross-heldout recordist/day group, count recordings on each side, drop the smaller side, and drop holdout_val on ties. Wrote the exact derived eight to configs/reference/nilgiris_audio_exclusions.csv (record_id,species,reason), separate from all photo lists. Assembly applies this configured audio-only list, checks canonical species, and moves old normalized copies under audio_quarantine outside ingest globs. Updated reference recording counts and committed the rebuilt configs/splits/nilgiris_v1_splits.csv. Tests cover smaller-val, smaller-test, tie, known-species retention, day/fallback boundaries, exact approved IDs, both source layouts, preservation of downloaded originals and idempotent exclusion on rebuild.
+HOW TO RUN:
+- .venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble
+- .venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile,split --force
+- .venv-core/bin/python -m canopy.common nilgiris_v1
+- .venv-core/bin/python -m pytest -q --ignore tests/vision
+HOW DERIVED: Read the 695 source CSV rows from settings.audio_tables, called derive_audio_exclusions(rows, settings), and compared the returned record_id/species map and length against Aadarsh's eight before calling write_csv(settings.audio_exclusions, drops). The comparison was an exact match; no different list or stop condition occurred. Re-deriving from the saved pre-exclusion inventory returned the same eight.
+OUTPUTS: 3,208 photos + 687 wildlife recordings + 1,120 noise clips = 5,015 observations and split rows. All 695 downloaded release audio files still exist. All eight previous normalized copies remain under excluded_audio/ with SHA-1s matching their original manifest; none remains inside the ingest audio globs. CSVs/manifests/coverage/reference counts now describe the retained 687. Asian Koel recording_count=35; Indian Peafowl recording_count=22. Data/artifacts/source archive remain ignored.
+CHOICES: Aadarsh explicitly approved smaller heldout side by recording count, tie to holdout_val; known-species recordings are not counted towards a side or dropped by this rule. No models or model stages run. No split-code, grouping or heldout-list changes. The six-group/40-recording CSV remains a pre-exclusion diagnostic, not a list of 40 removals.
+RESULTS: Derived exactly 8, all holdout_val: Eudynamys scolopaceus 163890, 208590, 208905, 241381, 393239; Pavo cristatus 208672, 208916, 747070. Disjoint mode, zero ingest/profile/split warnings, 4,102 groups. Both source session groups and actual split group_id checks found zero cross-heldout groups. Both heldout lists and group_priority match their pre-edit Git baseline; each retained audio session_id matches its pre-exclusion value. The unchanged splitter excludes 237 mixed-group companions (123 audio, 114 photos), separate from the eight inventory drops. No recognition metrics computed.
+SPLIT COUNTS (photos / wildlife audio / noise audio): train 1179/204/669; val 397/68/217; test 382/69/234; holdout_val 600/101/0; holdout_test 536/122/0; excluded 114/123/0. Train known coverage: 40 image species, 18 audio species.
+TESTS: .venv-core/bin/python -m pytest -q tests/data/test_nilgiris.py => 41 passed in 0.77s. Assemble => photos=3208, wildlife_audio=687, noise_files=1120, config=PASS. Required pipeline command => all three stages completed, 5,015 rows, warnings=0. Required common command => artifacts/nilgiris_v1: contract OK. Required full core command => 221 passed, 2 synthetic corrupt-audio PySoundFile/audioread warnings in 21.86s. .venv-core/bin/python -m scripts.data.nilgiris --size 60 --audit => errors=[]; exit 1 only for the accepted photo shortages. git diff --check passed. No failed implementation/test attempts in this task.
+NOT TESTED: Model inference/calibration, expert species identification, original-WAV/FLAC PCM equivalence, cold full-media rebuild. No accuracy or ecological-probability claim.
+REVIEW FIRST: derive_audio_exclusions, separate audio exclusion CSV, stale normalized-file quarantine, updated reference counts and new split CSV.
+DOCS UPDATED: scripts/data/README.md, NILGIRIS.md, helper docstring, Data worklog. Earlier blocked import entry is superseded by this completed handoff.
+CONTRACT: compliant
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: Accepted photo shortages and opportunistic-source/domain limits remain. Approved seed-44 photo sheet/sample JSON remain byte-identical (SHA-1s 492061c31ce1018a210ba78b14f50534577a1722 and c4bba8b7dc1cef151167c7cc9911c1af90ad2760); Aadarsh's visible-animal approval remains valid. No raw data/artifacts/cache/secrets committed, no rebase/force-push/main merge, no SmartWilds or Kenya media downloaded. PR 20 ready: https://github.com/MassGethu/Echo/pull/20
+TIME SPENT: not measured

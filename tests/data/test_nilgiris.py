@@ -105,6 +105,21 @@ def test_audio_handoff_joins_sourced_alias_without_fabricating_metadata(tmp_path
     manifest=json.loads((tmp_path/'dataset'/settings['audio_manifest']).read_text())
     assert manifest[0]['sha1']==digest(audio)
 
+    # Rebuild after an audio-only exclusion: neither the downloaded source nor
+    # the old normalized copy is lost, and the latter cannot enter an ingest glob.
+    settings['audio_exclusions']=str(tmp_path/'audio_exclusions.csv')
+    (tmp_path/'audio_exclusions.csv').write_text('record_id,species,reason\n1,Fixture canonical name,Fixture split conflict\n')
+    normalized=tmp_path/'dataset'/manifest[0]['filename']
+    assemble(settings,taxa)
+    assert audio.is_file()
+    assert not normalized.exists()
+    assert (tmp_path/'dataset'/settings['audio_quarantine']/manifest[0]['filename']).is_file()
+    assert json.loads((tmp_path/'dataset'/settings['audio_manifest']).read_text())==[]
+    assert list(csv.DictReader(open(tmp_path/'dataset'/settings['audio_table'])))==[]
+    assert taxa[0]['recording_count']==0
+    assemble(settings,taxa)
+    assert audio.is_file()
+
 
 def test_unavailable_recording_date_stays_null() -> None:
     from scripts.data.nilgiris import source_timestamp
@@ -286,3 +301,33 @@ def test_import_audio_handoff_supports_configured_table_relative_media(tmp_path,
     assert receipt['decoded_formats']=={format_name:1}
     assert list(csv.DictReader(open(receipt['audio_tables'][0])))==[row]
     assert yaml.safe_load(sources.read_text())['audio_media_directory']==directory
+
+
+@pytest.mark.parametrize('n_val,n_test,dropped_side', [(1,3,'val'),(3,2,'test'),(2,2,'val')])
+def test_audio_conflicts_drop_smaller_recording_side_and_val_on_tie(n_val,n_test,dropped_side):
+    from scripts.data.nilgiris import derive_audio_exclusions
+    settings={'holdout_val_species':['Val species'],'holdout_test_species':['Test species']}
+    rows=[]
+    for side,count in [('val',n_val),('test',n_test),('known',5)]:
+        for i in range(count):
+            rows.append({'recording_id':f'{side}-{i}','species':f'{side.title()} species',
+                         'recordist':'Fixture recordist','date':'2026-01-01'})
+    # Another day and a missing-date recording-ID fallback must not join this group.
+    rows.extend([{'recording_id':'other-day','species':'Val species','recordist':'Fixture recordist','date':'2026-01-02'},
+                 {'recording_id':'undated','species':'Test species','recordist':'Fixture recordist','date':None}])
+    drops=derive_audio_exclusions(rows,settings)
+    count=n_val if dropped_side=='val' else n_test
+    assert {r['record_id'] for r in drops}=={f'{dropped_side}-{i}' for i in range(count)}
+    assert all('tie drops holdout_val' in r['reason'] for r in drops)
+    assert derive_audio_exclusions(list(reversed(rows)),settings)==drops
+
+
+def test_committed_audio_exclusions_match_manager_approved_ids():
+    import csv
+    rows=list(csv.DictReader(open('configs/reference/nilgiris_audio_exclusions.csv')))
+    expected={'163890':'Eudynamys scolopaceus','208590':'Eudynamys scolopaceus','208905':'Eudynamys scolopaceus',
+              '241381':'Eudynamys scolopaceus','393239':'Eudynamys scolopaceus',
+              '208672':'Pavo cristatus','747070':'Pavo cristatus','208916':'Pavo cristatus'}
+    assert len(rows)==8
+    assert {r['record_id']:r['species'] for r in rows}==expected
+    assert all(r['reason'] for r in rows)

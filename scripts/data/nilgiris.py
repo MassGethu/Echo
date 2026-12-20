@@ -14,7 +14,7 @@ import re
 import shutil
 import threading
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
@@ -443,6 +443,33 @@ def audio_session_id(row: dict) -> str:
     return json.dumps(['Xeno-canto', row['recording_id']])
 
 
+def derive_audio_exclusions(rows: list[dict], settings: dict) -> list[dict]:
+    """Choose the smaller heldout side per recordist/day conflict; ties drop val.
+
+    Input rows are sourced audio metadata. Grouping reuses audio_session_id;
+    known-species rows are retained and do not contribute to either side's size.
+    Returns a deterministic exclusion table without changing any files.
+    """
+    groups = defaultdict(list)
+    for row in rows:
+        groups[audio_session_id(row)].append(row)
+    val_species = set(settings['holdout_val_species'])
+    test_species = set(settings['holdout_test_species'])
+    dropped = []
+    for group, members in sorted(groups.items()):
+        val = [row for row in members if row['species'] in val_species]
+        test = [row for row in members if row['species'] in test_species]
+        if not val or not test:
+            continue
+        side = 'holdout_val' if len(val) <= len(test) else 'holdout_test'
+        selected = val if side == 'holdout_val' else test
+        reason = (f'Split conflict: smaller heldout side; tie drops holdout_val; '
+                  f'dropped {side}; val={len(val)}, test={len(test)}; group={group}')
+        dropped.extend({'record_id': str(row['recording_id']), 'species': row['species'],
+                        'reason': reason} for row in selected)
+    return sorted(dropped, key=lambda row: (row['species'], row['record_id']))
+
+
 def media_globs(rows: list[dict]) -> list[str]:
     """Derive case-preserving globs from actual imported media suffixes and directories."""
     return sorted({str(PurePosixPath(r['filename']).parent / ('*'+PurePosixPath(r['filename']).suffix)) for r in rows})
@@ -475,6 +502,7 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
     fields = ['filename', 'species', 'recording_id', 'recordist', 'timestamp', 'site_id',
               'lat', 'lon', 'license', 'source_url', 'source', 'source_species','session_id','date','time']
     audio = []
+    audio_excluded = exclusions(settings, 'audio_exclusions')
     names={r['scientific_name']:r['scientific_name'] for r in taxa}
     for taxon in taxa:
         names.update({n:taxon['scientific_name'] for n in json.loads(taxon.get('source_names') or '[]')})
@@ -484,11 +512,23 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
             for row in csv.DictReader(stream):
                 if row['species'] not in names:
                     continue
+                filename = 'audio/'+row['filename']
+                if row.get('recording_id') in audio_excluded:
+                    exclusion = audio_excluded[row['recording_id']]
+                    if names[row['species']] != exclusion['species']:
+                        raise ValueError('Audio exclusion species mismatch: '+row['recording_id'])
+                    # Old normalized copies must leave the glob, but all release
+                    # files and any existing normalized copy remain available.
+                    previous = root/filename
+                    if previous.exists():
+                        target = root/settings['audio_quarantine']/filename
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        previous.replace(target)
+                    continue
                 origin = path.parent/settings.get('audio_media_directory', 'audio')/row['filename']
                 if not origin.is_file() or not row.get('license') or not row.get('recording_id'):
                     print(f'Skipped missing/unlicensed recording: {origin}', flush=True)
                     continue
-                filename = 'audio/'+row['filename']
                 dest = root/filename
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(origin, dest)

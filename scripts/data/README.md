@@ -89,12 +89,19 @@ approved conflicting refill left 3,208 photos; no replacement was available unde
 the unchanged rules. Ingest/profile/split rebuilt 4,543 rows, disjoint holdouts,
 zero split warnings; contract passes. Audit has no errors, with accepted shortages.
 
-Audio-v2 is imported separately on `data/nilgiris-audio-v2`: 695 FLAC recordings,
-27 species, with all release rows retained. `audio_media_directory` selects the
-source directory relative to recordings.csv (`audio` by default for v1, empty
-for v2's table-relative paths). Ingest/profile produce 5,023 rows without warnings.
-The fixed holdout lists are unchanged. Six audio recordist/day groups (40 clips)
-span both sets; they are summarized in
-`configs/reference/nilgiris_audio_v2_group_conflicts.csv`. No v2 split was attempted,
-no recordings were excluded and no new split CSV is claimed. The committed v1
-split is not valid for v2. A manager decision on these groups is needed first.
+Audio-v2 is ready on `data/nilgiris-audio-v2`: 695 downloaded FLAC recordings
+across 27 species, with 687 retained after eight manager-approved audio-only
+exclusions. `derive_audio_exclusions` counts recordings on each heldout side of
+each recordist/day group, drops the smaller side, and drops holdout_val on ties.
+It derived exactly five Asian Koel and three Indian Peafowl clips.
+`audio_exclusions` points to configs/reference/nilgiris_audio_exclusions.csv;
+`audio_quarantine` keeps old normalized copies outside ingest globs. All downloaded
+source files remain intact. These lists are separate from photo exclusions.
+
+`audio_media_directory` selects the source directory relative to recordings.csv
+(`audio` by default for v1, empty for v2's table-relative paths). Rebuild with the
+assemble/pipeline/common commands above. Current v2 ingest/profile/split writes
+5,015 rows in disjoint mode with zero warnings. Both heldout lists and grouping
+are unchanged; no group spans both sets. Contract passes; full core suite:
+221 passed. The new split CSV is committed. See NILGIRIS.md for split counts and
+exact IDs; no models were run.

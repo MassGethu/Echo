@@ -150,3 +150,6 @@ visual_review:
   tile_height: 250
   columns: 5
   page_size: 30
+
+audio_exclusions: configs/reference/nilgiris_audio_exclusions.csv
+audio_quarantine: excluded_audio
