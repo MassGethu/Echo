@@ -42,6 +42,13 @@ For reference datasets, run `python -m canopy.brain.decide --config <config>`
 after predict and then `python -m canopy.brain.fuse --config <config>`.
 Decide fits gates from `val` and `holdout_val` and records thresholds, the
 validation objective and case counts in `models/thresholds.json`. Every
+threshold grid uses seven quantiles, and the noise grid also includes the
+midpoint of the largest observed gap. The search still enforces the 0.20
+holdout validation false-acceptance cap. Every
+space also gets a separate MSP-only cutoff chosen to retain as many known
+validation units as possible under the same cap. It may sit just above one
+when inclusive acceptance would otherwise admit too many tied examples.
+Every
 scored unit gets a reason and a gate trace. A null audio noise score leaves
 both noise gates unevaluated and the species gates still run. Animal and
 audio units without a vector are counted in a warning and skipped. Empty,
@@ -64,3 +71,24 @@ alternatives by name. Both scored spaces remain in the decision table.
 Batch fusion can adjust the selected known verdict's confidence
 by a bounded ecological prior. Without a matching ecological row, the
 decision records `no_data` and fusion remains `single`.
+
+Run `python -m canopy.brain.cluster --config <config>` after decisions.
+It clusters primary unfamiliar verdicts per embedding space with HDBSCAN
+and publishes `clusters.parquet` and ranked `cases.json`. For audio, both
+window and recording-mean clustering use all unfamiliar vectors without labels,
+with single-cluster fits disabled. Only labelled `holdout_val` recordings
+enter the strategy score. The comparison counts each observation
+once. It uses nonnegative ARI times coverage, disallowing a one-cluster
+solution as evidence of improvement. A gain of at least 0.05 selects means.
+Means can also win by reducing fragmentation without reducing the score or
+coverage. Otherwise the existing window path stays. The comparison counts
+single-recording fragments for both paths. Metrics and rationale are stored
+in `models/cluster_selection.json`. Case recurrence and source
+entropy count each observation once. Promotion uses `cluster.min_cluster_size`
+independent observations and a coherence cutoff of `1 - d_known / 2` from
+the fitted gate. Cases with one attributed source are flagged. Weights come
+from `priority_weights`. The JSON records raw terms and signed contributions,
+including nulls for missing evidence. Priority ranks cases for review.
+The legacy `umap_x` and `umap_y` display fields currently contain deterministic
+PCA coordinates. HDBSCAN membership is separate from bootstrap stability,
+which remains null.
