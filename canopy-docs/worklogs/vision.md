@@ -445,3 +445,89 @@ device=mps dataset=proxy_image_v1 split=val n=40 batch=8 seconds_per_crop=0.0829
 **STATUS** Done on the Vision branch. The suppression fix was pushed first as `b02c9ed`. The PR is open for manager review.
 
 **TIME SPENT** Approximately 10 minutes.
+
+## Three-box cap and VIS-05, 20 Dec 2026
+
+**TASK** Cap post-suppression detections and prepare image degradation data for E5.
+
+**BRANCH** `vision/robustness` from `origin/main` at `a59afb9`, after the manager merged PR 22.
+
+**WHAT CHANGED**
+
+- `canopy/vision/stage.py` caps detections at three per photo, animal first and then descending confidence, after IoU suppression. Detection cache revision is 4. The configured threshold is 0.2.
+- `canopy/vision/degrade.py` writes a separate evaluation folder from the strongest animal crop of each known image in the selected split. It re-embeds degraded crops with the original dataset as the known-species reference. Evaluate can read the output without PyTorch.
+- `tests/vision/` covers the post-suppression cap, split and crop selection, the seven levels, nested occlusion, caching and reproducibility.
+
+**CHOICES** The cap follows the manager's Nilgiris validation review. The local Caltech check replayed the cap on saved post-suppression detections at 0.2. It used all 176 validation frames, including the 48 labeled empty. VIS-05 reads existing animal crops and carries forward detector confidence and geometry from the source photo. It recomputes quality on the generated JPEG while preserving the source area term. Occlusion masks a vertical strip, with the position seeded per source so that the 50% mask extends the 25% mask. No settings were chosen using test data.
+
+```text
+caltech val n=176 threshold=0.2 cap=3
+uncapped: boxes=605 animal_photos=175 max=25
+capped: boxes=316 animal_photos=175 max=3
+```
+
+**HOW TO RUN** From the repository root, with the offline weights available in the Release caches.
+
+```sh
+export TORCH_HOME="$PWD/models_cache/torch" HF_HOME="$PWD/models_cache/huggingface" HF_HUB_OFFLINE=1
+.venv-vision/bin/python -m canopy.vision.degrade --config configs/proxy_image.yaml --split val --force
+.venv-vision/bin/python -m canopy.common proxy_image_v1degval
+.venv-vision/bin/python -m pytest -q tests/vision tests/test_contract.py
+```
+
+Run the same command twice with `--force` for independent builds or omit it to reuse unchanged files and embeddings. The CLI supports `--split test` for fixed evaluation. Real local verification used Caltech validation only because this checkout lacks the Nilgiris media.
+
+**OUTPUTS** `artifacts/proxy_image_v1degval/` holds 896 derived observations, 896 detections and crops, 896 rows each of BioCLIP and DINOv2 embeddings, and 896 degradation metadata rows. There is no `splits.parquet`. All 128 known validation photos contributed all seven variants.
+
+```text
+[vision_degrade] in=128 out=896 warnings=0 5.891s
+  warning: Known training labels without species mapping: deer, rabbit, skunk, squirrel
+[vision_embeddings] in=896 out=896 warnings=1 179.665s
+artifacts/proxy_image_v1degval: contract OK
+```
+
+**RESULTS** Caltech validation, 128 crops per level. Clean quality uses the same source crops and original bbox area term.
+
+| Transformation | Level | Mean quality |
+|---|---:|---:|
+| Clean | — | 0.251104 |
+| Blur, Gaussian σ | 1 | 0.247645 |
+| Blur, Gaussian σ | 3 | 0.244120 |
+| Blur, Gaussian σ | 6 | 0.240998 |
+| Brightness multiplier | 0.6 | 0.174531 |
+| Brightness multiplier | 0.3 | 0.101552 |
+| Occluded area fraction | 0.25 | 0.261506 |
+| Occluded area fraction | 0.50 | 0.222160 |
+
+Quality fell as severity increased within all three degradation kinds. The 25% occlusion level scored above clean. Its mean contrast rose from 0.122931 to 0.193150, and mean Laplacian variance rose from 150.923057 to 271.148820. The black strip adds an edge and can raise the existing quality score at mild occlusion.
+
+**TESTS AND CONTRACT** Both forced runs used the checked-in CPU config and passed the shared artifact check. The two fingerprint manifests matched for all 1,799 output files. This covers both copies of the variant images, the three Parquet tables, the two raw embedding arrays and the embedding sidecars with creation timestamps excluded. A separate join check verified the exact known validation source IDs, source labels, all seven variants per photo, full embedding references and the absence of a splits file.
+
+```text
+[vision_degrade] in=128 out=896 warnings=0 6.387s
+[vision_embeddings] in=896 out=896 warnings=1 173.665s
+artifacts/proxy_image_v1degval: contract OK
+1799 files fingerprinted
+Fingerprint manifests identical.
+observations=896 detections=896 degradation_rows=896 source_photos=128 variants_per_source=7
+degradations fields: obs_id=string, kind=string, level=double, source_obs_id=string, source_label=string, split=string, seed=int64
+bioclip: shape=(896, 768) dtype=float32
+dinov2: shape=(896, 384) dtype=float32
+47 passed in 4.07s
+```
+
+Local evidence is under `/private/tmp/canopy-vis05/` including the two run logs, fingerprint manifests and verification script. The shared validator checks the ordinary artifacts. Vision's fixture and real join checks cover the new metadata while its contract entry is pending.
+
+**NOT TESTED** Real Nilgiris and real test-split execution. The test split selector was exercised only with fixtures. Evaluate integration and E5 recognition metrics are outside this Vision change.
+
+**REVIEW FIRST** The cap in `_keep_boxes`, and the source selection and artifact generation in `canopy/vision/degrade.py`.
+
+**DOCS UPDATED** Vision README and this worklog.
+
+**DEPENDENCIES ADDED** None.
+
+**KNOWN ISSUES / RISKS** Four Caltech training labels lack explicit species mappings. The 25% occlusion result shows that a higher quality score can coincide with lost visual evidence.
+
+**STATUS** Done. The Vision branch is ready for manager review.
+
+**TIME SPENT** Approximately 11 minutes.
