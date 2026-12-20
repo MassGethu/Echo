@@ -38,6 +38,6 @@ After the reference dataset has audio embeddings, splits and a fitted Perch nois
 .venv-core/bin/python -m canopy.common smoke_mix_val
 ```
 
-Use `--split test` to prepare inputs for evaluation. Only readable known and noise recordings from the requested split are eligible. Each noise series uses one selected noise clip at 20, 10, 5, 0 and −5 dB. Field recordings already contain background noise, so the target SNR compares the original recording with the added noise. Both are resampled to the model's mono input rate. Overlaps use different species and recording groups, with equal RMS over the shared duration and at most 100 pairs per split.
+Use `--split test` to prepare inputs for evaluation. Only readable known and noise recordings from the requested split are eligible. Each noise series uses one selected noise clip at 20, 10, 5, 0 and −5 dB. Field recordings already contain background noise, so the target SNR compares the original recording with the added noise. Both are resampled to the model's mono input rate. Overlaps use different species and recording groups, with equal RMS over the shared duration and at most 100 pairs per split. Pair selection prioritizes clips used least often, then species pairs used least often.
 
 WAVs are written under `data/<dataset_id>_mix_<split>/`. The sibling artifact dataset contains observations, mixture provenance, Perch windows and embeddings, and probabilities from the reference noise gate. No models are fitted by this command. Identical inputs reuse the existing files. Pass `--force` to rebuild.

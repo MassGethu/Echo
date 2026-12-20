@@ -490,3 +490,13 @@ CONTRACT: Compliant with 1.7 on smoke validation. No mixture split table is writ
 DEPENDENCIES ADDED: None. SciPy is already installed through the existing audio dependencies.
 
 TIME SPENT: About four minutes from branch creation to verification.
+
+### AUD-06 overlap balance follow-up, PR 21
+
+Merged `origin/main` at `f0cebc0` into `audio/mixtures`. The seeded selector ranks eligible unused pairs by the larger then smaller endpoint use count, then by species-pair count. The less-used first position breaks orientation bias. Failed mixes do not count toward coverage. Noise selection and the 100-pair cap are unchanged.
+
+TESTS: `.venv-audio/bin/python -m pytest tests/test_contract.py tests/audio -q` passed 64 tests. On the seeded 40-clip, four-species fixture, all 40 clips appeared five times across 100 unique pairs, all 40 appeared first, no clip appeared first more than four times, and each species pair occurred 16 or 17 times. The tests verify reproducibility and variation across seeds.
+
+SMOKE: `.venv-audio/bin/python -m canopy.audio.mixtures --config configs/smoke.yaml --split val` retained 15 noise mixes and two overlaps. `.venv-core/bin/python -m canopy.common smoke_mix_val` passed. WAV and provenance hashes matched throughout. The first rerun reused some windows from the previous algorithm and differed from a forced run in window and embedding bytes. After a clean embedding rebuild, cached and forced runs matched across all checked files.
+
+NOT TESTED: The balanced selector has not been rerun locally on real Nilgiris. The manager's earlier Nilgiris check covered SNR, split isolation and the contract before this follow-up. AUD-05 remains gated on PR 21 merging into main.

@@ -5,10 +5,9 @@ from collections import Counter
 from dataclasses import replace
 import fcntl
 from functools import lru_cache
-from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Callable, Iterator
+from typing import Callable, Generator, Iterator
 
 import joblib
 import numpy as np
@@ -98,6 +97,43 @@ def _decode(path: Path, rate: int) -> np.ndarray:
     return audio.samples
 
 
+def _overlap_order(known: list[dict], rng: np.random.Generator) -> Generator[tuple[int, int], bool, None]:
+    """Yield unused edges, prioritizing clip coverage and then species-pair coverage."""
+    labels = np.array([row["label"] for row in known])
+    groups = np.array([row["group_id"] for row in known])
+    left, right = np.triu_indices(len(known), k=1)
+    eligible = (labels[left] != labels[right]) & (groups[left] != groups[right])
+    left, right = left[eligible], right[eligible]
+    if not len(left):
+        return
+
+    species = np.unique(labels, return_inverse=True)[1]
+    species_pairs = np.sort(np.column_stack((species[left], species[right])), axis=1)
+    _, pair_index = np.unique(species_pairs, axis=0, return_inverse=True)
+    pair_use = np.zeros(int(pair_index.max()) + 1, dtype=int)
+    clip_use = np.zeros(len(known), dtype=int)
+    first_use = np.zeros(len(known), dtype=int)
+    used = np.zeros(len(left), dtype=bool)
+    # Each lower-priority count is less than this base while producing the capped set.
+    base = OVERLAP_CAP + 1
+
+    while not used.all():
+        left_use, right_use = clip_use[left], clip_use[right]
+        priority = (np.maximum(left_use, right_use) * base + np.minimum(left_use, right_use)) * base
+        priority += pair_use[pair_index]
+        priority[used] = np.iinfo(priority.dtype).max
+        choice = rng.choice(np.flatnonzero(priority == priority.min()))
+        used[choice] = True
+        a, b = int(left[choice]), int(right[choice])
+        if first_use[a] > first_use[b] or (first_use[a] == first_use[b] and rng.integers(2)):
+            a, b = b, a
+        accepted = yield a, b
+        if accepted:
+            clip_use[[a, b]] += 1
+            first_use[a] += 1
+            pair_use[pair_index[choice]] += 1
+
+
 def _pairs(
     known: list[dict], noise: list[dict], seed: int,
     samples: Callable[[str], np.ndarray | None], warn: Callable[[str], None],
@@ -105,10 +141,12 @@ def _pairs(
     rng = np.random.default_rng(seed)
     if not noise:
         warn("No readable noise clips in the requested split")
+    decodable = []
     for source in tqdm(known, desc="Noise mixtures", unit="clip"):
         signal = samples(source["rel_path"])
         if signal is None:
             continue
+        decodable.append(source)
         # Fall back to another same-split clip if decoding or length matching fails.
         for index in rng.permutation(len(noise)):
             other = noise[index]
@@ -124,6 +162,7 @@ def _pairs(
                 yield source, other, level, mixed, measured
             break
 
+    known = decodable
     if len({row["label"] for row in known}) < 2:
         warn("Fewer than two known species in the requested split; no overlaps")
         return
@@ -131,21 +170,27 @@ def _pairs(
         warn("Fewer than two known recording groups in the requested split; no overlaps")
         return
     count = 0
-    for left, right in combinations(rng.permutation(len(known)), 2):
+    candidates = _overlap_order(known, rng)
+    candidate = next(candidates, None)
+    while candidate is not None:
+        left, right = candidate
         source, other = known[left], known[right]
-        if source["label"] == other["label"] or source["group_id"] == other["group_id"]:
-            continue
         first, second = samples(source["rel_path"]), samples(other["rel_path"])
-        if first is None or second is None:
-            continue
+        accepted = False
+        if first is not None and second is not None:
+            try:
+                mixed, measured = _mix(first, second, None)
+            except ValueError as error:
+                warn(f"{source['obs_id']} + {other['obs_id']}: {error}")
+            else:
+                yield source, other, None, mixed, measured
+                count += 1
+                accepted = True
+                if count == OVERLAP_CAP:
+                    break
         try:
-            mixed, measured = _mix(first, second, None)
-        except ValueError as error:
-            warn(f"{source['obs_id']} + {other['obs_id']}: {error}")
-            continue
-        yield source, other, None, mixed, measured
-        count += 1
-        if count == OVERLAP_CAP:
+            candidate = candidates.send(accepted)
+        except StopIteration:
             break
     if not count:
         warn("No decodable cross-species, cross-group overlap pairs")

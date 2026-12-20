@@ -128,3 +128,36 @@ def test_bad_clip_warns_and_single_species_still_gets_noise(tmp_path, monkeypatc
     assert {row["kind"] for row in rows} == {"noise"}
     assert any("bad.wav: broken audio" in message for message in warnings)
     assert any("Fewer than two known species" in message for message in warnings)
+
+
+def test_overlap_balances_clip_coverage_before_species_pairs():
+    from collections import Counter
+    from itertools import combinations
+
+    labels = ["cat", "cow", "dog", "sheep"]
+    known = [
+        dict(label=label, group_id=f"group-{label}-{index}", rel_path=f"{label}-{index}")
+        for label in labels for index in range(10)
+    ]
+    voice = np.array([0.1, 0.3, -0.5], dtype=np.float32)
+
+    def select(seed):
+        return [
+            (left["rel_path"], right["rel_path"], tuple(sorted((left["label"], right["label"]))))
+            for left, right, *_ in mixtures._pairs(known, [], seed, lambda _: voice, lambda _: None)
+        ]
+
+    pairs = select(17)
+    assert len(pairs) == mixtures.OVERLAP_CAP
+    assert len({frozenset((left, right)) for left, right, _ in pairs}) == len(pairs)
+    clip_use = Counter(clip for left, right, _ in pairs for clip in (left, right))
+    assert len(clip_use) == len(known)
+    assert max(clip_use.values()) - min(clip_use.values()) <= 2
+    first_use = Counter(left for left, _, _ in pairs)
+    assert len(first_use) == len(known)
+    assert max(first_use.values()) <= 4
+    species_use = Counter(species for _, _, species in pairs)
+    assert set(species_use) == set(combinations(labels, 2))
+    assert max(species_use.values()) - min(species_use.values()) <= 2
+    assert pairs == select(17)
+    assert pairs != select(18)
