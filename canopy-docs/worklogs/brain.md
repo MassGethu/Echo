@@ -230,3 +230,21 @@ Both audio methods cluster all unfamiliar vectors without labels with single-clu
 - `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --available` ended with `artifacts match the contract`. `.venv-core/bin/python -m canopy.common smoke` reported `artifacts/smoke: contract OK`.
 - A fresh shared fixture passed fit → predict → decide → fuse → cluster → evaluate and the fixture contract check. Its `p_min / msp_cutoff` was 0.634051 / 0.976390 for BioCLIP, 0.653044 / 0.979103 for DINOv2, and 0.984623 / 0.999972 for Perch. The shared fixture had one eligible audio holdout validation species, so it retained windows. The separate regression exercises observation-mean selection.
 - Real Nilgiris data are unavailable locally. The manager's reported audio cutoff and expected clustering choice remain to be verified on that dataset. No test or holdout-test labels were used to select either setting.
+
+## BRN-06 / few-shot only
+
+TASK: BRN-06 few-shot and E8
+BRANCH: `brain/fewshot`, stacked on `brain/evaluate`
+STATUS: fixture-tested draft, pending upload-to-verdict on main.
+WHAT CHANGED: Added learned-class registration and deactivation. Upload inference uses a matching learned prototype only for an unfamiliar verdict within the existing validation-fitted known-distance cutoff. Added E8 at k = 1, 3 and 5, with all support groups removed from every query label.
+HOW TO RUN: Use `canopy.brain.fewshot.learn_class()` and `unlearn_class()`; run `python -m canopy.evaluation.stage --config <config>` for E8.
+OUTPUTS: Learned registry and prototype arrays, plus E8 metrics in `eval.json`.
+CHOICES: User-confirmed prototypes weight source observations equally. E8 prototypes weight split groups equally, remain in memory, and never update the registry. Queries use frozen base verdicts for the baseline. Previously known, noise and ambiguous verdicts are preserved.
+RESULTS: Synthetic E8 query counts for k = 1, 3 and 5 were 60/52/44 audio units and 30/26/22 image units over 15/13/11 groups per modality. The upload test verifies an unfamiliar verdict becomes known after learning and returns to unfamiliar after deactivation, with reference files unchanged during upload.
+TESTS: Focused few-shot, upload and evaluation tests reported `9 passed`. `.venv-core/bin/python -m pytest -q --ignore tests/vision` reported `201 passed in 32.60s`. Smoke `--available` ended with `artifacts match the contract`. Both smoke and the fresh fit → predict → decide → fuse → cluster → evaluate fixture passed their contract checks.
+NOT TESTED: Real Nilgiris performance, approved deployment on main, or linked fusion. The fixture only has one holdout-test species, so its other-unknown rejection is unavailable.
+REVIEW FIRST: Group exclusion in `episode_indices` and the learned-class upload gate.
+DOCS UPDATED: Brain and evaluation READMEs.
+CONTRACT: Fixture and smoke artifacts passed validation.
+DEPENDENCIES ADDED: None.
+TIME SPENT: Not tracked.

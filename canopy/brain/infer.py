@@ -4,6 +4,7 @@ from canopy.common import Config, read_json, stage_run, write_table
 
 from .decide import decision_rows
 from .fit import model_paths
+from .fewshot import apply_learned_classes
 from .fusion_rows import single_rows
 from .predict import score_space
 from .spaces import discover
@@ -25,6 +26,7 @@ def decide_upload(reference: Config, upload: Config) -> None:
             predictions.extend(score_space(reference, fitted, query, exclude_train_group=False))
     with stage_run(upload, "decide") as log:
         rows = decision_rows(upload, predictions, thresholds, warn=log.warn)
+        apply_learned_classes(reference, upload, rows, thresholds)
         write_table(upload, "predictions", predictions)
         write_table(upload, "decisions", rows)
         write_table(upload, "fused", single_rows(rows, thresholds.get("primary_spaces", {})))

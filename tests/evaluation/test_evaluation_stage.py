@@ -71,7 +71,7 @@ def test_dataset_report_is_deterministic_with_baselines_counts_and_intervals(tmp
         assert report["baseline"]["metrics"] and report["interval"]["n_resamples"] == 1000, key
         assert report["baseline"]["interval"]["n_resamples"] == 1000
         assert report["status"] == "available"
-        if not key.startswith("E7_"):
+        if not key.startswith(("E7_", "E8_")):
             strata = report["by_space"]
             assert set(strata) == {f"{kind}/{space}" for kind, space in primary.items()}
             assert all(row["n"] >= row["n_groups"] > 1 and row["baseline"]["metrics"]
@@ -80,6 +80,9 @@ def test_dataset_report_is_deterministic_with_baselines_counts_and_intervals(tmp
     assert not results["E3_four_category"]["degraded_inputs_included"]
     assert "Degraded" in results["E3_four_category"]["notes"]
     assert results["E9_prioritisation"]["additional_baselines"][0]["name"] == "random"
+    fewshot = results["E8_fewshot"]
+    assert fewshot["baseline"]["name"] == "no_new_class"
+    assert all(set(space["by_k"]) == {"1", "3", "5"} for space in fewshot["by_space"].values())
     stage.run(cfg)
     assert path.read_bytes() == first
     assert check_dataset(cfg.artifacts) == []
