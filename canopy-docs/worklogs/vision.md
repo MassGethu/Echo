@@ -345,3 +345,103 @@ SKIPPED [1] tests/test_contract.py:20: got empty parameter set for (folder)
 ```
 
 The public Release transfer was running while these code fixes were verified. Real Caltech benchmarks and validation measurements follow separately.
+
+## VIS-03b, 20 Dec 2026
+
+**TASK** Preserve animal boxes and review detection thresholds.
+
+**BRANCH** `vision/animal-boxes`, based on `origin/main` at `cd9dea9`. [PR #22](https://github.com/MassGethu/Echo/pull/22)
+
+**WHAT CHANGED** `canopy/vision/stage.py` gives animals priority at IoU greater than 0.7 and retains stronger boxes within a category. It raises the detection revision to 3. `tests/vision/test_stage.py` covers both input orders for person and vehicle conflicts, same-category strength, a separate person, and the exact IoU boundary.
+
+**CHOICES** The manager's Nilgiris review showed that ordering by confidence alone could suppress the only animal prediction. Process animal boxes first, then restore descending confidence order for output rows. Person and vehicle overlaps keep the prior confidence priority.
+
+**VALIDATION METHOD** Nilgiris images were unavailable locally. Used all 176 readable Caltech validation photos, including 128 wildlife-labeled and 48 empty-labeled frames. Ran the CPU detector once at 0.2 with the cached Apache weights. For each threshold, filtered that same set of raw detections and then applied each suppression policy independently. A sweep of already suppressed results would miss cases where removing a weak animal box lets a stronger non-animal box survive. Validation script and raw log are `/private/tmp/canopy-vis03b/review.py` and `/private/tmp/canopy-vis03b/review.log`. This comparison did not use test or holdout_test.
+
+| Threshold | Photos with animal boxes, prior → new / 176 | Wildlife photos with animal boxes, prior → new / 128 | Empty photos with animal boxes, prior → new / 48 | New boxes | New boxes/photo | New max boxes/photo |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.2 | 174 → 175 | 128 → 128 | 46 → 47 | 605 | 3.438 | 25 |
+| 0.3 | 172 → 172 | 127 → 127 | 45 → 45 | 290 | 1.648 | 14 |
+| 0.4 | 162 → 162 | 124 → 124 | 38 → 38 | 199 | 1.131 | 12 |
+| 0.5 | 147 → 147 | 120 → 120 | 27 → 27 | 160 | 0.909 | 7 |
+
+Total box counts were identical for the two suppression policies at each threshold. The one additional Caltech animal-box photo at 0.2 was labeled empty, so this comparison does not reproduce the manager's Nilgiris wildlife recovery case. The manager's 200-of-3,153 result is not a local measurement.
+
+**VISUAL REVIEW** I inspected the seeded random sample of 40 boxes at each level, including all detector categories in the sampling pool. A box was supported when the predicted object type and its location were visually clear. Partial or ambiguous targets were marked uncertain, and obvious background or wrong locations were marked unsupported. The audit measured box quality. Contact sheets, sample IDs, and judgments are in `artifacts/proxy_image_v1/vision_review_vis03b/`.
+
+| Threshold | Reviewed | Supported | Uncertain | Unsupported |
+|---:|---:|---:|---:|---:|
+| 0.2 | 40 | 7 | 9 | 24 |
+| 0.3 | 40 | 11 | 8 | 21 |
+| 0.4 | 40 | 21 | 9 | 10 |
+| 0.5 | 40 | 23 | 6 | 11 |
+
+**RECOMMENDATION** Try 0.4 and a cap of five boxes per photo after suppression, with animals first and confidence descending within the two priority groups. Relative to 0.3, 0.4 removed 91 of 290 boxes and 7 of 45 empty-frame animal triggers, while losing animal-box coverage on three additional wildlife-labeled frames. On this validation set, the cap removed 7 of 199 remaining boxes and preserved all 124 wildlife frames that already had an animal box. Impact on individual animals in crowded photos is untested. The configuration threshold remains unchanged.
+
+**TESTS** `.venv-vision/bin/python -m pytest -q tests/vision tests/test_contract.py` returned `42 passed in 4.51s` before the real rerun. `git diff --check` passed.
+
+**SINGLE-IMAGE OFFLINE BENCHMARK** Apple M4, one local Caltech pilot image, four CPU threads, a warm-up and three timed repetitions per device. Commands were `.venv-vision/bin/python -m canopy.vision.benchmark --config configs/proxy_image.yaml --image data/raw/proxy_image/benchmark.jpg --threads 4 --device cpu --offline` and the same command with `--device mps`.
+
+| Model | CPU median s/image | MPS median s/image |
+|---|---:|---:|
+| MDV6-apa-rtdetr-c | 0.1618 | 0.0635 |
+| BioCLIP 2 | 0.2088 | 0.0998 |
+| DINOv2-small | 0.0574 | 0.0429 |
+
+```text
+MDV6-apa-rtdetr-c median=0.1618 s/image samples=[0.1618, 0.1627, 0.1608] load=14.81s license=Apache-2.0 detections=1
+bioclip2 median=0.2088 s/image samples=[0.2217, 0.207, 0.2088] load=3.71s license=MIT embedding_shape=(1, 768)
+dinov2_small median=0.0574 s/image samples=[0.0556, 0.0574, 0.0584] load=0.07s license=Apache-2.0 embedding_shape=(1, 384)
+MDV6-apa-rtdetr-c median=0.0635 s/image samples=[0.0738, 0.0594, 0.0635] load=3.30s license=Apache-2.0 detections=1
+bioclip2 median=0.0998 s/image samples=[0.1013, 0.0992, 0.0998] load=2.56s license=MIT embedding_shape=(1, 768)
+dinov2_small median=0.0429 s/image samples=[0.0438, 0.0424, 0.0429] load=0.13s license=Apache-2.0 embedding_shape=(1, 384)
+```
+
+**HOW TO RUN** From the repository root, use the offline Release caches. `/private/tmp/canopy-vis03b/proxy-mps.yaml` copies `configs/proxy_image.yaml` with only `device` set to `mps`.
+
+```sh
+export TORCH_HOME="$PWD/models_cache/torch" HF_HOME="$PWD/models_cache/huggingface" HF_HUB_OFFLINE=1
+.venv-vision/bin/python -m canopy.vision.stage --config /private/tmp/canopy-vis03b/proxy-mps.yaml --offline --force --batch-size 8
+.venv-vision/bin/python -m canopy.common proxy_image_v1
+PYTHONPATH="$PWD" .venv-vision/bin/python /private/tmp/canopy-vis03b/review.py
+PYTHONPATH="$PWD" .venv-vision/bin/python /private/tmp/canopy-vis03b/verify-output.py
+PYTHONPATH="$PWD" .venv-vision/bin/python -u /private/tmp/canopy-vis03b/crop_benchmark.py
+.venv-vision/bin/python -m pytest -q tests/vision tests/test_contract.py
+```
+
+**OUTPUTS AND CONTRACT** The full offline MPS run rebuilt detections and embeddings for all 1,200 Caltech photos at the configured threshold of 0.2. The real artifacts pass the shared validator. The detection and encoder timings below are stage wall times, including model loading and output writes.
+
+```text
+[vision] in=1200 out=3545 warnings=0 73.64s
+  warning: Known training labels without species mapping: deer, rabbit, skunk, squirrel
+[vision_embeddings] in=3545 out=3545 warnings=1 333.063s
+artifacts/proxy_image_v1: contract OK
+dataset=proxy_image_v1 photos=1200 rows=3545 crops=3545 no_detection_rows=0
+bioclip: shape=(3545, 768) missing_crop_references=0
+dinov2: shape=(3545, 384) missing_crop_references=0
+```
+
+`artifacts/proxy_image_v1/image_dets.parquet` contains all 3,545 crop references and score fields. Both arrays and their JSON sidecars are in `artifacts/proxy_image_v1/embeddings/`. The review images and JSON stay in the ignored artifacts directory.
+
+**CROP BENCHMARK** Both image encoders ran sequentially on the same 40 randomly sampled Caltech validation crops on Apple M4. Each device warmed up once, then ran three timed passes with batch size 8 and four CPU threads. Times include loading and square-padding the crops and both image forwards. Text encoding and score writes are outside this timing.
+
+```text
+device=cpu dataset=proxy_image_v1 split=val n=40 batch=8 seconds_per_crop=0.1725 samples=[0.1725, 0.1725, 0.1718]
+device=mps dataset=proxy_image_v1 split=val n=40 batch=8 seconds_per_crop=0.0829 samples=[0.0834, 0.0829, 0.0829]
+```
+
+**FINAL TESTS** `.venv-vision/bin/python -m pytest -q tests/vision tests/test_contract.py` returned `42 passed in 4.08s` after regenerating the real artifacts. The acceptance checks passed on their first attempts.
+
+**NOT TESTED** Nilgiris suppression recovery and species accuracy remain for the manager's rerun. Caltech has image-level labels, so the cap analysis did not measure how many individual animals were preserved in crowded frames.
+
+**REVIEW FIRST** `_keep_boxes` in `canopy/vision/stage.py` and the visual judgment records under `artifacts/proxy_image_v1/vision_review_vis03b/`.
+
+**DOCS UPDATED** Vision README and this worklog.
+
+**DEPENDENCIES ADDED** None.
+
+**KNOWN ISSUES / RISKS** Four Caltech training names were skipped for species scoring because they lack explicit species mappings. The offline tools also emitted dependency deprecation warnings for PytorchWildlife and `pkg_resources`.
+
+**STATUS** Done on the Vision branch. The suppression fix was pushed first as `b02c9ed`. The PR is open for manager review.
+
+**TIME SPENT** Approximately 10 minutes.

@@ -27,11 +27,13 @@ Use the verified team release handoff to populate both caches. The benchmark and
 .venv-vision/bin/python -m pytest tests/test_contract.py tests/vision
 ```
 
-Use `--device mps` for the benchmark on supported Apple hardware. The normal Vision stage runs detection and embeddings together. It keeps the strongest box when overlap exceeds 0.7 IoU, across categories. The DINOv2 processor resizes the entire padded square. Use `--batch-size` to control memory and `--force` to rebuild. Pipeline `--limit` keeps trials separate. The embedding cache reuses unchanged crop vectors and refreshes scores when reference labels change.
+Use `--device mps` for the benchmark on supported Apple hardware. The normal Vision stage runs detection and embeddings together. When boxes overlap by more than 0.7 IoU, animal boxes take precedence over person and vehicle boxes. Within a category, the stronger box survives. The DINOv2 processor resizes the entire padded square. Use `--batch-size` to control memory and `--force` to rebuild. Pipeline `--limit` keeps trials separate. The embedding cache reuses unchanged crop vectors and refreshes scores when reference labels change.
 
 The persistent upload worker passes its reference dataset and shares the loaded encoders across uploads. A dataset without splits can still embed crops and leaves species and taxonomy scores empty unless a split-bearing reference is supplied.
 
 Vision uses `root`, `device`, `seed`, `taxonomy`, and the `vision` model, threshold, padding and `top_k` settings. It scores known training species and their mapped genus, family and order only. Scores are supporting evidence. Embeddings are computed across splits.
+
+The VIS-03b worklog records the Caltech validation-only threshold and cap comparison. The configuration still supplies the confidence threshold.
 
 ## Caltech sample
 
