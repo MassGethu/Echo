@@ -37,7 +37,8 @@ class Detection:
 
 _Detect = Callable[[list[Image.Image]], list[list[Detection]]]
 _MAX_BOX_IOU = 0.7
-_DETECTION_REVISION = 3
+_MAX_BOXES_PER_PHOTO = 3
+_DETECTION_REVISION = 4
 
 
 def _load_detector(cfg: Config, offline: bool) -> _Detect:
@@ -129,7 +130,7 @@ def _keep_boxes(detections: list[Detection], width: int, height: int
         box = _box(detection, width, height)
         if not any(_iou(box, previous) > _MAX_BOX_IOU for _, previous in kept):
             kept.append((detection, box))
-    return sorted(kept, key=lambda item: -item[0].confidence)
+    return kept[:_MAX_BOXES_PER_PHOTO]
 
 
 def _rows(obs_id: str, image: Image.Image, detections: list[Detection],
