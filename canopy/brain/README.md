@@ -64,3 +64,16 @@ alternatives by name. Both scored spaces remain in the decision table.
 Batch fusion can adjust the selected known verdict's confidence
 by a bounded ecological prior. Without a matching ecological row, the
 decision records `no_data` and fusion remains `single`.
+
+Run `python -m canopy.brain.cluster --config <config>` after decisions.
+It clusters primary unfamiliar verdicts per embedding space with HDBSCAN
+and publishes `clusters.parquet` and ranked `cases.json`. It reads no
+observation labels or split assignments. Case recurrence and source
+entropy count each observation once. Promotion uses `cluster.min_cluster_size`
+independent observations and a coherence cutoff of `1 - d_known / 2` from
+the fitted gate. Cases with one attributed source are flagged. Weights come
+from `priority_weights`. The JSON records raw terms and signed contributions,
+including nulls for missing evidence. Priority ranks cases for review.
+The legacy `umap_x` and `umap_y` display fields currently contain deterministic
+PCA coordinates. HDBSCAN membership is separate from bootstrap stability,
+which remains null.

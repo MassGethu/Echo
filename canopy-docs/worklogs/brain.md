@@ -160,3 +160,22 @@ Branch `brain/decide`. Merged `origin/main` and applied the new BRN-03 edge-case
 - In a fresh temporary workspace, ran `python -m tests.fixtures.make_artifacts`, then `python -m canopy.brain.<stage> --config artifacts/fixture/fixture.yaml` for fit, predict, decide, and fuse. The fixture fitted three spaces and emitted 464 predictions, 484 decisions, and 252 fused observations. It selected `audio=perch` and `image=dinov2`. Synthetic fixture counts and false acceptance: BioCLIP used 16 val and 20 holdout_val rows and had false acceptance 0.15; DINOv2 used 16 and 20 with 0.10; Perch used 32 and 40 with 0.125. All met the 0.20 cap.
 - `python -m canopy.common fixture` returned `thresholds.json[primary_spaces]: missing keys ['d_known', 'd_unknown', 'margin_min', 'noise_hi', 'noise_lo', 'p_min', 'quality_min']`. The shared validator's top-level metadata allowlist predates `primary_spaces`. Brain table checks and both upload fixture contract checks passed. Updating `canopy/common/validate.py` is outside this PR's edit scope.
 - Updated the Brain README. Did not expand the optional search grid or rerun real-photo evaluation. The new regression tests cover disagreeing photo spaces in both batch and upload, null audio noise in scalar and vectorised gates, and positive distance-based unfamiliar support.
+
+## BRN-04 / clusters and investigation priority
+
+TASK: BRN-04
+BRANCH: `brain/cluster`
+STATUS: done
+WHAT CHANGED: Shared primary-space selection with fusion. Added label-free HDBSCAN, recording-level recurrence, source checks, and decomposed case ranking.
+HOW TO RUN: `.venv-core/bin/python -m canopy.brain.cluster --config <config>`.
+OUTPUTS: `clusters.parquet` and `cases.json`. Smoke produced zero rows and zero cases because model environments were absent. The synthetic cluster test exercised both pattern and likely artefact outputs.
+CHOICES: Separate HDBSCAN fits per space. Count independent observations for recurrence and coherence. Derive the coherence cutoff from the fitted known-distance gate. Use PCA for display coordinates in the legacy UMAP columns. Keep unavailable evidence and stability null.
+RESULTS: The fixture confirms that primary KNOWN suppresses secondary UNFAMILIAR and missing primary rows use the alphabetical fallback. Repeated audio windows each count once per observation.
+TESTS: `.venv-core/bin/python -m pytest -q -p no:cacheprovider tests/brain/test_cluster_stage.py tests/brain/test_cluster_support.py tests/test_contract.py` reported 37 passed. The core run with `--ignore tests/vision` reported `188 passed, 2 warnings in 31.92s`. Smoke `--available` ended with `artifacts match the contract`; `.venv-core/bin/python -m canopy.common smoke` reported `artifacts/smoke: contract OK`.
+NOT TESTED: Real Nilgiris embeddings and case quality.
+REVIEW FIRST: `canopy/brain/cluster.py` input projections and case promotion.
+DOCS UPDATED: Brain README.
+CONTRACT: Synthetic and smoke artifact validation passed.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: The projection is PCA. Source attribution is limited to session and site metadata.
+TIME SPENT: Not tracked.
