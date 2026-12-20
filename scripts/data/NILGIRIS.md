@@ -181,3 +181,42 @@ Contract check passes. The generated split CSV is committed.
 | holdout_val | 600 | 40 | 0 |
 | holdout_test | 536 | 40 | 0 |
 | excluded | 114 | 13 | 0 |
+
+## Audio-v2 import, separate branch
+
+Aryan published [data-nilgiris-audio-v2](https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v2)
+on 20 Dec 2026. The bounded, resumable archive download was 1,189,779,786 bytes.
+Its published SHA-256 is
+`70dd3ce98887904c6c84e4e36424bb962cc4480039d34ce4e56c82610d3f2cc9`, verified
+before import. SHA-1 `ce3bbefdcdf546319c5ea2d225ebc8ba27abd3b1` was computed locally
+from those verified bytes and also pinned; it was not supplied as a publisher claim.
+The existing 2 GiB extraction cap and path/link/CRC checks were retained.
+
+```sh
+.venv-core/bin/python -m scripts.data.import_audio_handoff
+.venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble
+.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile --force
+.venv-core/bin/python -m canopy.common nilgiris_v1
+.venv-core/bin/python -m pytest -q --ignore tests/vision
+```
+
+All 695 FLACs across 27 species fully decoded; all release rows joined the existing
+60-species reference, preserving raw date/time, recordist, licence and source URL.
+`audio_media_directory` supports the archive's table-relative `audio/species/file`
+paths while retaining v1's default `audio` subdirectory. The source CSV is unchanged.
+No original-WAV/FLAC sample equivalence comparison or model inference was run.
+Existing photos/noise and the approved sheet were reused locally in an isolated
+worktree; PR 12 and PR 14's audio-v1 inventories were not replaced.
+
+Ingest/profile completed with 5,023 rows (3,208 photos, 695 wildlife recordings,
+1,120 noise clips) and zero warnings. The contract check passes for these existing
+artifacts; **no v2 split exists**. The full core suite passed 217 tests, with two
+synthetic corrupt-audio warnings. Audit has errors=[] and only accepted photo
+shortages cause exit 1; human approval remains valid and the sheet was not redrawn.
+
+Metadata preflight found six recordist/day groups containing species from both
+unchanged heldout lists, covering 40 recordings. The summary CSV is
+`configs/reference/nilgiris_audio_v2_group_conflicts.csv`; it is a diagnostic, not
+an exclusion list. All 695 clips remain. Automatic search was never started, and
+no grouping, holdout lists or split code was changed. The inherited v1 split CSV
+is not regenerated or valid for v2. A manager decision is needed before splitting.

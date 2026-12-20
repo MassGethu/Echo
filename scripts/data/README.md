@@ -58,7 +58,7 @@ learn the source. No same-event linkage is asserted.
 Aryan’s released handoff is available: run `python -m scripts.data.import_audio_handoff`
 after the release download, then assemble with `--size 60 --assemble`. The importer
 verifies fingerprints, safely resumes extraction and decodes all 215 WAV recordings.
-Audio globs follow actual suffixes. The current set has 3,208 photos, 215 wildlife
+Audio globs follow actual suffixes. The completed audio-v1 set has 3,208 photos, 215 wildlife
 recordings and 1,120 ESC-50 noise clips. The PR 12 correction rejects declared
 non-organism evidence, preserves it in the manifest, rechecks cached GBIF responses,
 and applies the reviewed ID exclusions. Every remaining mammal/three requested
@@ -88,3 +88,13 @@ cannot put opposite holdout sets in the same observer/day group. Dropping the
 approved conflicting refill left 3,208 photos; no replacement was available under
 the unchanged rules. Ingest/profile/split rebuilt 4,543 rows, disjoint holdouts,
 zero split warnings; contract passes. Audit has no errors, with accepted shortages.
+
+Audio-v2 is imported separately on `data/nilgiris-audio-v2`: 695 FLAC recordings,
+27 species, with all release rows retained. `audio_media_directory` selects the
+source directory relative to recordings.csv (`audio` by default for v1, empty
+for v2's table-relative paths). Ingest/profile produce 5,023 rows without warnings.
+The fixed holdout lists are unchanged. Six audio recordist/day groups (40 clips)
+span both sets; they are summarized in
+`configs/reference/nilgiris_audio_v2_group_conflicts.csv`. No v2 split was attempted,
+no recordings were excluded and no new split CSV is claimed. The committed v1
+split is not valid for v2. A manager decision on these groups is needed first.

@@ -484,7 +484,7 @@ def assemble(settings: dict, taxa: list[dict]) -> None:
             for row in csv.DictReader(stream):
                 if row['species'] not in names:
                     continue
-                origin = path.parent/'audio'/row['filename']
+                origin = path.parent/settings.get('audio_media_directory', 'audio')/row['filename']
                 if not origin.is_file() or not row.get('license') or not row.get('recording_id'):
                     print(f'Skipped missing/unlicensed recording: {origin}', flush=True)
                     continue

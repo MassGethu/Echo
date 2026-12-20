@@ -56,30 +56,31 @@ def test_first_handoff_has_sourced_taxonomy_and_no_invented_audio_counts() -> No
         assert row['recording_count'] == '' or int(row['recording_count']) >= 0
 
 
-def test_audio_handoff_joins_sourced_alias_without_fabricating_metadata(tmp_path) -> None:
+@pytest.mark.parametrize('media_dir,source_filename', [('audio','XC1.wav'), ('','audio/Fixture/XC1.wav')])
+def test_audio_handoff_joins_sourced_alias_without_fabricating_metadata(tmp_path,media_dir,source_filename) -> None:
     """Synthetic fixture checks the absent teammate-input boundary, not species accuracy."""
     import csv
     import json
     import wave
     settings=yaml.safe_load(open('scripts/data/nilgiris_sources.yaml'))
     recordings=tmp_path/'xc'
-    (recordings/'audio').mkdir(parents=True)
-    audio=recordings/'audio'/'XC1.wav'
+    audio=recordings/media_dir/source_filename
+    audio.parent.mkdir(parents=True)
     with wave.open(str(audio),'wb') as stream:
         stream.setparams((1,2,8000,0,'NONE','not compressed'))
         stream.writeframes(b'\0\0'*8)
     table=recordings/'recordings.csv'
-    row={'filename':'XC1.wav','species':'Fixture source name','recording_id':'1',
+    row={'filename':source_filename,'species':'Fixture source name','recording_id':'1',
          'recordist':'Fixture recordist','timestamp':'','license':'https://creativecommons.org/licenses/by/4.0/',
          'source_url':'https://example.invalid/recording/1'}
     with table.open('w',newline='') as stream:
         writer=csv.DictWriter(stream,fieldnames=list(row));writer.writeheader();writer.writerow(row)
     noise_manifest=tmp_path/'noise.json'
-    noise_manifest.write_text(json.dumps({'files':[{'file':'xc/audio/XC1.wav','label':'rain','fixture':None,
+    noise_manifest.write_text(json.dumps({'files':[{'file':str(audio.relative_to(tmp_path)),'label':'rain','fixture':None,
         'session_id':'fixture-noise','sha1':digest(audio),'license':row['license'],
         'author':'Fixture recordist','source_url':row['source_url']}]}))
     settings.update(root=str(tmp_path/'dataset'),reference=str(tmp_path/'reference.csv'),
-                    config=str(tmp_path/'nilgiris.yaml'),audio_tables=[str(table)],
+                    config=str(tmp_path/'nilgiris.yaml'),audio_tables=[str(table)],audio_media_directory=media_dir,
                     noise_smoke_manifest=str(noise_manifest),noise_smoke_root=str(tmp_path))
     taxa=[{'scientific_name':'Fixture canonical name','source_names':'["Fixture source name"]',
            'recording_count':None}]
@@ -254,3 +255,34 @@ def test_split_rejections_are_separate_from_visible_animal_exclusions(tmp_path):
             'media':[{'type':'StillImage','identifier':'https://example.invalid/animal.jpg',
                       'license':'https://creativecommons.org/licenses/by/4.0/'}]}
     assert photo_candidate(record,settings) is None
+
+
+@pytest.mark.parametrize('directory,filename,format_name', [
+    ('audio','XC1.wav','WAV'), ('','audio/Fixture species/XC1.flac','FLAC'),
+])
+def test_import_audio_handoff_supports_configured_table_relative_media(tmp_path,directory,filename,format_name):
+    import csv,hashlib,io
+    from pathlib import PurePosixPath
+    from zipfile import ZipFile
+    import numpy as np
+    import soundfile as sf
+    from scripts.data.import_audio_handoff import import_handoff
+    stream=io.BytesIO()
+    sf.write(stream,np.zeros(32),8000,format=format_name,subtype='PCM_16')
+    row={'filename':filename,'species':'Fixture species','recording_id':'1','recordist':'Fixture recordist',
+         'license':'https://creativecommons.org/licenses/by-sa/4.0/','source_url':'https://example.invalid/1',
+         'timestamp':'2026-01-01','lat':'','lon':''}
+    table=io.StringIO();writer=csv.DictWriter(table,fieldnames=list(row));writer.writeheader();writer.writerow(row)
+    archive=tmp_path/'fixture.zip'
+    with ZipFile(archive,'w') as z:
+        z.writestr('recordings.csv',table.getvalue());z.writestr(str(PurePosixPath(directory)/filename),stream.getvalue())
+    raw=archive.read_bytes()
+    settings={'audio_media_directory':directory,'audio_release':{'archive':str(archive),'extract_root':str(tmp_path/'extracted'),
+              'size_bytes':len(raw),'max_extract_bytes':100000,'url':'https://example.invalid/release',
+              'sha1':hashlib.sha1(raw).hexdigest(),'sha256':hashlib.sha256(raw).hexdigest()}}
+    sources=tmp_path/'sources.yaml';sources.write_text(yaml.safe_dump(settings))
+    receipt=import_handoff(sources)
+    assert receipt['recordings']==1
+    assert receipt['decoded_formats']=={format_name:1}
+    assert list(csv.DictReader(open(receipt['audio_tables'][0])))==[row]
+    assert yaml.safe_load(sources.read_text())['audio_media_directory']==directory
