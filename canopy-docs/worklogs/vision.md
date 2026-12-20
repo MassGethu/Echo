@@ -260,3 +260,88 @@ artifacts/proxy_image_vis02_review: contract OK
 ```
 
 The model handoff, offline benchmark, VIS-02 real-image inference, 20-image visual review, and validation detection counts are pending.
+
+## VIS-03 Part A, 20 Dec 2026 04:10 IST
+
+**TASK** VIS-03 / BioCLIP 2 and DINOv2
+
+**BRANCH** `vision/embeddings` from `origin/main` at `ba8ad04`
+
+**STATUS** Part A verified with fixtures. Part B awaits explicit Release confirmation.
+
+**WHAT CHANGED**
+
+- `canopy/vision/embeddings.py` square-pads full crops, batches local image and text inference, and writes raw BioCLIP and DINOv2 embeddings, sidecars and score fields.
+- `canopy/vision/stage.py` invokes embeddings after detection when splits exist and supports `--detections-only` for the handoff's separate detector check.
+- `configs/proxy_image.yaml` and `scripts/caltech_taxonomy.py` configure and generate Caltech's local species-level mapping.
+- `tests/vision/test_embeddings.py` checks the contract, raw vectors and sidecars, crop padding, score isolation, corrupt crops, and cache reuse and refresh.
+
+**HOW TO RUN**
+
+```sh
+curl -fL https://lila.science/public/lila-taxonomy-mapping_release.csv -o /private/tmp/canopy-lila-taxonomy.csv
+.venv-vision/bin/python -m scripts.caltech_taxonomy --source /private/tmp/canopy-lila-taxonomy.csv --output data/raw/proxy_image/taxonomy.csv
+.venv-vision/bin/python -m canopy.vision.embeddings --config configs/proxy_image.yaml
+.venv-vision/bin/python -m canopy.common proxy_image_v1
+```
+
+Run ingest and split against the prepared taxonomy before the real stage.
+
+**OUTPUTS AND RESULTS** The fixtures produced two raw float32 matrices with 5 referenced rows each. Recovering one corrupt fixture crop added a sixth row while reusing the five prior vectors. No real-image embeddings were produced. The local Caltech mapping has 11 source species entries. Of the 12 nonempty labels in the local Caltech manifest, eight mapped at species level, covering 640 images before split. Deer, rabbit, skunk and squirrel had broader mappings and did not become species prompts.
+
+**CHOICES** Text is restricted to explicitly mapped image species from the known training roster. Genus, family and order candidates come from those same species. Unmapped observations remain unmapped. Non-animal crops can have embeddings and carry no species scores. Stored vectors are raw. Cosine normalization is applied in memory for zero-shot scoring. Cache-only loading uses the local snapshot revisions for model provenance. [LILA taxonomy mapping](https://lila.science/taxonomy-mapping-for-camera-trap-data-sets/)
+
+**TESTS**
+
+```text
+$ .venv-vision/bin/python -m pytest -q -rs --basetemp /private/tmp/canopy-vis03-tests.RlnP5b tests/test_contract.py tests/vision
+s..................................                                      [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_contract.py:20: got empty parameter set for (folder)
+34 passed, 1 skipped in 2.31s
+
+$ .venv-vision/bin/python -m canopy.common vis03_fixture --artifacts-root /private/tmp/canopy-vis03-tests.RlnP5b/test_embeddings_and_known_taxo0/artifacts
+/private/tmp/canopy-vis03-tests.RlnP5b/test_embeddings_and_known_taxo0/artifacts/vis03_fixture: contract OK
+```
+
+The first validator invocation used a misspelled temporary directory and reported no artifacts. The corrected command above validated the fixture. `git diff --check` passed.
+
+**NOT TESTED** Release download and checksum, real CPU/MPS benchmark, real-image detection and review, and real embeddings and scores.
+
+**REVIEW FIRST** `canopy/vision/embeddings.py`, especially reference construction, batch row alignment and cache reuse.
+
+**DOCS UPDATED** Vision README and this worklog.
+
+**CONTRACT** Fixture artifacts pass the shared validator. No schema changes.
+
+**DEPENDENCIES ADDED** None.
+
+**KNOWN ISSUES / RISKS** Real model availability and timing are pending. Caltech's ambiguous labels lack species-level mappings.
+
+**TIME SPENT** Approximately 6 minutes through fixture verification.
+
+### Part B release handoff, 20 Dec 2026 04:16 IST
+
+**STATUS** blocked at the GitHub Release download. This Mac had 278 GiB available.
+
+```text
+$ gh release download vision-weights-v1 --repo MassGethu/Echo --dir models_cache/handoff
+To get started with GitHub CLI, please run:  gh auth login
+Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.
+```
+
+The command exited 4. Stopped at the download failure as requested. Neither checksum ran, and no weights were unpacked. The CPU and MPS benchmark, real detections, 20-image visual review, validation counts, and real embeddings remain pending. The requested PR also requires an authenticated GitHub session.
+
+### VIS-03 upload and crop review fixes, 20 Dec 2026 17:59 IST
+
+Merged `origin/main` at `148990a`. The optional reference supplies known training species to uploads, while a config with no split artifact or reference still produces embeddings and empty scores. The persistent Vision worker warms and reuses the encoders. Added class-independent suppression above 0.7 IoU and resized the whole padded square for DINOv2. These changes invalidate the previous detection and embedding cache revisions. Updated the module README. No dependencies were added.
+
+```text
+$ .venv-vision/bin/python -m pytest -q -rs tests/test_contract.py tests/vision
+s.....................................                                   [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_contract.py:20: got empty parameter set for (folder)
+37 passed, 1 skipped in 5.33s
+```
+
+The public Release transfer was running while these code fixes were verified. Real Caltech benchmarks and validation measurements follow separately.

@@ -2,7 +2,7 @@
 
 Updated by the manager at every checkpoint. Agents may append only inside their own role section.
 
-**Contract version:** 1.5 (20 Dec 03:20: an upload is a dataset of one file, judged by `decide_upload`, see CONTRACT §8; 1.4, 20 Dec 00:15: stage module names fixed, trial runs kept apart, see CONTRACT §3; 1.3, 19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
+**Contract version:** 1.6 (20 Dec 07:50: `thresholds.json` names the primary space per unit type, see CONTRACT §7.6; 1.5, 20 Dec 03:20: an upload is a dataset of one file, judged by `decide_upload`, see CONTRACT §8; 1.4, 20 Dec 00:15: stage module names fixed, trial runs kept apart, see CONTRACT §3; 1.3, 19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
 **Phase:** A, Foundation. Gate: Sun 20 Dec 13:00
 **Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
 **Current tag on main:** none
@@ -29,7 +29,7 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 ## Integrator
 - Done: INT-02 ingest and profile; INT-03 pipeline (full smoke run waits for split and model stages); design board (D-032)
 - Done: INT-04 up to the decision. Photos and recordings can be uploaded, the real models run, and the page shows what they found. The smoke pipeline ran with both real models up to `predict`
-- Waiting: the verdict itself needs `decide_upload` (BRN-03, CONTRACT §8). Until then uploads say "No decision yet"
+- Waiting: `decide_upload` is merged. An upload gets a verdict once a dataset has fitted models; not yet tried with the real models
 - Current: INT-05 app. The other pages work on made-up sample decisions; not yet seen with real ones
 - To review: `data/ecology`. PR 12 (`data/nilgiris`) returned: photos without an animal, see `tasks/data.md`
 
@@ -40,7 +40,8 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 
 ## Audio
 - Done: AUD-01, AUD-02, AUD-03, AUD-03b (merged through PR 6) and GitHub Actions (PR 8). 215 regional recordings published and checked
-- Current: AUD-04 regional and field audio
+- Partial: AUD-04 (PR 13). The regional downloader is merged; 695 clips of 27 species are reported embedded but exist only on Aryan's computer
+- Current: publish those clips for Data, then the Kenya field sample (waits for `configs/soundscape.yaml`)
 - Next: AUD-05
 
 ## Vision
@@ -53,8 +54,9 @@ Updated by the manager at every checkpoint. Agents may append only inside their 
 - Done: BRN-01 split stage with all fixes (BRN-01c merged). Splits may now be used for training
 - Done: BRN-02 probes and predict (merged through PR 9), tested on fixtures only
 - Done: temperature floor (merged through PR 10)
-- Current: BRN-03 gates, thresholds, fuse stub and `decide_upload`. **Upload to verdict waits on this, gate Sun 23:00**
-- Next: BRN-04 clusters and cases, BRN-05 evaluation
+- Done: BRN-03 gates, thresholds, fusion and `decide_upload` (merged through PR 11), tested on fixtures
+- Current: BRN-04 clusters and cases
+- Next: BRN-05 evaluation
 
 ## Fog challenge (parked; paste verbatim if it arrives)
 

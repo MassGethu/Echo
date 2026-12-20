@@ -98,8 +98,11 @@ class Dataset:
         decisions = self.file("decisions.parquet")
         if decisions is None:
             return units.assign(category=None)
-        # A unit can be decided in more than one space; show the most confident.
-        best = decisions.sort_values("confidence", ascending=False, kind="stable").drop_duplicates("unit_id")
+        # A unit can be decided in more than one space; show the primary one, as fusion does (canopy.brain.fusion_rows).
+        primary = (self.home.file("models/thresholds.json") or {}).get("primary_spaces", {})
+        other = decisions["space"].ne(decisions["unit_type"].map(primary))
+        best = decisions.assign(_other=other).sort_values(["_other", "space"], kind="stable")
+        best = best.drop_duplicates("unit_id").drop(columns="_other")
         return units.merge(best.drop(columns=["obs_id", "unit_type"]), on="unit_id", how="left")
 
     def unit(self, unit_id: str) -> dict | None:

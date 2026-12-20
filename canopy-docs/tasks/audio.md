@@ -40,6 +40,8 @@ Review of PR 8: **merged.** It follows every rule above. The smoke step uses gen
 - Check whether focal recordings carry the recordist's voice or long silence; report how many windows are near-silent and what `quality` gives them.
 - ACCEPTANCE: both sets embedded; seconds per audio minute reported; a second run skips.
 
+Review of PR 13 (first half of AUD-04): **merged.** Resume, licence filter, duplicate check and attribution are right. The manager ran the tests, not the collection: the clips are not shared yet. Xeno-canto's data on GBIF also shows no Copsychus saularis recording in this box; iNaturalist has 78. Left to do: publish the clips for Data, the Kenya sample, and a human listen for recordists' voices.
+
 ## AUD-05 Noise-invariant SSL head (Phase B into C)
 - READ: CONTEXT §6, EVALUATION E6.
 - Positives: one clip mixed with two different real noise recordings. Use only `train` and `unlabelled` clips, with `train` noise. Cache re-embedded mixes and cap the count.

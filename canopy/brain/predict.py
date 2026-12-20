@@ -3,6 +3,7 @@
 import joblib
 import numpy as np
 import pyarrow.parquet as pq
+import pandas as pd
 from scipy.special import softmax, xlogy
 
 from canopy.common import Config, is_fresh, load_config, read_json, stage_parser, stage_run, table_path, write_table
@@ -16,27 +17,31 @@ from .spaces import Space, discover, normalise
 MAX_DISTANCE = 2.0
 
 
-def _predict_space(config: Config, space: Space) -> list[dict]:
-    paths = model_paths(config, space.name)
+def score_space(reference: Config, reference_space: Space, query_space: Space, *, exclude_train_group: bool) -> list[dict]:
+    """Score query vectors using fitted reference models and train neighbours."""
+    paths = model_paths(reference, reference_space.name)
     probe = joblib.load(paths["probe"])
     classes = read_json(paths["classes"])["classes"]
     temperature = read_json(paths["temperature"])["temperature"]
     prototypes = np.load(paths["prototypes"])
     indices = np.load(paths["index"])
-    assignments = known_assignments(config, "train")
-    train = _labelled(config, space, assignments).set_index("row").loc[indices]
-    refs = space.vectors(indices)
+    assignments = known_assignments(reference, "train")
+    train = _labelled(reference, reference_space, assignments).set_index("row").loc[indices]
+    refs = reference_space.vectors(indices)
     weights = recording_weights(train)
     labels = train.label.to_numpy()
     ref_groups = train.group_id.to_numpy()
     ref_ids = train.unit_id.to_numpy()
     # Any training observation sharing a known reference group requires the
     # same exclusion, even if the observation itself has a different role.
-    train_groups = pq.read_table(
-        table_path(config, "splits"), columns=["obs_id", "group_id"], filters=[("split", "=", "train")],
-    ).to_pandas().set_index("obs_id").group_id
-    units = space.units().sort_values("unit_id")
-    units["train_group"] = units.obs_id.map(train_groups)
+    units = query_space.units().sort_values("unit_id")
+    if exclude_train_group:
+        train_groups = pq.read_table(
+            table_path(reference, "splits"), columns=["obs_id", "group_id"], filters=[("split", "=", "train")],
+        ).to_pandas().set_index("obs_id").group_id
+        units["train_group"] = units.obs_id.map(train_groups)
+    else:
+        units["train_group"] = pd.NA
     output = []
     for group, rows in units.groupby("train_group", dropna=False, sort=False):
         independent = np.ones(len(refs), dtype=bool)
@@ -52,7 +57,7 @@ def _predict_space(config: Config, space: Space) -> list[dict]:
         candidates = np.flatnonzero(independent)
         for start in range(0, len(rows), 128):
             batch = rows.iloc[start:start + 128]
-            vectors = space.vectors(batch.row.to_numpy())
+            vectors = query_space.vectors(batch.row.to_numpy())
             probabilities = softmax(logits(probe, vectors) / temperature, axis=1)
             similarity = vectors @ refs[candidates].T
             order = np.argsort(-similarity, axis=1, kind="stable")[:, :3]
@@ -66,7 +71,7 @@ def _predict_space(config: Config, space: Space) -> list[dict]:
                 ranked = np.argsort(-probs, kind="stable")
                 output.append({
                     "unit_id": unit.unit_id, "obs_id": unit.obs_id,
-                    "unit_type": space.unit_type, "space": space.name,
+                    "unit_type": query_space.unit_type, "space": query_space.name,
                     "probe_top_labels": [classes[index] for index in ranked],
                     "probe_top_probs": probs[ranked].tolist(),
                     "margin": float(probs[ranked[0]] - probs[ranked[1]]),
@@ -96,7 +101,7 @@ def run(config: Config, force: bool = False) -> None:
         if usable and not force and is_fresh([table_path(config, "predictions")], inputs):
             return
         for space in usable:
-            output.extend(_predict_space(config, space))
+            output.extend(score_space(config, space, space, exclude_train_group=True))
         output.sort(key=lambda row: (row["space"], row["unit_id"]))
         write_table(config, "predictions", output)
         log.n_in = log.n_out = len(output)

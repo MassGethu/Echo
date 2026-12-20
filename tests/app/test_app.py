@@ -95,3 +95,20 @@ def test_evaluation_shows_only_what_the_file_says(client, repo):
     finally:
         path.unlink()
     assert "0.500" in page and page.count("0.000") == 2 and "not measured" in page and "Small sample" in page
+
+
+def test_a_unit_shows_the_verdict_of_the_primary_space(tmp_path):
+    from canopy.common import read_json, read_table, write_json, write_table
+    from explorer.store import Dataset
+    from tests.brain.test_decide import fitted_fixture
+
+    cfg = fitted_fixture(tmp_path)
+    row = read_table(cfg, "decisions").query("unit_type == 'image'").iloc[0].to_dict()
+    write_table(cfg, "decisions", [
+        {**row, "space": "bioclip", "category": "UNFAMILIAR", "species": [], "confidence": 0.05},
+        {**row, "space": "dinov2", "category": "KNOWN", "species": ["Panthera tigris"], "confidence": 0.99}])
+    path = cfg.artifacts / "models" / "thresholds.json"
+    fitted = read_json(path)
+    for primary, category in (("bioclip", "UNFAMILIAR"), ("dinov2", "KNOWN"), (None, "UNFAMILIAR")):
+        write_json(path, {**fitted, "primary_spaces": {"image": primary}})
+        assert Dataset(cfg).unit(row["unit_id"])["category"] == category
