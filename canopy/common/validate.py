@@ -228,7 +228,7 @@ def check_dataset(artifacts: str | Path) -> list[str]:
         payload = _load_json(path, errors)
         if isinstance(payload, dict):
             for space, values in payload.items():
-                if space not in {"fitted_on", "objective", "created_at"}:
+                if space not in {"fitted_on", "objective", "created_at", "primary_spaces"}:
                     errors += _missing_keys(values, THRESHOLD_KEYS, f"thresholds.json[{space}]")
     if (path := folder / "cases.json").is_file():
         payload = _load_json(path, errors)

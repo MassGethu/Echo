@@ -55,6 +55,10 @@ Second review of PR 10: **merged.** Checked against a grid search on 200 random 
   - If `holdout_val` or `val` is too small to fit, stop with a clear message. Do not invent a threshold.
 - ALSO: `canopy/brain/infer.py` with `decide_upload(reference, upload)`, exactly as in CONTRACT §8. The upload page calls it, so this is what turns an upload into a verdict (gate: Sun 23:00). Share the scoring code with `predict.py` and `decide.py`; do not write it twice. Test it with an upload whose vectors are copied from one known and one held-out unit, and check that nothing in `reference` changed.
 
+Review of BRN-03 (PR 11): first **returned**, then **merged.**
+- Returned because a photo was KNOWN if either image space said so. On 1,549 real Nilgiris photos (no reserved test groups or species, 12 random splits) that accepted 25 % of held-out species as known; the primary space alone accepts 18 %, under the 20 % cap. Single splits still exceed it. This is a check on `val`-type data, not a result.
+- A null `noise_prob` no longer blocks a verdict, and UNFAMILIAR has a support score. It is small by design; never compare it with the KNOWN probability.
+
 ## BRN-04 Clusters, cases and priority (Phase B)
 - READ: CONTEXT §7, CONTRACT §7.10.
 - ACCEPTANCE: a recurring multi-source cluster becomes `pattern`; a single-source one is flagged; overlapping windows of one recording count as one recurrence; zero unfamiliar units gives valid empty outputs.

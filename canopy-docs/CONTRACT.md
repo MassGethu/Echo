@@ -1,6 +1,6 @@
 # CONTRACT.md — Interfaces, Schemas, Layout
 
-**Contract version: 1.5** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+**Contract version: 1.6** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
 
 Everything here is binding. If code and this file disagree, the code is wrong.
 
@@ -298,8 +298,11 @@ For `empty` units (`det_idx = -1`) there is no detection: `det_conf`, `bbox_*`, 
 ```json
 {"<space>": {"quality_min": 0.0, "noise_hi": 0.0, "noise_lo": 0.0,
              "p_min": 0.0, "margin_min": 0.0, "d_known": 0.0, "d_unknown": 0.0},
+ "primary_spaces": {"audio": "<space>|null", "image": "<space>|null"},
  "fitted_on": "val", "objective": "…", "created_at": "…"}
 ```
+
+`primary_spaces` names, per unit type, the fitted space with the highest validation macro-F1. `fused` and the app take each unit's verdict from that space; if a unit has no row there, from the first other space by name. `decisions` keeps the rows of every space.
 
 `learned_classes.json` (few-shot registry): `[{name, source_cluster_id, support_unit_ids, space, prototype_row, added_at}]`.
 
