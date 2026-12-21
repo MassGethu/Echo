@@ -152,25 +152,40 @@ def select(priority: pd.DataFrame, sites: pd.DataFrame, budget: int, min_per_reg
 
     regions = {}
     details = priority.set_index("site_id").get("breakdown_json")
+    parts = {i: json.loads(details[i]) if details is not None else {} for i in ids}
     for region, group in groups.items():
-        parts = [json.loads(details[s.site_id]) for s in group] if details is not None else []
-        count = sum(p["interval_count"] for p in parts)
+        selected = [lookup[i] for i in ids if lookup[i].region == region]
+        breakdowns = [parts[site.site_id] for site in selected]
+        count = sum(p.get("interval_count", 0) for p in breakdowns)
         regions[region] = {
-            "priority_total": float(sum(s.priority for s in group)),
-            "genuine_losses": sum(p["genuine_losses"] for p in parts),
-            "apparent_losses": sum(p["apparent_losses"] for p in parts),
-            "mean_interval_width": sum(p["interval_width_sum"] for p in parts) / count if count else None,
-            "sites": sum(lookup[i].region == region for i in ids),
+            "priority_total": float(sum(s.priority for s in selected)),
+            "candidate_priority_total": float(sum(s.priority for s in group)),
+            "genuine_losses": sum(p.get("genuine_losses", 0) for p in breakdowns),
+            "apparent_losses": sum(p.get("apparent_losses", 0) for p in breakdowns),
+            "mean_interval_width": sum(p.get("interval_width_sum", 0) for p in breakdowns) / count if count else None,
+            "sites": len(selected),
         }
     optimum = summary(ids)
     return {
         "created_at": revision()[1], "budget": budget, "min_per_region": min_per_region,
         "candidates": candidates, "method": "exact_dynamic_program",
         "total_cost": optimum["total_cost"], "objective": optimum["objective"],
-        "selected": [{**lookup[i]._asdict(), "audit_cost": int(lookup[i].audit_cost), "reason": "Selected to maximize total field priority within constraints"}
+        "selected": [{**lookup[i]._asdict(), "audit_cost": int(lookup[i].audit_cost), "reason": _reason(lookup[i].audit_cost, parts[i])}
                      for i in ids],
         "regions": regions, "baselines": baselines,
     }
+
+
+def _reason(cost, breakdown):
+    terms = breakdown.get("weighted_decline_uncertainty", {})
+    top = sorted((name for name, value in terms.items() if value > 0),
+                 key=lambda name: (-terms[name], name))[:2]
+    detail = f", with {' and '.join(top)} leading decline priority" if top else ""
+    if "genuine_losses" not in breakdown or "apparent_losses" not in breakdown:
+        return f"Audit cost is {cost}."
+    return (f"This site costs {cost} to audit and has {breakdown['genuine_losses']} genuine "
+            f"and {breakdown['apparent_losses']} apparent losses{detail}.")
+
 
 
 def run(cfg: Config) -> None:
