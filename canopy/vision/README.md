@@ -27,13 +27,22 @@ Use the verified team release handoff to populate both caches. The benchmark and
 .venv-vision/bin/python -m pytest tests/test_contract.py tests/vision
 ```
 
-Use `--device mps` for the benchmark on supported Apple hardware. The normal Vision stage runs detection and embeddings together. When boxes overlap by more than 0.7 IoU, animal boxes take precedence over person and vehicle boxes. Within a category, the stronger box survives. The DINOv2 processor resizes the entire padded square. Use `--batch-size` to control memory and `--force` to rebuild. Pipeline `--limit` keeps trials separate. The embedding cache reuses unchanged crop vectors and refreshes scores when reference labels change.
+Use `--device mps` for the benchmark on supported Apple hardware. The normal Vision stage runs detection and embeddings together. When boxes overlap by more than 0.7 IoU, animal boxes take precedence over person and vehicle boxes. Within a category, the stronger box survives. After suppression, at most three boxes remain per photo, ranked by animal priority and then confidence. The DINOv2 processor resizes the entire padded square. Use `--batch-size` to control memory and `--force` to rebuild. Pipeline `--limit` keeps trials separate. The embedding cache reuses unchanged crop vectors and refreshes scores when reference labels change.
 
 The persistent upload worker passes its reference dataset and shares the loaded encoders across uploads. A dataset without splits can still embed crops and leaves species and taxonomy scores empty unless a split-bearing reference is supplied.
 
 Vision uses `root`, `device`, `seed`, `taxonomy`, and the `vision` model, threshold, padding and `top_k` settings. It scores known training species and their mapped genus, family and order only. Scores are supporting evidence. Embeddings are computed across splits.
 
 The VIS-03b worklog records the Caltech validation-only threshold and cap comparison. The configuration still supplies the confidence threshold.
+
+## Build E5 degradation data
+
+```sh
+.venv-vision/bin/python -m canopy.vision.degrade --config configs/proxy_image.yaml --split val
+.venv-vision/bin/python -m canopy.common proxy_image_v1degval
+```
+
+After detection, VIS-05 uses each known photo's strongest animal crop in the selected split. It re-embeds the blurred, darkened and partially occluded crops using the source dataset as the species reference. Detector confidence and geometry come from the source photo. The command prints mean quality and sample count per level. It writes ordinary observations, detections, embeddings and `degradations.parquet` in `artifacts/<dataset_id>deg<split>/`. Evaluate can read these files without importing PyTorch. The output has no splits file. Use validation for threshold work and reserve `--split test` for the fixed evaluation.
 
 ## Caltech sample
 

@@ -186,3 +186,26 @@ def test_suppression_keeps_strongest_same_category_and_separate_boxes(tmp_path):
     )
     assert [row["det_category"] for row in rows] == ["animal", "person", "vehicle"]
     assert [row["det_conf"] for row in rows] == [0.9, 0.8, 0.6]
+
+
+@pytest.mark.parametrize(("extra_animals", "expected"), [
+    ([], [("animal", 0.4), ("vehicle", 0.98), ("person", 0.97)]),
+    ([Detection("animal", 0.3, (20, 0, 30, 10)),
+      Detection("animal", 0.6, (30, 0, 40, 10)),
+      Detection("animal", 0.5, (40, 0, 50, 10))],
+     [("animal", 0.6), ("animal", 0.5), ("animal", 0.4)]),
+])
+def test_box_cap_applies_after_suppression_with_animals_first(tmp_path, extra_animals, expected):
+    image = Image.new("RGB", (80, 20))
+    rows = stage._rows(
+        "0000000000000000", image,
+        [Detection("person", 0.99, (0, 0, 10, 10)),
+         Detection("person", 0.97, (60, 0, 70, 10)),
+         Detection("animal", 0.4, (0, 0, 10, 10)),
+         Detection("animal", 0.35, (0, 0, 10, 10)),
+         Detection("vehicle", 0.98, (50, 0, 60, 10)),
+         Detection("vehicle", 0.96, (70, 0, 80, 10)),
+         *extra_animals],
+        0, tmp_path, tmp_path,
+    )
+    assert [(row["det_category"], row["det_conf"]) for row in rows] == expected
