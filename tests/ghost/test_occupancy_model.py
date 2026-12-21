@@ -96,3 +96,20 @@ def test_trends_use_draws_by_cell_after_filter_and_reorder(prepared):
     subset = occupancy[occupancy.site_id.eq(data.cal_sites()[0])].iloc[::-1].reset_index(drop=True)
     expected = trends(occupancy, cfg).query("site_id == @subset.site_id.iloc[0]").reset_index(drop=True)
     pd.testing.assert_frame_equal(trends(subset, cfg), expected)
+
+
+def test_region_interval_uses_joint_draws(prepared):
+    import numpy as np
+
+    from canopy.ghost.occupancy.detection import KEY
+    from canopy.ghost.occupancy.model import PresenceDraws
+
+    cfg, data = prepared
+    sites = data.sites.query("region == 'NORTH' and site_set == 'CAL'").head(2)
+    occupancy = sites[["site_id", "site_set"]].assign(
+        species_id="SP01", wave="W0", psi=0.5, psi_low=0.0, psi_high=1.0, naive_detected=1
+    )
+    values = np.array([[True, False], [False, True]])
+    occupancy.attrs[DRAW_ATTR] = PresenceDraws(pd.MultiIndex.from_frame(occupancy[KEY]), values)
+    summary = region_trends(occupancy, data, cfg).query("species_id == 'SP01' and site_set == 'ALL'").iloc[0]
+    assert (summary.psi_low, summary.psi_mean, summary.psi_high, summary.n_sites) == (0.5, 0.5, 0.5, 2)

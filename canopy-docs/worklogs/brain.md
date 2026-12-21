@@ -279,3 +279,12 @@ TIME SPENT: See task history.
 
 - Occupancy thresholds are overridable in the existing config section and default in the occupancy package because this branch does not own the shared YAML files.
 - If callers need to reproduce the joint intervals from Parquet, add a draw artifact to the contract. The current summaries preserve joint draws while the predictions are in memory.
+
+### GHO-02 verification update
+
+- `python -m canopy.ghost.run --config configs/ghost/ghost_fixture.yaml --stages occupancy` reported `contract OK` twice on fixture clean tables from `python -m tests.fixtures.ghost.make_artifacts --dataset-id ghost_fixture`. The stage wrote 576 occupancy rows, 144 site trends and 252 regional summaries. All three files passed a second-run `shasum -a 256 -c artifacts/ghost_fixture_occupancy.sha256`.
+- `python -m pytest -q --ignore=tests/vision --ignore=tests/audio` reported `247 passed, 1 warning in 54.69s`. The warning came from joblib's physical-core detection. The final suite also tests a regional interval whose joint draws cancel the variation at individual sites.
+- `python -m canopy.ghost.occupancy.validate_cal --config configs/ghost/ghost_fixture.yaml --folds 4 --compare-score-bins 5` exercised region-stratified CAL folds, calibration bins, Brier scores, regional changes and genuine-loss precision and recall. The fixture tests favored the corrected model over the raw baseline for Brier and regional change. Adding score bins did not improve fixture CAL Brier. The provisional direction probability of 0.70 and minimum change of 0.25 maximize the genuine-loss F1 grid on the grouped fixture predictions. Selection and scoring use the same folds, so the threshold comparison is preliminary. The configuration keeps score bins disabled pending organiser CAL validation.
+- The initial fixture CLI run failed because pandas dropped the level names during factorization. The grouping now accesses the species level by its position. The runner then passed.
+- `python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml --stages occupancy` stopped because the five clean input tables were absent. GitHub had no clean-stage ref at the final fetch. The organiser CSVs are present under the ignored `data/raw/ghost/` folder. Organiser CAL metrics and a `ghost_v1` contract pass remain pending.
+- Draft PR 2 is open. Approximate implementation and verification time for both branches was 12 minutes.
