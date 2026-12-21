@@ -40,26 +40,36 @@ Thresholds and verdicts belong to the later decision stage.
 
 For reference datasets, run `python -m canopy.brain.decide --config <config>`
 after predict and then `python -m canopy.brain.fuse --config <config>`.
-Decide fits gates from `val` and `holdout_val` and records thresholds, the
-validation objective and case counts in `models/thresholds.json`. Every
-threshold grid uses seven quantiles, and the noise grid also includes the
-midpoint of the largest observed gap. The search still enforces the 0.20
-holdout validation false-acceptance cap. Every
-space also gets a separate MSP-only cutoff chosen to retain as many known
-validation units as possible under the same cap. It may sit just above one
-when inclusive acceptance would otherwise admit too many tied examples.
-Every
-scored unit gets a reason and a gate trace. A null audio noise score leaves
-both noise gates unevaluated and the species gates still run. Animal and
-audio units without a vector are counted in a warning and skipped. Empty,
-person, and vehicle detections are noise rows in the BioCLIP space.
-Each fitted space records the false-acceptance cap and whether it was met,
-plus the absence of degraded validation data.
+Decide fits each embedding space separately on `val` and `holdout_val`.
+It maximises four-category macro-F1 with species-aware scoring. A known
+validation unit counts as a true positive only when the verdict is
+`KNOWN` and the probe's top label matches the observation label. Wrong
+species count as both a false positive and a missed known target.
+Probability and distance use up to 21 quantile candidates plus an upper
+boundary. Quality, margin and noise use up to seven quantiles, with a
+largest-gap midpoint also considered for noise. The search counts
+validation outcomes in bins and enforces a 0.20 held-out false-acceptance
+cap. Thresholds, the objective and case counts are stored in
+`models/thresholds.json`. A separate MSP-only cutoff is fitted under the
+same cap and can exceed one to reject tied scores.
 
-An unfamiliar verdict's confidence field carries a support score in
-`[0, 1]`. It is the fraction of the cosine-distance range above the fitted
-unfamiliar cutoff, reaching one at cosine distance two when the cutoff is
-below two. This score measures distance beyond the gate.
+Non-animal detections are `NOISE`. Missing or poor quality yields
+`AMBIGUOUS`. Audio with a measured noise score uses the existing noise
+and biological-evidence gates. A missing noise score leaves those two
+gates unevaluated. After those checks:
+
+- `KNOWN` requires probability and margin at or above their minima and
+  distance at or below the known cutoff.
+- Otherwise, `UNFAMILIAR` requires a measured probability strictly below
+  the known probability cutoff or a measured distance at or above the
+  unfamiliar cutoff. The trace and reason show which signals supported it.
+- The remaining cases are `AMBIGUOUS`. This includes a high-probability,
+  near unit with an inadequate margin.
+
+Unfamiliar confidence is the larger of the normalised probability shortfall
+and distance excess, each measured from its cutoff. A missing score supplies
+no support. An animal box without a species prediction has an ambiguous
+verdict. Audio windows without a vector are counted in a warning and skipped.
 
 Upload scoring reuses the reference probes, train neighbours, and thresholds
 and writes only upload artifacts. Batch fusion uses a single-source row per
