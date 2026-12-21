@@ -271,3 +271,8 @@ TIME SPENT: See task history.
 ### Open questions
 
 - Nilgiris validation artifacts and PR 24 may be in another checkout or remote.
+
+### Whole-file verification update
+
+- `python -m pytest -q tests/test_contract.py tests/brain` reported `76 passed, 1 skipped in 11.37s`. The first run with the unscored-box fallback failed an assertion that expected the box to be omitted. The updated regression confirms the strongest box can contribute an ambiguous verdict with zero confidence when it lacks species evidence.
+- Draft PR 1 is open. GitHub returned HTTP 404 for PR 24 with the authenticated request. No pending robustness commits were available to push.
