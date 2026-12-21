@@ -22,6 +22,7 @@
 </section>
 <section class="block ghost-block">
   <h2>Corrected estimates vs raw detection</h2>
+  {% if region_coverage %}<p class="section-intro">Region intervals contained the true value in {{ region_coverage.contained }} of {{ region_coverage.cases }} cases{% if region_coverage.target is not None %} (target {{ region_coverage.target|floatformat:"-1" }}%){% endif %}.</p>{% endif %}
   {% if cv %}<dl class="ghost-facts">{% for item in cv %}<div><dt>{{ item.name }}</dt><dd>{{ item.value|default_if_none:"—" }}</dd></div>{% endfor %}</dl>{% endif %}
   {% if plan_checks %}<dl class="ghost-facts">{% for item in plan_checks %}<div><dt>{{ item.name }}</dt><dd>{{ item.value|default_if_none:"—" }}</dd></div>{% endfor %}</dl>{% endif %}
   {% for comparison in comparisons %}
@@ -35,6 +36,30 @@
     {% if comparison.details %}<dl>{% for item in comparison.details %}<dt>{{ item.name }}</dt><dd>{{ item.value|default_if_none:"—" }}</dd>{% endfor %}</dl>{% endif %}
   </details>
   {% empty %}<p class="quiet">No evaluation comparisons are available in this dataset.</p>{% endfor %}
+</section>
+<section class="block ghost-block">
+  <h2>Designing the next survey</h2>
+  {% if design %}
+    {% if design.recommendation %}<p class="section-intro"><strong>{{ design.recommendation }}</strong></p>{% endif %}
+    {% if design.scenarios %}
+    <div class="scroll survey-design" tabindex="0" role="region" aria-label="Survey designs and sites needed">
+    <table><caption>Sites needed for {{ design.target_power }}% power to detect a {{ design.decline|floatformat:"-1" }}% decline</caption>
+      <thead><tr><th scope="col">Modality</th><th scope="col">Firmware</th><th scope="col">Minutes per visit</th><th scope="col">Visits per site</th><th scope="col">Sites needed</th></tr></thead>
+      <tbody>{% for row in design.scenarios %}<tr><th scope="row">{{ row.modality|capfirst }}</th><td>{{ row.firmware }}</td>
+        <td>{% include "ghost/_number.html" with value=row.minutes digits="-1" %}</td>
+        <td>{% include "ghost/_number.html" with value=row.visits digits=0 %}</td>
+        <td>{% include "ghost/_number.html" with value=row.sites_needed_80 digits=0 %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="quiet">No designs have results for the requested decline.</p>{% endif %}
+    {% if design.ghost_check %}
+    <h3>Ghost check</h3>
+    <ul class="disclosures">{% for row in design.ghost_check %}
+      <li>For a simulated {% include "ghost/_number.html" with value=row.decline digits="-1" unit="%" %} decline, the mean raw change was {% include "ghost/_number.html" with value=row.naive_change_mean digits="-1" unit=" percentage points" %} and the true change was {% include "ghost/_number.html" with value=row.true_change digits="-1" unit=" percentage points" %}.</li>
+    {% endfor %}</ul>
+    {% endif %}
+    {% if design.disclosures %}<ul class="disclosures replay-notes">{% for line in design.disclosures %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  {% else %}<p class="quiet">The next-survey recommendation will appear when Survey design has run.</p>{% endif %}
 </section>
 {% if evaluation.disclosures %}
 <section class="block ghost-block"><h2>What to keep in mind</h2><ul class="disclosures">{% for line in evaluation.disclosures %}<li>{{ line }}</li>{% endfor %}</ul></section>

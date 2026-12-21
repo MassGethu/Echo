@@ -13,12 +13,13 @@
       <li><i class="raw-key"></i> Raw detection rate</li>
       <li><i class="corrected-key"></i> Corrected presence</li>
       <li><i class="interval-key"></i> Presence interval</li>
+      {% if has_replay %}<li><i class="replay-key"></i> If the survey had not changed</li>{% endif %}
     </ul>
   </div>
   <div class="region-charts">
     {% for chart in charts %}<figure class="region-chart">
       <h3>{{ chart.region|title }}</h3>
-      <svg viewBox="0 0 300 162" role="img" aria-label="{{ chart.region|title }} raw and corrected rates, with interval and W2 change marker">
+      <svg viewBox="0 0 300 162" role="img" aria-label="{{ chart.region|title }} raw and corrected rates{% if chart.has_replay %}, including a replay with the survey held constant{% endif %}, with interval and W2 change marker">
         {% for y, label in chart.ticks %}
         <line x1="44" x2="273" y1="{{ y }}" y2="{{ y }}" class="chart-grid"/>
         <text x="34" y="{{ y }}" text-anchor="end" dominant-baseline="middle">{{ label }}</text>
@@ -31,11 +32,16 @@
         {% endfor %}
         {% for point in chart.points %}<text x="{{ point.x }}" y="155" text-anchor="middle">{{ point.wave }}</text>{% endfor %}
       </svg>
+      {% if chart.gap is not None %}
+      <p class="replay-gap">At W3, {{ chart.region|title }}’s observed rate was
+        {% if chart.gap %}<b>{{ chart.gap|stringformat:"+.1f" }} percentage points</b> relative to the replay.{% else %}the same as the replay, a gap of <b>{{ chart.gap|floatformat:1 }} percentage points</b>.{% endif %}</p>
+      {% endif %}
       <details><summary>Chart values</summary>
         <table><caption class="visually-hidden">{{ chart.region|title }} rates in percent</caption>
-          <thead><tr><th scope="col">Wave</th><th scope="col">Raw</th><th scope="col">Corrected</th><th scope="col">Interval</th></tr></thead>
+          <thead><tr><th scope="col">Wave</th><th scope="col">Raw</th>{% if chart.has_replay %}<th scope="col">Replay</th>{% endif %}<th scope="col">Corrected</th><th scope="col">Interval</th></tr></thead>
           <tbody>{% for row in chart.values %}<tr><th scope="row">{{ row.wave }}</th>
             <td>{% include "ghost/_number.html" with value=row.naive_rate digits=1 unit="%" %}</td>
+            {% if chart.has_replay %}<td>{% include "ghost/_number.html" with value=row.replay_raw digits=1 unit="%" %}</td>{% endif %}
             <td>{% include "ghost/_number.html" with value=row.psi_mean digits=1 unit="%" %}</td>
             <td>{% include "ghost/_number.html" with value=row.psi_low digits=1 unit="%" %} to {% include "ghost/_number.html" with value=row.psi_high digits=1 unit="%" %}</td>
           </tr>{% endfor %}</tbody>
@@ -43,6 +49,7 @@
       </details>
     </figure>{% empty %}<p class="quiet">Regional occupancy trends will appear here when estimates are available.</p>{% endfor %}
   </div>
+  {% if replay.notes %}<ul class="disclosures replay-notes">{% for note in replay.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
 </section>
 <section class="block ghost-block">
   <h2>What changed at W2</h2>

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from math import isclose
 from pathlib import Path
 
 import pandas as pd
@@ -18,8 +19,10 @@ STAGES = {
     **dict.fromkeys(("ghost_trends", "ghost_region_trends"), "Occupancy"),
     **dict.fromkeys(("ghost_priority", "field_plan"), "Field planning"),
     "ghost_eval": "Evaluation",
+    "ghost_replay": "Survey replay",
+    "survey_design": "Survey design",
 }
-JSON_FILES = {"cleaning_report", "field_plan", "ghost_eval"}
+JSON_FILES = {"cleaning_report", "field_plan", "ghost_eval", "ghost_replay", "survey_design"}
 LABELS = {
     "genuine_loss": "Genuine loss", "apparent_loss": "Apparent loss",
     "apparent_gain": "Apparent gain", "uncertain": "Uncertain",
@@ -85,17 +88,21 @@ def index(request):
     """Compare regional detections with estimated presence and survey changes."""
     data = Artifacts()
     trends = data.read("ghost_region_trends")
+    replay = data.read("ghost_replay")
     labels = data.read("ghost_trends")
     sites = data.read("ghost_sites")
     surveys = data.read("ghost_surveys")
     counts = Counter(labels["label"]) if labels is not None else None
     charts = []
-    if trends is not None:
-        all_sites = trends.loc[trends["site_set"].eq("ALL") & trends["species_id"].eq("ALL")]
-        for region in REGIONS:
-            rows = all_sites.loc[all_sites["region"].eq(region)].set_index("wave")
-            if not rows.empty:
-                charts.append(region_chart(region, rows.reindex(WAVES), WAVES))
+    all_sites = (trends.loc[trends["site_set"].eq("ALL") & trends["species_id"].eq("ALL")]
+                 if trends is not None else pd.DataFrame(columns=["region", "wave", "naive_rate",
+                                                                 "psi_mean", "psi_low", "psi_high"]))
+    region_replays = (replay or {}).get("regions", {})
+    for region in REGIONS:
+        rows = all_sites.loc[all_sites["region"].eq(region)].set_index("wave")
+        regional_replay = region_replays.get(region)
+        if not rows.empty or regional_replay:
+            charts.append(region_chart(region, rows.reindex(WAVES), WAVES, regional_replay))
 
     effort = {}
     if surveys is not None and sites is not None:
@@ -113,7 +120,8 @@ def index(request):
             change = 100 * (after / before - 1) if before and after is not None else None
             strips.append({"region": region, "waves": [effort.get((region, wave), {}) for wave in WAVES],
                            "effort_change": change})
-    return data.page(request, "index", charts=charts, waves=WAVES, effort=strips,
+    return data.page(request, "index", charts=charts, waves=WAVES, effort=strips, replay=replay,
+                     has_replay=any(chart["has_replay"] for chart in charts),
                      headlines=[{"label": LABELS[key], "key": key, "count": counts[key]}
                                 for key in HEADLINES] if counts is not None else [])
 
@@ -207,8 +215,13 @@ def plan(request):
     if field is not None:
         selected = Counter(row["region"] for row in field.get("selected", []))
         summary = field.get("regions", {})
-        regions = [{"name": region, "selected": selected[region], "details": _metrics(summary.get(region, {}))}
-                   for region in REGIONS]
+        for region in REGIONS:
+            details = dict(summary.get(region, {}))
+            if "priority_total" in details and "candidate_priority_total" not in details:
+                # Older plans used priority_total for the whole candidate pool.
+                scores = [row.get("priority") for row in field.get("selected", []) if row["region"] == region]
+                details["priority_total"] = sum(scores) if all(score is not None for score in scores) else None
+            regions.append({"name": region, "selected": selected[region], "details": _metrics(details)})
         for name, baseline in field.get("baselines", {}).items():
             sites = baseline.get("sites")
             baselines.append({"name": _label(name), "objective": baseline.get("objective"),
@@ -221,7 +234,9 @@ def plan(request):
 def _label(key: str) -> str:
     names = {"auroc": "AUROC", "f1": "F1", "tp": "True positives", "fp": "False positives",
              "fn": "False negatives", "n": "Records evaluated", "n_feasible": "Feasible folds",
-             "log_loss": "Log loss", "brier": "Brier score", "cv": "Cross-validation"}
+             "log_loss": "Log loss", "brier": "Brier score", "cv": "Cross-validation",
+             "priority_total": "Priority of selected sites",
+             "candidate_priority_total": "Priority of all candidates"}
     return names.get(key, key.replace("_", " ").capitalize())
 
 
@@ -233,14 +248,37 @@ def _metrics(details: dict) -> list[dict]:
     return [{"name": _label(key), "value": value} for key, value in details.items() if _scalar(value)]
 
 
-def _paired(title: str, payload: dict) -> dict:
+def _paired(title: str, payload: dict, *, omit: tuple[str, ...] = ()) -> dict:
     corrected, raw = payload.get("corrected", {}), payload.get("raw", {})
     return {
         "title": title, "rows": [{"name": _label(key), "corrected": corrected.get(key), "raw": raw.get(key)}
                                  for key in dict.fromkeys((*corrected, *raw))
-                                 if _scalar(corrected.get(key)) and _scalar(raw.get(key))],
+                                 if key not in omit and _scalar(corrected.get(key)) and _scalar(raw.get(key))],
         "details": _metrics({key: value for key, value in payload.items() if key not in {"corrected", "raw"}}),
     }
+
+
+def _region_coverage(occupancy: dict) -> dict | None:
+    corrected = occupancy.get("corrected", {})
+    coverage, cases = corrected.get("region_interval_coverage"), corrected.get("region_interval_n")
+    if coverage is None or not cases:
+        return None
+    nominal = corrected.get("nominal_coverage")
+    return {"contained": round(coverage * cases), "cases": cases,
+            "target": 100 * nominal if nominal is not None else None}
+
+
+def _survey_design(report: dict | None) -> dict | None:
+    if report is None:
+        return None
+    target_decline = 0.10
+    rows = [row for row in report.get("scenarios", [])
+            if row.get("decline") is not None and isclose(abs(row["decline"]), target_decline)]
+    checks = [{key: 100 * value if value is not None else None for key, value in row.items()
+               if key in {"decline", "naive_change_mean", "true_change"}}
+              for row in report.get("ghost_check", [])]
+    return {**report, "scenarios": rows, "ghost_check": checks,
+            "decline": 100 * abs(rows[0]["decline"]) if rows else None, "target_power": 80}
 
 
 def quality(request):
@@ -248,12 +286,16 @@ def quality(request):
     data = Artifacts()
     cleaning = data.read("cleaning_report")
     evaluation = data.read("ghost_eval")
+    design = _survey_design(data.read("survey_design"))
     fixes = [dict(fix, label=_label(fix["issue"])) for fix in cleaning.get("fixes", [])] if cleaning else []
     comparisons = []
     if evaluation is not None:
         for key, title in (("occupancy", "Presence estimates"), ("trends", "Loss and gain labels")):
             if evaluation.get(key):
-                comparisons.append(_paired(title, evaluation[key]))
+                omit = ("interval_coverage", "interval_n", "nominal_coverage",
+                        "region_interval_coverage", "region_interval_n",
+                        "region_all_interval_coverage", "region_all_interval_n") if key == "occupancy" else ()
+                comparisons.append(_paired(title, evaluation[key], omit=omit))
         for region, detail in evaluation.get("regions", {}).items():
             for wave, payload in detail.get("waves", {}).items():
                 comparisons.append(_paired(f"{region.title()} · {wave}", payload))
@@ -263,6 +305,7 @@ def quality(request):
         for index, fold in enumerate(evaluated_plan.get("folds", []), start=1):
             comparisons.append(_paired(f"Field plan · CAL fold {index}", fold))
     return data.page(request, "quality", cleaning=cleaning, fixes=fixes,
-                     evaluation=evaluation, comparisons=comparisons,
+                     evaluation=evaluation, comparisons=comparisons, design=design,
+                     region_coverage=_region_coverage(evaluation.get("occupancy", {})) if evaluation else None,
                      cv=_metrics(evaluation.get("cv", {})) if evaluation else [],
                      plan_checks=_metrics(evaluation.get("plan", {})) if evaluation else [])
