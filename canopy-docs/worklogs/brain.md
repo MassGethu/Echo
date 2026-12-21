@@ -248,3 +248,34 @@ DOCS UPDATED: Brain and evaluation READMEs.
 CONTRACT: Fixture and smoke artifacts passed validation.
 DEPENDENCIES ADDED: None.
 TIME SPENT: Not tracked.
+
+## GHO-02 / Detection-corrected occupancy
+
+```text
+TASK: GHO-02
+BRANCH: brain/ghost-occupancy
+STATUS: partial, contract-valid on shared fixture inputs
+WHAT CHANGED: Occupancy package fits true and false detection, an EM occupancy prior, and site and regional summaries. Tests cover truth isolation, trend recovery, missing outputs and repeatability.
+HOW TO RUN: python -m tests.fixtures.ghost.make_artifacts --dataset-id ghost_fixture
+            python -m canopy.ghost.run --config configs/ghost/ghost_fixture.yaml --stages occupancy
+OUTPUTS: ghost_occupancy.parquet, ghost_trends.parquet, ghost_region_trends.parquet
+CHOICES: Species-pooled shrinkage stabilises the regional wave priors. Resampling whole sites retains the shared uncertainty in the observation model across waves. No score effect is assumed by default.
+RESULTS: The regional trend regression passed on the synthetic fixture. Organiser CAL estimates are pending.
+TESTS: python -m pytest -q tests/ghost/test_occupancy_model.py — 5 passed; Ghost runner reported contract OK.
+NOT TESTED: Organiser clean-to-occupancy run and genuine-loss performance on organiser CAL.
+REVIEW FIRST: occupancy/model.py (truth access, prior estimation) and occupancy/summary.py (draw aggregation and label order).
+DOCS UPDATED: Occupancy README and public API docstrings.
+CONTRACT: Fixture outputs compliant.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: The clean stage is absent from origin/main and no data/ghost-clean ref was advertised.
+TIME SPENT: See task history.
+```
+
+### Open questions
+
+- Organiser CAL calibration and final thresholds depend on the published clean stage.
+
+### Contract requests
+
+- Occupancy thresholds are overridable in the existing config section and default in the occupancy package because this branch does not own the shared YAML files.
+- If callers need to reproduce the joint intervals from Parquet, add a draw artifact to the contract. The current summaries preserve joint draws while the predictions are in memory.
