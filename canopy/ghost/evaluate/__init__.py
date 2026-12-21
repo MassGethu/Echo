@@ -43,15 +43,25 @@ def _probability_metrics(frame, column):
     }
 
 
-def _occupancy(frame, nominal):
+def _interval_checks(regional, actual, sites):
+    keys = ["region", "species_id", "wave"]
+    truth = actual.merge(sites[["site_id", "region"]], on="site_id", validate="many_to_one")
+    truth = pd.concat([truth, truth.assign(species_id="ALL")], ignore_index=True)
+    shares = truth.groupby(keys, as_index=False).occupied.mean()
+    intervals = regional.loc[regional.site_set.eq("CAL"), keys + ["psi_low", "psi_high"]]
+    matched = intervals.merge(shares, on=keys, validate="one_to_one").dropna()
+    return matched.assign(covered=matched.occupied.between(matched.psi_low, matched.psi_high))
+
+
+def _occupancy(frame, checks, nominal):
     matched = frame.dropna(subset=["psi", "naive_detected"])
-    bounds = matched.dropna(subset=["psi_low", "psi_high"])
-    return {
-        "corrected": {**_probability_metrics(matched, "psi"),
-                      "interval_coverage": float(bounds.occupied.between(bounds.psi_low, bounds.psi_high).mean())
-                      if len(bounds) else None, "interval_n": len(bounds), "nominal_coverage": nominal},
-        "raw": {**_probability_metrics(matched, "naive_detected"), "interval_coverage": None},
-    }
+    corrected = {**_probability_metrics(matched, "psi"), "nominal_coverage": nominal}
+    all_species = checks.species_id.eq("ALL")
+    for prefix, mask in (("region", ~all_species), ("region_all", all_species)):
+        covered = checks.loc[mask, "covered"]
+        corrected[f"{prefix}_interval_n"] = len(covered)
+        corrected[f"{prefix}_interval_coverage"] = float(covered.mean()) if len(covered) else None
+    return {"corrected": corrected, "raw": _probability_metrics(matched, "naive_detected")}
 
 
 def _change(frame, keys, values, cfg):
@@ -111,9 +121,9 @@ def _region_metrics(frame, cfg):
             for region, waves in means.groupby("region")}
 
 
-def _fold_plan(data, all_sites, predicted, trends, occupancy, cfg, truth_delta):
+def _fold_plan(data, all_sites, trends, regional, cfg, truth_delta):
     priorities = score(data.sites, data.species, trends,
-                       occupancy.region_trends(predicted, data, cfg), cfg["late_waves"])
+                       regional, cfg["late_waves"])
     weights = data.species.set_index("species_id").conservation_weight
     losses = truth_delta[truth_delta.lt(0)].reset_index()
     by_site = losses.assign(weight=losses.species_id.map(weights)).groupby("site_id").weight.sum().to_dict()
@@ -159,7 +169,7 @@ def run(cfg: Config) -> None:
     groups = folds(data.sites, cfg["evaluate"].get("folds", 5), cfg["seed"])
     sites = data.cal_sites()
     truth_delta = _change(data.truth_for(sites), KEY[:2], ["occupied"], cfg).occupied
-    predictions, labels, plans = [], [], []
+    predictions, labels, plans, checks = [], [], [], []
     for holdout in groups:
         train = sorted(set(sites) - set(holdout))
         training = replace(data, truth=data.truth_for(train))
@@ -173,13 +183,15 @@ def run(cfg: Config) -> None:
         held = replace(data, sites=held_sites, truth=no_truth)
         actual = data.truth_for(holdout)
         predictions.append(actual.merge(predicted, on=KEY, validate="one_to_one", how="left"))
-        plans.append(_fold_plan(held, data.sites, predicted, trends, occupancy, cfg,
+        regional = occupancy.region_trends(predicted, held, cfg)
+        checks.append(_interval_checks(regional, actual, held_sites))
+        plans.append(_fold_plan(held, data.sites, trends, regional, cfg,
                                 truth_delta[truth_delta.index.get_level_values("site_id").isin(holdout)]))
 
     frame = pd.concat(predictions, ignore_index=True).merge(data.sites[["site_id", "region"]], on="site_id")
     payload["cv"] = {"folds": len(groups), "seed": cfg["seed"], "held_out_sites": groups, "n_sites": len(sites),
                      "n_truth_rows": len(frame)}
-    payload["occupancy"] = _occupancy(frame, cfg["occupancy"].get("interval", 0.9))
+    payload["occupancy"] = _occupancy(frame, pd.concat(checks, ignore_index=True), cfg["occupancy"].get("interval", 0.9))
     payload["trends"] = _trend_metrics(pd.concat(labels), truth_delta)
     payload["regions"] = _region_metrics(frame, cfg)
     payload["plan"] = {"folds": plans, "n_feasible": sum(p["status"] == "ok" for p in plans)}
@@ -189,7 +201,7 @@ def run(cfg: Config) -> None:
         "from all sites to estimate occupancy priors.",
         "Trend settings are fixed across folds. If their upstream defaults were chosen on these "
         "CAL sites, label and plan metrics do not independently validate that tuning.",
-        "Coverage compares a binary outcome with a probability interval and is descriptive, not calibration of that interval.",
+        "Coverage measures how often each regional interval contains the true share of occupied held-out sites for that wave, by species and across all species.",
         "Plans are omitted for folds that cannot meet the configured budget and regional minimum.",
     ]
     write_json(destination, payload)

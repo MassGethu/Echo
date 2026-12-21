@@ -16,9 +16,10 @@ no reference truth.
   confident wrong predictions more strongly. AUROC measures how often an
   occupied record scores above an unoccupied one, giving ties half credit.
   Raw occupancy predicts one if any visit detected the species. Interval
-  coverage is the fraction of observed binary outcomes inside the reported
-  probability interval, shown alongside its nominal level. This is descriptive
-  because a single binary outcome does not reveal the underlying probability.
+  coverage checks whether each fold's regional interval contains the true
+  share of occupied held-out sites in that wave. Report coverage and interval
+  counts for individual species and for the combined all-species shares,
+  alongside the nominal level.
   Raw detections have no interval. Both models use the same scored rows.
 - **Trends.** Truth compares average presence in the late and early waves.
   The corrected model predicts loss with the genuine-loss label, and the

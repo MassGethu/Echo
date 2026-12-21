@@ -558,3 +558,57 @@ DEPENDENCIES ADDED: none.
 KNOWN ISSUES / RISKS: Upstream CAL threshold selection limits interpretation
 of label and field-plan performance as independent tuning validation.
 TIME SPENT: About three minutes.
+
+### GHO-03 regional coverage and field-plan display fixes
+
+TASK: Replace binary coverage and align region summaries with selected visits
+
+BRANCH: audio/ghost-fixes
+
+STATUS: done
+
+WHAT CHANGED: Evaluation uses fold-specific regional occupancy intervals.
+The plan reports selected-site statistics and keeps the candidate priority
+total separately. Each selected site's reason uses its own breakdown.
+The fixture checks both coverage levels, regional sums and reason diversity.
+
+HOW TO RUN: Run `python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml`
+in an isolated checkout containing the clean package from `6afb5e5` and the
+occupancy package from `d808b8a`, with the six ignored organiser CSVs available
+under `data/raw/ghost/`. Main had neither upstream package at verification time.
+This branch includes PR 27's existing plan and evaluation commits.
+
+OUTPUTS: `ghost_eval.json` reports regional interval coverage at both levels.
+`field_plan.json` describes 18 selected sites at cost 30.
+
+CHOICES: Match the true share to each interval within the same held-out
+fold, region, species and wave. For all-species intervals, pool site/species
+observations within the region and wave. Count each interval once. Visit
+reasons name up to two species with the largest positive priority terms.
+
+RESULTS: Across 60 CAL sites and five folds on organiser synthetic data,
+579 of 600 region/species/wave intervals contained the true share (96.5%).
+For region/wave intervals across all species, 53 of 60 contained the true
+share (88.3%). Nominal coverage was 90% in both comparisons. The selected
+priority totals were 23.6245 CENTRAL, 35.2865 NORTH and 10.9700 SOUTH.
+
+TESTS: All four Ghost stages printed contract OK.
+`.venv-core/bin/python -m pytest -q --ignore=tests/vision --ignore=tests/audio`
+passed 251 tests. Ghost and contract tests passed 61 tests.
+
+NOT TESTED: BLIND coverage because BLIND sites have no reference truth.
+
+REVIEW FIRST: `_interval_checks`, the selected-only region summaries and
+`_reason`.
+
+DOCS UPDATED: Evaluation and plan READMEs.
+
+CONTRACT: compliant.
+
+DEPENDENCIES ADDED: none.
+
+KNOWN ISSUES / RISKS: Coverage counts are fold-level interval checks on
+synthetic CAL data. The species-level and all-species rates summarize
+different sets of intervals.
+
+TIME SPENT: About four minutes.

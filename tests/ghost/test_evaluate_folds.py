@@ -1,4 +1,5 @@
 """Exercise contract-runner integration with a truth-isolated stand-in."""
+import json
 import sys
 from types import ModuleType
 
@@ -35,10 +36,12 @@ def test_cli_repeatable_and_fit_never_sees_held_truth(tmp_path, monkeypatch):
 
     module.fit = fit
     module.trends = lambda frame, config: trend.loc[trend.site_id.isin(frame.site_id)]
+
     def regional(frame, data, config):
-        return (frame.merge(data.sites[["site_id", "region"]], on="site_id")
-                .groupby(["region", "wave", "site_set"])[["psi_low", "psi_high"]]
-                .mean().reset_index().assign(species_id="ALL"))
+        rows = frame.merge(data.sites[["site_id", "region"]], on="site_id")
+        rows = pd.concat([rows, rows.assign(species_id="ALL")])
+        keys = ["region", "species_id", "wave", "site_set"]
+        return rows[keys].drop_duplicates().assign(psi_low=0.0, psi_high=1.0)
 
     module.region_trends = regional
     monkeypatch.setitem(sys.modules, module.__name__, module)
@@ -51,6 +54,32 @@ def test_cli_repeatable_and_fit_never_sees_held_truth(tmp_path, monkeypatch):
     assert sorted(seen) == sorted(sites.loc[sites.site_set.eq("CAL"), "site_id"])
     assert report["plan"]["n_feasible"] == 2
     assert report["occupancy"]["raw"]["n"] == report["occupancy"]["corrected"]["n"]
+    corrected = report["occupancy"]["corrected"]
+    assert "interval_coverage" not in corrected
+    assert corrected["region_interval_coverage"] == 1
+    assert corrected["region_interval_n"] == 2 * 3 * 4 * occ.species_id.nunique()
+    assert corrected["region_all_interval_coverage"] == 1
+    assert corrected["region_all_interval_n"] == 2 * 3 * 4
+    assert corrected["nominal_coverage"] == 0.9
+
+    plan = read_json(files[1])
+    scored = read_table(cfg, "ghost_priority")
+    for region, summary in plan["regions"].items():
+        chosen = [row for row in plan["selected"] if row["region"] == region]
+        assert summary["priority_total"] == sum(row["priority"] for row in chosen)
+        candidates = scored.loc[scored.region.eq(region) & scored.site_set.eq("BLIND")]
+        assert abs(summary["candidate_priority_total"] - candidates.priority.sum()) < 1e-12
+        breakdowns = scored.set_index("site_id").loc[
+            [row["site_id"] for row in chosen], "breakdown_json"
+        ].map(json.loads)
+        for label in ("genuine_losses", "apparent_losses"):
+            assert summary[label] == sum(part[label] for part in breakdowns)
+        widths = sum(part["interval_width_sum"] for part in breakdowns)
+        n = sum(part["interval_count"] for part in breakdowns)
+        assert summary["mean_interval_width"] == (widths / n if n else None)
+    reasons = [row["reason"] for row in plan["selected"]]
+    assert len(set(reasons)) > 1
+    assert all(len(reason) < 160 for reason in reasons)
     assert main(args) == 0
     assert [path.read_bytes() for path in files] == first
 

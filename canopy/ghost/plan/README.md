@@ -11,9 +11,10 @@ no score. The JSON breakdown records the terms that were available.
 The stage reads the Ghost site, species, trend and regional trend tables.
 It writes ranked `ghost_priority.parquet` and `field_plan.json`. BLIND
 sites are the default candidates because CAL sites already have reference
-truth. For each region the plan reports the sum of candidate priorities,
-counts of genuine and apparent loss labels, mean site/species change
-interval width, and the number of visits selected.
+truth. Regional priority totals, counts of genuine and apparent loss
+labels and mean change interval width describe the selected sites.
+Candidate priority totals describe all eligible sites. Each visit's
+reason summarizes its cost, leading species contributions and loss counts.
 
 The optimizer finds the highest total priority within the budget and
 regional minimum. For each region it keeps the best partial set for each
