@@ -52,8 +52,9 @@ def test_decisions_and_missing_evidence(tmp_path):
     write_table(cfg, "predictions", predictions[predictions.unit_id.ne(photo)])
     decide.run(cfg, force=True)
     results = read_table(cfg, "decisions")
-    assert photo not in set(results.unit_id)
-    assert "Skipped 1 units without embeddings (image=1)" in read_json(cfg.artifacts / "logs" / "decide.json")["warnings"]
+    photo_row = results.loc[results.unit_id.eq(photo)].iloc[0]
+    assert (photo_row.space, photo_row.category) == (thresholds["primary_spaces"]["image"], "AMBIGUOUS")
+    assert photo_row.confidence == 0
     empty_row = results.loc[results.unit_id.eq(empty)].iloc[0]
     assert (empty_row.space, empty_row.category) == ("bioclip", "NOISE")
     audio = results.loc[results.unit_id.eq(windows.iloc[0].unit_id)].iloc[0]
