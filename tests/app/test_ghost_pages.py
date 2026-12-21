@@ -21,13 +21,53 @@ def urls(site_id):
     return ("/ghost/", "/ghost/species/", f"/ghost/sites/{site_id}/", "/ghost/plan/", "/ghost/quality/")
 
 
-def test_all_ghost_pages_return_200_without_writing(ghost):
+@pytest.fixture
+def replay_report():
+    return {
+        "created_at": "2026-12-21T17:00:00+00:00",
+        "reference_design": {"wave": "W0", "firmware": "F1"},
+        "regions": {
+            region: {wave: {"observed_raw": observed, "replay_raw": replayed, "corrected": 0.48,
+                            "corrected_low": 0.39, "corrected_high": 0.54}
+                     for wave, observed, replayed in (("W0", 0.41, 0.41), ("W1", 0.40, 0.41),
+                                                       ("W2", 0.35, 0.42), ("W3", last, 0.43))}
+            for region, last in (("NORTH", 0.29), ("CENTRAL", 0.43), ("SOUTH", 0.55))
+        },
+        "notes": ["The reference design is held constant."],
+    }
+
+
+@pytest.fixture
+def design_report():
+    return {
+        "scenarios": [
+            {"modality": "audio", "firmware": "F1", "minutes": 12, "visits": 4, "p_visit": 0.28,
+             "decline": 0.10, "sites_needed_80": 67, "power_at_40": 0.63},
+            {"modality": "camera", "firmware": "F2", "minutes": 20, "visits": 6, "p_visit": 0.36,
+             "decline": 0.10, "sites_needed_80": None, "power_at_40": 0.52},
+            {"modality": "audio", "firmware": "F2", "minutes": 25, "visits": 4, "p_visit": 0.51,
+             "decline": 0.20, "sites_needed_80": 901, "power_at_40": 0.20},
+        ],
+        "ghost_check": [
+            {"decline": 0, "naive_change_mean": -0.04, "true_change": 0},
+            {"decline": 0.10, "naive_change_mean": -0.17, "true_change": -0.10},
+        ],
+        "recommendation": "Use a consistent firmware version across waves.",
+        "disclosures": ["Power figures come from simulated surveys."],
+    }
+
+
+@pytest.mark.parametrize("with_new_files", [False, True])
+def test_all_ghost_pages_return_200_without_writing(ghost, replay_report, design_report, with_new_files):
     client, folder, site_id = ghost
 
     def snapshot():
         return {path.relative_to(folder.parent): (path.stat().st_mtime_ns, path.read_bytes())
                 for path in folder.parent.rglob("*") if path.is_file()}
 
+    if with_new_files:
+        (folder / "ghost_replay.json").write_text(json.dumps(replay_report))
+        (folder / "survey_design.json").write_text(json.dumps(design_report))
     before = snapshot()
     for url in urls(site_id):
         response = client.get(url)
@@ -53,6 +93,80 @@ def test_page_identifies_missing_stage_artifact(ghost, index, filename, stage):
     assert response.status_code == 200
     assert f"{stage} has yet to produce".encode() in response.content
     assert filename.encode() in response.content
+
+
+def test_new_files_fall_back_to_waiting(ghost):
+    client, _, _ = ghost
+    overview = client.get("/ghost/")
+    assert overview.status_code == 200
+    assert b"Survey replay has yet to produce" in overview.content
+    assert b"ghost_replay.json" in overview.content
+    assert b'polyline points=' in overview.content and b'class="chart-replay"' not in overview.content
+    quality = client.get("/ghost/quality/")
+    assert quality.status_code == 200
+    assert b"Survey design has yet to produce" in quality.content
+    assert b"survey_design.json" in quality.content
+
+
+def test_replay_draws_third_line_and_reports_signed_w3_gaps(ghost, replay_report):
+    client, folder, _ = ghost
+    (folder / "ghost_replay.json").write_text(json.dumps(replay_report))
+    response = client.get("/ghost/")
+    assert response.status_code == 200
+    assert b"If the survey had not changed" in response.content
+    assert response.content.count(b'class="chart-replay"') == 3
+    assert b"-14.0 percentage points" in response.content
+    assert b"+12.0 percentage points" in response.content
+    assert b"a gap of <b>0.0 percentage points" in response.content
+    chart = response.context["charts"][0]
+    assert chart["values"][-1]["replay_raw"] == pytest.approx(43)
+    assert chart["values"][-1]["naive_rate"] == pytest.approx(29)
+    assert chart["values"][-1]["psi_mean"] == pytest.approx(48)
+    assert chart["values"][-1]["psi_low"] == pytest.approx(39)
+    assert chart["values"][-1]["psi_high"] == pytest.approx(54)
+
+
+def test_survey_design_and_new_region_interval_coverage(ghost, design_report):
+    client, folder, _ = ghost
+    (folder / "survey_design.json").write_text(json.dumps(design_report))
+    path = folder / "ghost_eval.json"
+    report = json.loads(path.read_text())
+    report["occupancy"] = {"corrected": {"region_interval_coverage": 7 / 9, "region_interval_n": 9,
+                                        "region_all_interval_coverage": 0.625, "region_all_interval_n": 8,
+                                        "interval_coverage": 0.337, "nominal_coverage": 0.9},
+                           "raw": {"interval_coverage": 0.133}}
+    path.write_text(json.dumps(report))
+    response = client.get("/ghost/quality/")
+    assert response.status_code == 200
+    content = response.content
+    assert b"Region intervals contained the true value in 7 of 9 cases (target 90%)" in content
+    assert b"0.337" not in content and b"0.133" not in content and b"0.625" not in content
+    assert b"Sites needed for 80% power to detect a 10% decline" in content
+    assert content.index(design_report["recommendation"].encode()) < content.index(b"Sites needed for 80%")
+    assert b"<td>67" in content and b"901" not in content
+    text = b" ".join(content.split())
+    assert b"mean raw change was -4 percentage points and the true change was 0 percentage points" in text
+    assert b"mean raw change was -17 percentage points and the true change was -10 percentage points" in text
+
+
+def test_plan_labels_candidate_total_only_when_present(ghost):
+    client, folder, _ = ghost
+    path = folder / "field_plan.json"
+    field = json.loads(path.read_text())
+    selected = [row for row in field["selected"] if row["region"] == "NORTH"]
+    selected_total = sum(row["priority"] for row in selected)
+    field["regions"]["NORTH"].update(priority_total=505)
+    path.write_text(json.dumps(field))
+    old = client.get("/ghost/plan/")
+    assert b"Priority of all candidates" not in old.content
+    assert b"Priority total" not in old.content
+    assert f"<dt>Priority of selected sites</dt><dd>{selected_total:.3f}".rstrip("0").rstrip(".").encode() in old.content
+    assert b"<dd>505</dd>" not in old.content
+    field["regions"]["NORTH"].update(priority_total=selected_total, candidate_priority_total=505)
+    path.write_text(json.dumps(field))
+    new = client.get("/ghost/plan/")
+    assert new.status_code == 200
+    assert b"<dt>Priority of all candidates</dt><dd>505</dd>" in new.content
 
 
 def test_overview_and_plan_numbers_come_from_the_files(ghost):

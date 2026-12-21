@@ -515,3 +515,49 @@ Draft PR #28 is open. The polish adds explicit counts of site surveys without de
 The overview now shows the relative change in mean active minutes from W1 to W2 beside the per-wave effort and firmware shares. It leaves the percentage blank when the baseline is zero or either wave lacks a mean. This uses the same cleaned survey rows as the strip. The isolated real cleaning preview rendered North −47%, Central −51%, and South +6%, verified directly against the wave means. These are survey-effort changes, independent of occupancy estimates.
 
 Refreshed the five sample screenshots and verified their 390 px layout. The core command above returned 255 passed, 2 warnings in 26.18s. A full ghost_v1 run is still pending the stages on main.
+
+## Ghost results follow-up, 21 Dec 2026
+
+**TASK** Show the survey replay and next-survey design, distinguish selected priority from candidate priority, and replace the legacy interval statistic.
+
+**BRANCH** vision/ghost-app-2 from origin/main at fbfc532.
+
+**STATUS** Implemented and checked with both teammate artifact shapes and with those files absent.
+
+**WHAT CHANGED** `app/ghost/charts.py`, the overview and its stylesheet render the unchanged-survey trace, accessible chart values, and the observed-minus-replay W3 gap. `views.py` and the quality template show the survey-design recommendation, power table, simulation checks, and regional coverage. The field-plan cards label both priority totals. `tests/app/test_ghost_pages.py` supplies both new fixtures and verifies the waiting states and displayed values.
+
+**HOW TO RUN**
+
+~~~sh
+.venv-vision/bin/python -m pytest -q --ignore=tests/vision --ignore=tests/audio
+.venv-vision/bin/python app/manage.py runserver
+~~~
+
+Set CANOPY_GHOST_DATASET to the folder with the reports. The existing sample generator can still produce the waiting-state dataset.
+
+**OUTPUTS** The app writes no files. Captured all five pages from Django in the two fixture states, with the sample banner visible, in `/private/tmp/canopy-ghost-app-2/screenshots/{present,waiting}/`.
+
+- overview.png shows the three replay traces and W3 gaps, or the replay waiting notice and existing regional chart.
+- quality.png shows the recommendation, power table, ghost check and regional coverage, or the survey design waiting notice.
+- plan.png shows separate selected and candidate priorities when the updated fields are available.
+- species.png and site.png verify the unaffected routes still render in both states.
+
+**CHOICES** The replay provides its own paired observed and corrected rates wherever supplied. Existing regional results remain available when replay is missing. For older plans without a candidate total, derive selected priority from the actual selected rows rather than displaying the old pool total under the new label. The coverage sentence uses regional coverage, case count and the artifact's nominal target. Old interval fields are hidden.
+
+**RESULTS / TESTS** Core test run returned 277 passed, 1 skipped, 2 warnings in 31.42s. The upstream availability test skips when every stage is built. The focused run initially had one whitespace-sensitive ghost-check assertion fail, which was corrected. Both browser previews loaded all five pages and fit a 390 px viewport. The screenshots contain fixture values, not teammate results.
+
+Also ran the organizer data with main's cleaning and occupancy stages and the Audio producer's `feb49ac` plan and evaluation in a temporary directory. The first archive run reached planning and failed because the producer reads Git provenance. With an isolated Git reference to the producer commit, planning and evaluation passed the contract. All five pages returned HTTP 200 against that output. The quality page rendered 579 of 600 cases at a 90% target, both priority labels appeared in every regional card, and the two absent reports showed waiting. The logs are under `/private/tmp/canopy-ghost-app-2/`.
+
+**NOT TESTED** Teammate-produced replay and survey-design files were unavailable in the local artifacts during this check.
+
+**REVIEW FIRST** The W3 observed-minus-replay calculation, the legacy priority fallback, and the coverage sentence.
+
+**DOCS UPDATED** Ghost README and Vision worklog.
+
+**CONTRACT** Artifacts remain read-only. New inputs follow the shapes in the handoff brief.
+
+**DEPENDENCIES ADDED** None.
+
+**KNOWN ISSUES / RISKS** The core run emitted the existing joblib physical-core discovery and pandas downcasting warnings.
+
+**TIME SPENT** Approximately 6 minutes through browser verification.
