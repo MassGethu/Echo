@@ -1,5 +1,5 @@
 {% if missing %}<div class="waiting">
   <p>{{ what }}</p>
   <p>Still to run: {% for m in missing %}<b>{{ m.stage }}</b>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
-  <code>python -m canopy.pipeline.run --config {{ data.cfg.path.parent.name }}/{{ data.cfg.path.name }} --available</code>
+  {% if not data.reference %}<code>python -m canopy.pipeline.run --config {{ data.cfg.path.parent.name }}/{{ data.cfg.path.name }} --available</code>{% endif %}
 </div>{% endif %}

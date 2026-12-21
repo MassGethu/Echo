@@ -85,3 +85,4 @@ input{font:inherit;color:inherit;min-height:44px;padding:0 12px;background:#ecef
 .steps li::before{content:"";position:absolute;left:4px;top:20px;width:14px;height:14px;border:2px solid currentColor;border-radius:50%}
 .steps li.done{color:var(--ink)}.steps li.done::before{background:var(--wash)}
 .steps li[aria-current]{color:var(--ink);font-weight:700}.steps li[aria-current]::before{border-color:var(--grid);background:var(--grid);animation:wait 1.2s ease-in-out infinite alternate}@keyframes wait{to{transform:scale(.55)}}
+.experiment h3{margin:26px 0 6px}.experiment details{margin-top:12px}.experiment summary{cursor:pointer;padding:8px 0}

@@ -2,7 +2,7 @@
 {% block title %}{{ data.id }} overview, Canopy{% endblock %}
 {% block main %}
 <section class="lead">
-  <h1>{% if counts %}{% if unfamiliar %}{{ unfamiliar }} detection{{ unfamiliar|pluralize }} match{{ unfamiliar|pluralize:"es," }} nothing we know{% else %}Every clear detection matches something we know{% endif %}{% elif files %}The files are in, and no decisions yet{% else %}Nothing has been read yet{% endif %}</h1>
+  <h1>{% if counts %}{% if unfamiliar %}{{ unfamiliar }} detection{{ unfamiliar|pluralize }} match{{ unfamiliar|pluralize:"es," }} nothing we know{% elif known %}Every clear detection matches something we know{% elif noise == total %}Only noise here, no animals{% else %}Nothing here is clear enough to name{% endif %}{% elif files %}The files are in, and no decisions yet{% else %}Nothing has been read yet{% endif %}</h1>
   {% if files %}<p>From {{ files.audio }} recording{{ files.audio|pluralize }} and {{ files.image }} photo{{ files.image|pluralize }}{% if files.sites %} at {{ files.sites }} site{{ files.sites|pluralize }}{% endif %}.
   {% if files.unreadable %}{{ files.unreadable }} file{{ files.unreadable|pluralize }} could not be read.{% endif %}
   {% if files.duplicates %}{{ files.duplicates }} {{ files.duplicates|pluralize:"is an exact copy,are exact copies" }}.{% endif %}</p>{% endif %}

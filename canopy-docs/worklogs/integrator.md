@@ -137,3 +137,11 @@ Addition, 20 Dec: recordings. `.venv-audio` and the Perch ONNX model (788 MB on 
 - The Inspector shows the sound model's first guesses without scores, because they are all close to 1.00. The noise chance comes from `noise_clf_perch.joblib`, once `fit` has run for that dataset.
 - `brain/fit` gave a temperature of 0.0067 on this run, the fault that `brain/calibration` (PR 10) is meant to fix.
 - Checked: 157 core tests, 14 audio tests, a rain and a cow recording in the browser.
+
+TASK: INT-05, app fixes found by the Nilgiris rerun (22 Dec)
+BRANCH: integrator/app-fixes, with PR 35 and PR 25 merged
+STATUS: done
+WHAT CHANGED: `views.overview` sends an upload to its verdict or its error. The overview headline has its own wording for noise-only and unclear results. `views.evaluation` shows every space, every few-shot example count, all baselines, the four-category matrix and per-species results.
+TESTS: core 286 passed, 1 skipped; vision 17; audio 16. Real Nilgiris pages and six uploads opened with status 200.
+NOT TESTED: the pipeline on Nilgiris with the three-box cap. `eval.json` still describes the run without it.
+KNOWN ISSUES / RISKS: on photos the confidence-only baseline makes better known/unfamiliar decisions than our gates (E2). Sent to Brain.

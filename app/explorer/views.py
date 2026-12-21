@@ -45,6 +45,8 @@ def home(request):
 
 def overview(request, dataset_id: str):
     data = _dataset(dataset_id)
+    if data.reference:  # one uploaded file has no patterns or totals to summarise; show its verdict or its error
+        return redirect("upload_result", data.home.id, data.cfg.dataset_id)
     observations, units = data.file("observations.parquet"), data.units()
     context = {"missing": data.missing("observations.parquet", "decisions.parquet", "cases.json")}
     if observations is not None:
@@ -59,7 +61,8 @@ def overview(request, dataset_id: str):
         context["total"] = len(decided)
         context["counts"] = [{"key": c, "name": CATEGORY_NAMES[c], "n": counts[c],
                               "share": 100 * counts[c] / len(decided)} for c in CATEGORIES]
-        context["unfamiliar"] = counts["UNFAMILIAR"]
+        context["unfamiliar"], context["known"], context["noise"] = (
+            counts["UNFAMILIAR"], counts["KNOWN"], counts["NOISE"])
         species = Counter(s for names in decided.loc[decided["category"] == "KNOWN", "species"] for s in names)
         top = max(species.values(), default=1)
         context["species"] = [{"name": s, "n": n, "share": 100 * n / top} for s, n in species.most_common(12)]
@@ -198,20 +201,75 @@ def decide_case(request, dataset_id: str, case_id: str, kind: str):
     return redirect(back + ("&new=1" if kind == CaseAction.CONFIRM else ""))
 
 
+MEASURE_NAMES = {
+    "accuracy": "Right species", "macro_f1": "Macro F1", "auroc": "AUROC", "f1": "F1", "ari": "ARI", "nmi": "NMI",
+    "fpr_at_95_tpr": "FPR at 95% TPR (lower is better)",
+    "false_acceptance_rate": "Unfamiliar wrongly called known (lower is better)",
+    "known_coverage": "Known animals accepted as known",
+    "known_accuracy_after_rejection": "Right species when accepted",
+    "max_softmax_probability": "Confidence only", "msp_only": "Confidence only",
+    "closed_set_probe": "Always names a species", "oracle_kmeans": "K-means, told the species count",
+    "mean_rank": "Mean rank (lower is better)", "coverage": "Share placed in a cluster",
+}
+
+
+def _measured(value) -> str:
+    if value is None:
+        return "not measured"
+    return f"{value:.3f}" if isinstance(value, float) else str(value)
+
+
+def _measure_name(name: str) -> str:
+    return MEASURE_NAMES.get(name, name.replace("_", " ").capitalize())
+
+
+def _result_table(result: dict, title: str) -> dict:
+    """One measured result: Canopy beside its baselines, exactly as the evaluation file has it."""
+    metrics = result.get("metrics") or {}
+    baselines = [b for b in [result.get("baseline"), *(result.get("additional_baselines") or [])] if b and b.get("name")]
+    labels, matrix = metrics.get("confusion_labels") or [], metrics.get("confusion_matrix") or []
+    if not set(labels) <= set(CATEGORIES):  # a species-by-species matrix is too wide to read
+        labels, matrix = [], []
+    by_species = metrics.get("per_class") or metrics.get("per_class_recall") or {}
+    columns = list(dict.fromkeys(key for row in by_species.values() for key in row))
+    return {
+        "title": title, "n": result.get("n"), "reason": result.get("reason"),
+        "baselines": [_measure_name(b["name"]) for b in baselines],
+        "rows": [{"name": _measure_name(name), "value": _measured(value),
+                  "baselines": [_measured((b.get("metrics") or {}).get(name)) for b in baselines]}
+                 for name, value in metrics.items() if not isinstance(value, (dict, list))],
+        "matrix_labels": [CATEGORY_NAMES.get(c, c) for c in labels],
+        "matrix": [{"name": CATEGORY_NAMES.get(c, c), "counts": row}
+                   for c, row in zip(labels, matrix) if any(row)],
+        "species_columns": [_measure_name(c) for c in columns],
+        "species": [{"name": name, "values": [_measured(row.get(c)) for c in columns]}
+                    for name, row in sorted(by_species.items())],
+    }
+
+
+def _result_tables(experiment: dict) -> list[dict]:
+    """A table per space and, for few-shot, per number of examples. Older files only have the headline."""
+    tables = []
+    for key, result in (experiment.get("by_space") or {}).items():
+        space = result.get("space") or key.rpartition("/")[2]
+        title = SPACE_NAMES.get(space, space)
+        if "by_k" in result:
+            tables += [_result_table(r, f"{title}, {k} example{'' if str(k) == '1' else 's'}")
+                       for k, r in sorted(result["by_k"].items(), key=lambda item: int(item[0]))]
+        else:
+            tables.append(_result_table(result, title))
+    return tables or [_result_table(experiment, SPACE_NAMES.get(experiment.get("space"), experiment.get("space") or ""))]
+
+
 def evaluation(request, dataset_id: str):
     data = _dataset(dataset_id)
     report = data.file("eval.json")
     context = {"missing": data.missing("eval.json"), "report": report}
     if report:
-        context["experiments"] = []
-        for key, e in report.get("experiments", {}).items():
-            baseline = e.get("baseline") or {}
-            rows = [{"name": name.replace("_", " "), "value": value, "baseline": (baseline.get("metrics") or {}).get(name)}
-                    for name, value in (e.get("metrics") or {}).items()]
-            context["experiments"].append({"key": key, "title": key.partition("_")[2].replace("_", " ") or key,
-                                           "code": key.partition("_")[0], "space": SPACE_NAMES.get(e.get("space"), e.get("space")),
-                                           "n": e.get("n"), "notes": e.get("notes"), "rows": rows,
-                                           "baseline_name": (baseline.get("name") or "").replace("_", " ")})
+        context["experiments"] = [
+            {"code": key.partition("_")[0], "title": key.partition("_")[2].replace("_", " ") or key,
+             "notes": e.get("notes"), "tables": _result_tables(e)}
+            for key, e in report.get("experiments", {}).items()]
     return _page(request, "evaluation", data, "evaluation", **context)
 
 

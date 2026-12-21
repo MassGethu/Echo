@@ -112,3 +112,39 @@ def test_a_unit_shows_the_verdict_of_the_primary_space(tmp_path):
     for primary, category in (("bioclip", "UNFAMILIAR"), ("dinov2", "KNOWN"), (None, "UNFAMILIAR")):
         write_json(path, {**fitted, "primary_spaces": {"image": primary}})
         assert Dataset(cfg).unit(row["unit_id"])["category"] == category
+
+
+def test_evaluation_shows_every_space_and_example_count(client, repo):
+    def result(value, **metrics):
+        return {"n": 7, "metrics": {"query_accuracy": value, **metrics},
+                "baseline": {"name": "no_new_class", "metrics": {"query_accuracy": 0.111}}}
+
+    path = repo / "artifacts/demo/eval.json"
+    path.write_text(json.dumps({"holdout": {"test_species": []}, "experiments": {
+        "E1_known_recognition": {"by_space": {"image/bioclip": {"space": "bioclip", "metrics": {
+            "accuracy": 0.666, "confusion_labels": ["Bos frontalis"], "confusion_matrix": [[987]]}}}},
+        "E3_four_category": {"by_space": {
+            "audio/perch": {"space": "perch", "metrics": {
+                "macro_f1": 0.222, "confusion_labels": ["KNOWN", "NOISE"], "confusion_matrix": [[41, 2], [0, 0]]}},
+            "image/bioclip": {"space": "bioclip", "metrics": {}, "reason": "No noise photos."}}},
+        "E8_fewshot": {"by_space": {"image/bioclip": {"space": "bioclip", "by_k": {
+            "3": result(0.333, per_class_recall={"Cuon alpinus": {"recall": 0.444, "n": 5}}), "1": result(0.555)}}}}}}))
+    try:
+        page = client.get("/demo/evaluation/").content.decode()
+    finally:
+        path.unlink()
+    assert "0.666" in page and "987" not in page
+    assert "0.222" in page and ">41<" in page and "Not measured: No noise photos." in page
+    assert page.index("Photos, 1 example ") < page.index("Photos, 3 examples ") and "0.333" in page and "0.555" in page
+    assert "Cuon alpinus" in page and "0.444" in page and "{&#x27;" not in page and "No new class" in page
+
+
+@pytest.mark.parametrize(("category", "headline"), [
+    ("NOISE", "Only noise here, no animals"), ("KNOWN", "Every clear detection matches something we know"),
+    ("AMBIGUOUS", "Nothing here is clear enough to name")])
+def test_overview_headline_matches_the_decisions(client, monkeypatch, category, headline):
+    from explorer.store import Dataset
+
+    units = Dataset.units
+    monkeypatch.setattr(Dataset, "units", lambda self: units(self).assign(category=category))
+    assert headline in client.get("/demo/").content.decode()

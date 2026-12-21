@@ -88,6 +88,13 @@ def test_damaged_file_is_explained(client, models):
     assert "could not be opened" in page
 
 
+def test_an_uploads_overview_leads_to_its_verdict_or_error(client, models):
+    for file, wanted in ((photo(), "No decision yet"), (SimpleUploadedFile("a.jpg", b"nope"), "could not be opened")):
+        upload_id = send(client, file).url.rstrip("/").rsplit("/", 1)[1]
+        page = client.get(f"/empty~{upload_id}/", follow=True).content.decode()
+        assert wanted in page and "Still to run" not in page
+
+
 def test_interrupted_and_unknown_uploads(client, repo, models):
     from explorer import store
     cfg = infer.new_upload(store.open_dataset("empty").cfg, "x.jpg", lambda target: target.write_bytes(b"x"))
