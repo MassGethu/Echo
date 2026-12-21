@@ -520,3 +520,41 @@ regional summaries to use only its fold predictions, the two evaluation
 tests passed again. PR 27 is open as a draft. The latest fetch found
 `data/ghost-clean` but no `brain/ghost-occupancy`, so the model-backed
 evaluation remains unverified.
+
+### GHO-03 organiser-data integration
+
+TASK: Run the full Ghost pipeline and verify CAL evaluation
+BRANCH: audio/ghost-plan, PR 27
+STATUS: done
+WHAT CHANGED: Evaluation JSON and README disclose the use of unlabeled
+surveys in prior estimation and the limits of reusing CAL-tuned settings.
+HOW TO RUN: In an isolated checkout of this branch, add only
+`canopy/ghost/clean` from `6afb5e5` and `canopy/ghost/occupancy` from
+`d808b8a` with `git archive REV PATH | tar -x`. Link the ignored
+`data/raw/ghost` directory. Run
+`python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml`
+using the core venv and this repository's Git metadata.
+OUTPUTS: All four stages passed the contract. The priority table has 120
+rows. The BLIND field plan has 18 sites at cost 30, with 6 CENTRAL, 8 NORTH
+and 4 SOUTH. Evaluation covers 60 CAL sites in five folds of 12 sites.
+CHOICES: Preserve upstream model and configuration. Report that the upstream
+trend defaults were chosen using organiser CAL folds. Independently check
+the raw baseline against cleaned detections and CAL reference rows.
+RESULTS: On 2,400 CAL rows, corrected and raw Brier scores were 0.102 and
+0.257, and AUROC was 0.933 and 0.744. On 600 site/species pairs, loss F1 was
+0.612 and 0.458. Of 160 raw loss flags, 97 were false. Independent checks
+confirmed four held-out sites per region per fold, unique visits and true-loss
+weights for every deterministic fold plan and baseline. The configured
+0.90 probability interval contained zero of the observed binary outcomes.
+This diagnostic does not measure coverage of the underlying probabilities.
+TESTS: `python -m pytest -q tests/ghost tests/test_contract.py` passed 60
+tests. A second occupancy, plan and evaluation run matched SHA checks for
+the priority parquet and both JSON reports at the same revision.
+NOT TESTED: BLIND accuracy, since no reference truth is available.
+REVIEW FIRST: Evaluation disclosures in `canopy/ghost/evaluate/__init__.py`.
+DOCS UPDATED: Evaluate README and this worklog.
+CONTRACT: compliant.
+DEPENDENCIES ADDED: none.
+KNOWN ISSUES / RISKS: Upstream CAL threshold selection limits interpretation
+of label and field-plan performance as independent tuning validation.
+TIME SPENT: About three minutes.

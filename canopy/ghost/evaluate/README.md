@@ -6,7 +6,11 @@ with clean artifacts and the occupancy Python API. The report
 detector changes with raw detections on synthetic CAL sites. All waves
 for a site go into the same fold. A seeded shuffle distributes CAL sites
 round-robin within each region. Fit receives training truth only and
-predict receives no truth. BLIND sites have no reference truth.
+predict receives no truth. The occupancy model can use unlabeled surveys
+from all sites when estimating priors. Trend settings stay fixed across
+folds. Upstream defaults tuned on these CAL sites limit how independently
+the label and plan metrics can validate those choices. BLIND sites have
+no reference truth.
 
 - **Occupancy.** Brier is mean squared probability error. Log loss penalizes
   confident wrong predictions more strongly. AUROC measures how often an

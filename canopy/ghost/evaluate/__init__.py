@@ -185,6 +185,10 @@ def run(cfg: Config) -> None:
     payload["plan"] = {"folds": plans, "n_feasible": sum(p["status"] == "ok" for p in plans)}
     payload["disclosures"] += [
         "Raw detections have no uncertainty interval. Undefined metrics are null.",
+        "Folds hold out reference truth from fit. The occupancy model may use unlabeled surveys "
+        "from all sites to estimate occupancy priors.",
+        "Trend settings are fixed across folds. If their upstream defaults were chosen on these "
+        "CAL sites, label and plan metrics do not independently validate that tuning.",
         "Coverage compares a binary outcome with a probability interval and is descriptive, not calibration of that interval.",
         "Plans are omitted for folds that cannot meet the configured budget and regional minimum.",
     ]
