@@ -84,9 +84,10 @@ def test_stage_is_deterministic_and_contract_valid(prepared):
     cfg, data = prepared
     run(cfg)
     assert not check_dataset(cfg.artifacts)
-    hashes = {name: table_path(cfg, name).read_bytes() for name in OUTPUTS}
+    paths = [table_path(cfg, name) for name in OUTPUTS] + [cfg.artifacts / "ghost_replay.json"]
+    originals = {path: path.read_bytes() for path in paths}
     run(cfg)
-    assert all(table_path(cfg, name).read_bytes() == original for name, original in hashes.items())
+    assert all(path.read_bytes() == original for path, original in originals.items())
     assert len(read_table(cfg, "ghost_occupancy")) == len(data.sites) * len(data.species) * len(cfg["waves"])
 
 

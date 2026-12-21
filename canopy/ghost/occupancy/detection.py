@@ -64,14 +64,18 @@ class ObservationModel:
     columns: pd.Index
     score_probs: dict[str, np.ndarray]
 
-    def likelihood(self, rows: pd.DataFrame, features: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-        """Return any-detection probabilities and observed row log likelihoods."""
-        if self.classifier is None or rows.empty:
-            probability = np.full(len(rows), self.marginal)
+    def detection_probability(self, features: pd.DataFrame) -> np.ndarray:
+        """Return probabilities for a supplied observation design."""
+        if self.classifier is None or len(features) == 0:
+            probability = np.full(len(features), self.marginal)
         else:
             matrix = features.reindex(columns=self.columns, fill_value=0).to_numpy(dtype=float)
             probability = self.classifier.predict_proba(matrix)[:, 1]
-        probability = np.clip(probability, THRESHOLD, 1 - THRESHOLD)
+        return np.clip(probability, THRESHOLD, 1 - THRESHOLD)
+
+    def likelihood(self, rows: pd.DataFrame, features: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+        """Return any-detection probabilities and observed row log likelihoods."""
+        probability = self.detection_probability(features)
         hits = rows["detected"].eq(1).to_numpy()
         log_likelihood = np.where(hits, np.log(probability), np.log1p(-probability))
         if self.score_probs:
