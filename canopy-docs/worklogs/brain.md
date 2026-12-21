@@ -248,3 +248,77 @@ DOCS UPDATED: Brain and evaluation READMEs.
 CONTRACT: Fixture and smoke artifacts passed validation.
 DEPENDENCIES ADDED: None.
 TIME SPENT: Not tracked.
+
+## GHO-02 / Detection-corrected occupancy
+
+```text
+TASK: GHO-02
+BRANCH: brain/ghost-occupancy
+STATUS: partial, contract-valid on shared fixture inputs
+WHAT CHANGED: Occupancy package fits true and false detection, an EM occupancy prior, and site and regional summaries. Tests cover truth isolation, trend recovery, missing outputs and repeatability.
+HOW TO RUN: python -m tests.fixtures.ghost.make_artifacts --dataset-id ghost_fixture
+            python -m canopy.ghost.run --config configs/ghost/ghost_fixture.yaml --stages occupancy
+OUTPUTS: ghost_occupancy.parquet, ghost_trends.parquet, ghost_region_trends.parquet
+CHOICES: Species-pooled shrinkage stabilises the regional wave priors. Resampling whole sites retains the shared uncertainty in the observation model across waves. No score effect is assumed by default.
+RESULTS: The regional trend regression passed on the synthetic fixture. Organiser CAL estimates are pending.
+TESTS: python -m pytest -q tests/ghost/test_occupancy_model.py — 5 passed; Ghost runner reported contract OK.
+NOT TESTED: Organiser clean-to-occupancy run and genuine-loss performance on organiser CAL.
+REVIEW FIRST: occupancy/model.py (truth access, prior estimation) and occupancy/summary.py (draw aggregation and label order).
+DOCS UPDATED: Occupancy README and public API docstrings.
+CONTRACT: Fixture outputs compliant.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: The clean stage is absent from origin/main and no data/ghost-clean ref was advertised.
+TIME SPENT: See task history.
+```
+
+### Open questions
+
+- Organiser CAL calibration and final thresholds depend on the published clean stage.
+
+### Contract requests
+
+- Occupancy thresholds are overridable in the existing config section and default in the occupancy package because this branch does not own the shared YAML files.
+- If callers need to reproduce the joint intervals from Parquet, add a draw artifact to the contract. The current summaries preserve joint draws while the predictions are in memory.
+
+### GHO-02 verification update
+
+- `python -m canopy.ghost.run --config configs/ghost/ghost_fixture.yaml --stages occupancy` reported `contract OK` twice on fixture clean tables from `python -m tests.fixtures.ghost.make_artifacts --dataset-id ghost_fixture`. The stage wrote 576 occupancy rows, 144 site trends and 252 regional summaries. All three files passed a second-run `shasum -a 256 -c artifacts/ghost_fixture_occupancy.sha256`.
+- `python -m pytest -q --ignore=tests/vision --ignore=tests/audio` reported `247 passed, 1 warning in 54.69s`. The warning came from joblib's physical-core detection. The final suite also tests a regional interval whose joint draws cancel the variation at individual sites.
+- `python -m canopy.ghost.occupancy.validate_cal --config configs/ghost/ghost_fixture.yaml --folds 4 --compare-score-bins 5` exercised region-stratified CAL folds, calibration bins, Brier scores, regional changes and genuine-loss precision and recall. The fixture tests favored the corrected model over the raw baseline for Brier and regional change. Adding score bins did not improve fixture CAL Brier. The provisional direction probability of 0.70 and minimum change of 0.25 maximize the genuine-loss F1 grid on the grouped fixture predictions. Selection and scoring use the same folds, so the threshold comparison is preliminary. The configuration keeps score bins disabled pending organiser CAL validation.
+- The initial fixture CLI run failed because pandas dropped the level names during factorization. The grouping now accesses the species level by its position. The runner then passed.
+- `python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml --stages occupancy` stopped because the five clean input tables were absent. GitHub had no clean-stage ref at the final fetch. The organiser CSVs are present under the ignored `data/raw/ghost/` folder. Organiser CAL metrics and a `ghost_v1` contract pass remain pending.
+- Draft PR 2 is open. Approximate implementation and verification time for both branches was 12 minutes.
+
+### GHO-02 / Organiser clean-stage verification
+
+```text
+TASK: GHO-02 final verification
+BRANCH: brain/ghost-occupancy
+STATUS: done
+WHAT CHANGED: Adopted the organiser CAL direction threshold and updated the README. The earlier clean-stage blocker is resolved.
+HOW TO RUN: With the six CSVs under data/raw/ghost/ and the clean stage from MassGethu/Echo:data/ghost-clean at 6afb5e5, run python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml --stages clean, then run the same command with --stages occupancy on this branch. Repeat for configs/ghost/ghost_fixture.yaml after python -m tests.fixtures.ghost.make_raw.
+OUTPUTS: ghost_v1 produced 4,800 occupancy rows, 1,200 site trends and 396 regional rows. ghost_fixture produced 576 occupancy rows, 144 site trends and 252 regional rows.
+CHOICES: Organiser CAL folds selected a 0.75 direction probability and 0.25 absolute change by genuine-loss F1 for the model without score bins. Five score bins moved Brier from 0.10177 to 0.10143 while calibration error rose from 0.02125 to 0.02165 and regional change MAE rose from 0.03508 to 0.03542. Kept the simpler model for similar performance across criteria.
+RESULTS: Preliminary organiser CAL, five region-stratified site-grouped folds, 60 sites, 2,400 occupancy rows, 600 site–species trends. Corrected/raw Brier 0.10177/0.25708, calibration error 0.02125/0.25708, regional change MAE 0.03508/0.08083. Genuine-loss precision 0.67708/0.39375 and recall 0.56522/0.54783, from 96/160 loss calls against 115 true declines. Threshold selection and scoring reuse these folds. BLIND truth was unavailable and was never accessed.
+TESTS: Both clean and occupancy stages reported contract OK on ghost_v1 and ghost_fixture. Two occupancy runs had byte-identical Parquet files on both. python -m pytest -q --ignore=tests/vision --ignore=tests/audio gave 248 passed, 3 warnings in 55.04s.
+NOT TESTED: Independent organiser holdout beyond the grouped CAL folds.
+REVIEW FIRST: Fit truth access, site resampling, and the regional trend comparison.
+DOCS UPDATED: Occupancy README and this entry.
+CONTRACT: compliant. Clean code ran from a separate checkout and is absent from this branch.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: Corrected NORTH change overstates the decrease on held-out CAL.
+TIME SPENT: Approximately 18 minutes across the file-verdict and occupancy work.
+```
+
+Preliminary organiser CAL changes, late minus early, in probability points:
+
+| Region | Truth | Corrected | Raw |
+|---|---:|---:|---:|
+| CENTRAL | −8.50 | −10.03 | −3.00 |
+| NORTH | −3.50 | −11.84 | −7.75 |
+| SOUTH | −2.25 | −2.90 | +12.25 |
+
+- Commands for the independent CAL comparison and chosen defaults were `python -m canopy.ghost.occupancy.validate_cal --config configs/ghost/ghost_v1.yaml --compare-score-bins 5` and the same command without `--compare-score-bins`. Aryan's evaluator was already visible on its branch by the time these organiser checks ran. The preliminary checks use an independent grouping and report.
+- The team repository is `MassGethu/Echo`. Drafts [PR 29](https://github.com/MassGethu/Echo/pull/29) and [PR 30](https://github.com/MassGethu/Echo/pull/30) supersede the initial drafts on the personal remote. [PR 24](https://github.com/MassGethu/Echo/pull/24) remains open at `e629b9a`. No local robustness commits were pending. Rotation execution, refitting and E13–E16 reports remain unfinished on that branch.
+
+- A separate checkout of Aryan's branch at `53ddf0a` ran `python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml --stages evaluate` with this occupancy package and reported `contract OK`. That run was an API integration check after threshold selection.
