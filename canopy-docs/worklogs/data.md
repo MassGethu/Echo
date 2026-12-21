@@ -1917,3 +1917,21 @@ Open questions: Brief's real-data orphan/no-detector counts do not survive canon
 DEPENDENCIES ADDED: none
 KNOWN ISSUES / RISKS: Synthetic data; BLIND truth never accessed. Pooled firmware comparisons are confounded by region/time/effort/modality. Invalid required rows and conflicting keys are counted drops, not imputed. No raw data, artifacts, secrets or AI co-author lines are committed. Existing unrelated .agents/.claude untracked folders are untouched; Nilgiris and open PRs 14/15/20 untouched. Manager merges; never merged by this task.
 TIME SPENT: not measured
+
+
+TASK: Nilgiris rerun on current main / upload check (22 Dec 2026)
+BRANCH: data/nilgiris-rerun
+STATUS: done
+WHAT CHANGED: canopy-docs/runs/nilgiris_rerun.md records commands, timings, cache audit, exact before/after metrics, six uploads covering all five cases, page statuses and owner-specific failures. This file appends the worklog only.
+HOW TO RUN: cd /Users/massgethu/sarvamayam-integrator; .venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --available; .venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --force --stages fit,predict,decide,fuse,cluster,evaluate; .venv-core/bin/python -m pytest -q tests/test_contract.py. Exact executed per-stage commands and /tmp helpers are listed in the report.
+OUTPUTS: artifacts/nilgiris_v1_prev preserves the six requested old files. Refreshed nilgiris_v1 has 4543 observations (3208 images, 1335 audio), 30597 predictions, 28652 decisions, 4543 whole-file verdicts, 87 clusters/cases (82 BioCLIP, 5 Perch). Six final adhoc upload datasets remain local.
+CHOICES: Kept all source/config files unchanged; used train and holdout_val upload examples, not test-based selection. Forced downstream stages after checking source/output dates. Recorded unavailable ecology and open PR 25 rather than merging/fixing them. Full report: [nilgiris_rerun.md](../runs/nilgiris_rerun.md).
+RESULTS: Pipeline finished and artifacts match the contract. All five requested cases reported, with d split into photo/audio. Known photo/audio, noise and holdout photo matched expectations; heldout Eudynamys scolopaceus recording was falsely KNOWN Halcyon smyrnensis (confidence 0.9657980326909399). Corrupt JPEG gave clear InferError. All 18 checked final navigation/upload URLs returned HTTP 200 after redirects. Image E9 mean rank 22.043478260869566 -> 21.956521739130434; other requested headline metrics unchanged. Whole-file KNOWN 2091 -> 1717, UNFAMILIAR 1224 -> 1588, NOISE 1226 -> 1226, AMBIGUOUS 2 -> 12.
+TESTS: pytest tests/test_contract.py: 44 passed, one sandbox cache-write warning. Explicit validators report contract OK for every available stage. Six forced stages each followed by full dataset contract validation. Browser checks confirmed real results and the damaged-file message. Server port and worker-exit checks show no remaining server/workers.
+NOT TESTED: Independent unseen-file accuracy (known uploads reuse train files), model regression suites, ecology, linked fusion, unmerged PR changes, E16. No manual threshold choices or fixes were made.
+REVIEW FIRST: canopy/brain/decide.py::decision_rows and fusion_rows.py::_audio_verdict for the false acceptance; Vision PR 25 missing cap; app upload-overview warnings/noise headline and evaluation rendering. Exact outputs, file/functions and owner folders are in the report.
+DOCS UPDATED: New run report and append-only Data worklog. No module README/source changed for this check-and-report task.
+CONTRACT: compliant for all available stages; ecology intentionally unavailable under --available.
+DEPENDENCIES ADDED: none
+KNOWN ISSUES / RISKS: False acceptance above; photo cap absent from main (PR 25 open); embedding cache timestamp mismatch caused full CPU re-embedding; app overviews advertise missing clustering even for completed uploads and call pure noise a known match; evaluation page omits per-space/k results. Negative baseline comparisons retained. Runtime timer excluded a clock gap: full initial run is 4228 seconds by UTC timestamps versus 2543.76 runner seconds. No artifacts, data, weights, .env, helpers or source fixes are committed. No merge performed.
+TIME SPENT: 74.47017410198848 minutes by report-write time minus rerun log creation timestamp, including the observed clock gap.
