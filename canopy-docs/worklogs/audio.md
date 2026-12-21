@@ -500,3 +500,24 @@ TESTS: `.venv-audio/bin/python -m pytest tests/test_contract.py tests/audio -q` 
 SMOKE: `.venv-audio/bin/python -m canopy.audio.mixtures --config configs/smoke.yaml --split val` retained 15 noise mixes and two overlaps. `.venv-core/bin/python -m canopy.common smoke_mix_val` passed. WAV and provenance hashes matched throughout. The first rerun reused some windows from the previous algorithm and differed from a forced run in window and embedding bytes. After a clean embedding rebuild, cached and forced runs matched across all checked files.
 
 NOT TESTED: The balanced selector has not been rerun locally on real Nilgiris. The manager's earlier Nilgiris check covered SNR, split isolation and the contract before this follow-up. AUD-05 remains gated on PR 21 merging into main.
+
+### AUD-06 overlap reuse cap
+
+TASK: PR 21 overlap cap  
+BRANCH: audio/mixtures  
+STATUS: done for local validation  
+WHAT CHANGED: Mixture selection checks whether a lower maximum endpoint use
+is possible when the seeded coverage pass exceeds the cap. Added a cap regression test.  
+HOW TO RUN: `.venv-audio/bin/python -m pytest tests/audio/test_mixtures.py tests/test_contract.py -q`  
+OUTPUTS: Existing mixture formats.  
+CHOICES: Use both endpoint positions when counting clip reuse. Preserve the
+species-balanced pass when it attains the same cap.  
+RESULTS: The 100-clip regression produces 100 pairs with at most two uses per clip.  
+TESTS: 49 passed.  
+NOT TESTED: Full Nilgiris validation regeneration.  
+REVIEW FIRST: `_minimum_reuse`.  
+DOCS UPDATED: Audio README.  
+CONTRACT: compliant.  
+DEPENDENCIES ADDED: none.  
+KNOWN ISSUES / RISKS: Exact fallback may be slower on very large splits.  
+TIME SPENT: About five minutes.

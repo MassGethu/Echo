@@ -14,6 +14,8 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 from scipy.io import wavfile
+from scipy.optimize import Bounds, LinearConstraint, milp
+from scipy.sparse import coo_matrix
 from tqdm import tqdm
 
 from canopy.audio import stage
@@ -169,31 +171,80 @@ def _pairs(
     if len({row["group_id"] for row in known}) < 2:
         warn("Fewer than two known recording groups in the requested split; no overlaps")
         return
-    count = 0
+    accepted_pairs = []
+    rejected = set()
+
+    def render(left, right):
+        source, other = known[left], known[right]
+        first, second = samples(source["rel_path"]), samples(other["rel_path"])
+        if first is not None and second is not None:
+            try:
+                return _mix(first, second, None)
+            except ValueError as error:
+                warn(f"{source['obs_id']} + {other['obs_id']}: {error}")
+        rejected.add(tuple(sorted((left, right))))
+        return None
+
     candidates = _overlap_order(known, rng)
     candidate = next(candidates, None)
     while candidate is not None:
-        left, right = candidate
-        source, other = known[left], known[right]
-        first, second = samples(source["rel_path"]), samples(other["rel_path"])
-        accepted = False
-        if first is not None and second is not None:
-            try:
-                mixed, measured = _mix(first, second, None)
-            except ValueError as error:
-                warn(f"{source['obs_id']} + {other['obs_id']}: {error}")
-            else:
-                yield source, other, None, mixed, measured
-                count += 1
-                accepted = True
-                if count == OVERLAP_CAP:
-                    break
+        accepted = render(*candidate) is not None
+        if accepted:
+            accepted_pairs.append(candidate)
+            if len(accepted_pairs) == OVERLAP_CAP:
+                break
         try:
             candidate = candidates.send(accepted)
         except StopIteration:
             break
-    if not count:
+
+    use = Counter(index for pair in accepted_pairs for index in pair)
+    lower_bound = (2 * len(accepted_pairs) + len(known) - 1) // len(known)
+    if max(use.values(), default=0) > max(2, lower_bound):
+        while True:
+            repaired = _minimum_reuse(known, len(accepted_pairs), rejected, rng)
+            if all(render(*pair) is not None for pair in repaired):
+                if max(Counter(i for pair in repaired for i in pair).values()) < max(use.values()):
+                    accepted_pairs = repaired
+                break
+
+    for left, right in accepted_pairs:
+        mixed, measured = render(left, right)
+        yield known[left], known[right], None, mixed, measured
+    if not accepted_pairs:
         warn("No decodable cross-species, cross-group overlap pairs")
+
+
+def _minimum_reuse(known, count, rejected, rng):
+    """Minimize maximum endpoint use at a fixed number of distinct pairs."""
+    labels = np.array([row["label"] for row in known])
+    groups = np.array([row["group_id"] for row in known])
+    left, right = np.triu_indices(len(known), k=1)
+    eligible = (labels[left] != labels[right]) & (groups[left] != groups[right])
+    left, right = left[eligible], right[eligible]
+    for a, b in rejected:
+        eligible = (left != a) | (right != b)
+        left, right = left[eligible], right[eligible]
+
+    n, m = len(known), len(left)
+    edges, clips = np.arange(m), np.arange(n)
+    matrix = coo_matrix(
+        (np.r_[np.ones(3 * m), -np.ones(n)],
+         (np.r_[left, right, np.full(m, n), clips], np.r_[edges, edges, edges, np.full(n, m)])),
+        shape=(n + 1, m + 1),
+    ).tocsc()
+    # The sum of seeded tie-break costs is below one, so the cap dominates.
+    result = milp(
+        np.r_[rng.random(m) / (count + 1), 1.0],
+        integrality=np.ones(m + 1),
+        bounds=Bounds(0, np.r_[np.ones(m), count]),
+        constraints=LinearConstraint(matrix, np.r_[np.full(n, -np.inf), count], np.r_[np.zeros(n), count]),
+        options={"mip_rel_gap": 0.0},
+    )
+    if not result.success:
+        raise RuntimeError(f"Overlap selection failed: {result.message}")
+    return list(zip(left[result.x[:m] > 0.5], right[result.x[:m] > 0.5], strict=True))
+
 
 
 def _signature(path: Path) -> list[int] | None:

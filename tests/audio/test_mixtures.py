@@ -161,3 +161,16 @@ def test_overlap_balances_clip_coverage_before_species_pairs():
     assert max(species_use.values()) - min(species_use.values()) <= 2
     assert pairs == select(17)
     assert pairs != select(18)
+
+
+def test_overlap_cap_two_when_split_permits():
+    from collections import Counter
+
+    known = [
+        dict(label=f"species-{i % 4}", group_id=f"group-{i}", rel_path=str(i))
+        for i in range(100)
+    ]
+    voice = np.array([0.1, 0.3, -0.5], dtype=np.float32)
+    pairs = list(mixtures._pairs(known, [], 17, lambda _: voice, lambda _: None))
+    assert len(pairs) == 100
+    assert max(Counter(row["rel_path"] for left, right, *_ in pairs for row in (left, right)).values()) == 2
