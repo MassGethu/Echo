@@ -1,6 +1,10 @@
 """Brain upload scoring uses fitted gates without mutating reference files."""
 
 from hashlib import sha256
+
+from pandas.testing import assert_frame_equal
+
+from canopy.brain import fuse
 import json
 
 import numpy as np
@@ -90,3 +94,8 @@ def test_upload_photo_uses_primary_despite_secondary_known(tmp_path):
     assert read_table(upload, "fused").fused_category.tolist() == ["UNFAMILIAR"]
     assert check_dataset(upload.artifacts) == []
     assert _snapshot(reference.artifacts) == before
+
+    uploaded = read_table(upload, "fused")
+    write_json(upload.artifacts / "models" / "thresholds.json", thresholds)
+    fuse.run(upload)
+    assert_frame_equal(uploaded, read_table(upload, "fused"))

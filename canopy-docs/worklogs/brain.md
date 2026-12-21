@@ -322,3 +322,39 @@ Preliminary organiser CAL changes, late minus early, in probability points:
 - The team repository is `MassGethu/Echo`. Drafts [PR 29](https://github.com/MassGethu/Echo/pull/29) and [PR 30](https://github.com/MassGethu/Echo/pull/30) supersede the initial drafts on the personal remote. [PR 24](https://github.com/MassGethu/Echo/pull/24) remains open at `e629b9a`. No local robustness commits were pending. Rotation execution, refitting and E13–E16 reports remain unfinished on that branch.
 
 - A separate checkout of Aryan's branch at `53ddf0a` ran `python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml --stages evaluate` with this occupancy package and reported `contract OK`. That run was an API integration check after threshold selection.
+
+## Whole-file media verdicts
+
+TASK: Audio clip consensus and strongest photo box
+BRANCH: brain/file-verdict
+STATUS: partial, local verification complete except real validation
+WHAT CHANGED: Shared file fusion in `fusion_rows.py`, called by batch and upload. `decide.py` supplies an ambiguous verdict for an animal box without species evidence. Added audio, photo and batch/upload regressions.
+HOW TO RUN: `python -m canopy.brain.fuse --config <config>` after decisions. Upload calls the same aggregation through `decide_upload`.
+OUTPUTS: `fused.parquet`, one row per file with unit verdicts.
+CHOICES: An unresolved KNOWN plurality is ambiguous. With no directly ambiguous clip, agreement on ambiguity has no unit confidence score and uses zero. Equal detector scores break by unit ID. Batch's existing optional ecological adjustment still applies to the selected unit's support.
+RESULTS: Fixture tests cover 22 unfamiliar versus one known, ties, all noise, strongest animal box and batch/upload equality.
+TESTS: `.venv-core/bin/python -m pytest -q tests/test_contract.py tests/brain`.
+NOT TESTED: Nilgiris validation acceptance and known accuracy because the media artifacts are absent.
+REVIEW FIRST: `canopy/brain/fusion_rows.py`.
+DOCS UPDATED: Brain README and fusion docstrings.
+CONTRACT: Fused and decision schemas preserved.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: PR 24 returned HTTP 404 and GitHub advertised no `brain/robustness` branch or PR 24 head. This checkout has no pending work on it.
+TIME SPENT: See task history.
+
+### Open questions
+
+- Nilgiris validation artifacts and PR 24 may be in another checkout or remote.
+
+### Whole-file verification update
+
+- `python -m pytest -q tests/test_contract.py tests/brain` reported `76 passed, 1 skipped in 11.37s`. The first run with the unscored-box fallback failed an assertion that expected the box to be omitted. The updated regression confirms the strongest box can contribute an ambiguous verdict with zero confidence when it lacks species evidence.
+- Draft PR 1 is open. GitHub returned HTTP 404 for PR 24 with the authenticated request. No pending robustness commits were available to push.
+
+### Whole-file team handoff
+
+[Team draft PR 29](https://github.com/MassGethu/Echo/pull/29) supersedes the initial draft on the personal remote. [PR 24](https://github.com/MassGethu/Echo/pull/24) is open on the team repository at `e629b9a`, with no local robustness commits pending. Rotation execution, refitting and E13–E16 reports are unfinished on that branch.
+
+#### Open questions
+
+- The team releases contain raw audio and vision weights. The manager's frozen Nilgiris validation decisions and photo detections were unavailable, so the reported trial rates were not independently reproduced. The file rule and its regressions did not use test splits.

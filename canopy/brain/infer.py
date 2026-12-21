@@ -29,5 +29,5 @@ def decide_upload(reference: Config, upload: Config) -> None:
         apply_learned_classes(reference, upload, rows, thresholds)
         write_table(upload, "predictions", predictions)
         write_table(upload, "decisions", rows)
-        write_table(upload, "fused", single_rows(rows, thresholds.get("primary_spaces", {})))
+        write_table(upload, "fused", single_rows(upload, rows, thresholds.get("primary_spaces", {})))
         log.n_in, log.n_out = len(predictions), len(rows)
