@@ -13,7 +13,7 @@ class Settings:
     prior_strength: float = 4.0
     em_iterations: int = 200
     score_bins: int = 0
-    direction_probability: float = 0.70
+    direction_probability: float = 0.75
     min_change: float = 0.25
     max_interval_width: float = 1.25
     min_naive_change: float = 0.25
