@@ -358,3 +358,61 @@ TIME SPENT: See task history.
 #### Open questions
 
 - The team releases contain raw audio and vision weights. The manager's frozen Nilgiris validation decisions and photo detections were unavailable, so the reported trial rates were not independently reproduced. The file rule and its regressions did not use test splits.
+
+## Ghost North bias and replay
+
+Part A uses the five held-out site groups in `ghost_eval.json` (seed 42, 60 CAL sites, 2,400 matched site–species–wave rows). The cleaning findings show the same F2 rollout on all night visits in both North and Central at W2–W3, but North had 16–17% zero active-minute visits, against 10–14% in Central. The cleaned CAL detection rows with known active time show late audio effort around 30–31% of schedule in North and 84–87% in Central. Late camera effort was about 49–51% in North and 26–27% in Central. A single duration effect plus a modality intercept missed the difference in how effort translated into detections and false detections.
+
+I screened firmware-by-time interactions, more false-detection covariates, and alternate effort terms in the same site folds. The firmware-by-time candidate alone changed the North trend only from −0.117 to −0.116. A modality-specific log active fraction in both observation models gave the best aggregate regional change error among the follow-up effort variants. It improves the North change without a region term in the observation models. The same folds were used for comparison and selection, so the results are preliminary.
+
+| Held-out measure | Before | After | Reference or raw |
+|---|---:|---:|---:|
+| North W2 occupancy | 0.381 | 0.414 | reference 0.480 |
+| North W3 occupancy | 0.350 | 0.392 | reference 0.455 |
+| North late minus early | −0.117 | −0.073 | reference −0.035, raw −0.078 |
+| Central late minus early | −0.100 | −0.105 | reference −0.085 |
+| South late minus early | −0.030 | −0.033 | reference −0.023 |
+| Regional change MAE | 0.0350 | 0.0226 | raw 0.0808 |
+| CAL Brier | 0.1018 | 0.1004 | raw 0.2571 |
+
+Ran `python -m canopy.ghost.occupancy.validate_cal --config configs/ghost/ghost_v1.yaml --folds-from artifacts/ghost_eval.before_north.json`. For the baseline, ran the same validator over main at `fbfc532` with the same clean tables and archived fold artifact. Reports are in the ignored `artifacts/ghost_v1_north_before.json` and `artifacts/ghost_v1_north_after.json`. The occupancy model tests passed (6 tests). North W2 and W3 are still underestimated by 0.066 and 0.063, respectively. The residual is disclosed in the README.
+
+### Ghost replay handoff
+
+```text
+TASK: Ghost North bias and replay
+BRANCH: brain/ghost-north
+STATUS: done
+WHAT CHANGED: detection.py models effort by modality in both observation states. validate_cal.py reads archived evaluator folds and reports wave means. replay.py applies the early survey design, and the occupancy stage writes the report.
+HOW TO RUN: python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml
+OUTPUTS: ghost_replay.json with 12 region–wave rows, alongside the three occupancy Parquet tables.
+CHOICES: Restore mean early effort separately for each site and modality with F1 firmware. Keep the visit roster and recorded covariates. Combine the chance of any detection across visits within each occupancy state before mixing by posterior occupancy.
+RESULTS: Held-out North results above. Organiser replay values below use all 120 sites and 10 species. The final evaluator used the same five held-out groups as the baseline.
+TESTS: Full Ghost runner reported contract OK for clean, occupancy, plan and evaluate on both ghost_v1 and ghost_fixture. All 12 organiser replay rows matched the regional Parquet raw rates and adjusted values. A second run reproduced ghost_replay.json byte for byte.
+NOT TESTED: Independent regional validation beyond the organiser CAL folds.
+REVIEW FIRST: Effort terms and replay latent-state aggregation.
+DOCS UPDATED: Occupancy README and this entry.
+CONTRACT: compliant. The replay is an additional JSON artifact and the shared schemas are unchanged.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: North's corrected late occupancy remains below reference. The observed-minus-replay gap can include sampling and model error.
+TIME SPENT: Approximately 8 minutes before final test and push.
+```
+
+| Region | Wave | Observed raw | Replay raw | Corrected | Corrected interval |
+|---|---|---:|---:|---:|---|
+| Central | W0 | 0.7075 | 0.7108 | 0.5502 | 0.5275–0.5750 |
+| Central | W1 | 0.6875 | 0.6983 | 0.5490 | 0.5250–0.5816 |
+| Central | W2 | 0.7000 | 0.6409 | 0.4391 | 0.4050–0.4750 |
+| Central | W3 | 0.6375 | 0.6157 | 0.4120 | 0.3800–0.4475 |
+| North | W0 | 0.6675 | 0.6780 | 0.4946 | 0.4725–0.5200 |
+| North | W1 | 0.6725 | 0.6686 | 0.4930 | 0.4675–0.5250 |
+| North | W2 | 0.5825 | 0.6307 | 0.4280 | 0.3950–0.4650 |
+| North | W3 | 0.5525 | 0.5980 | 0.3835 | 0.3500–0.4225 |
+| South | W0 | 0.6650 | 0.6991 | 0.5324 | 0.5125–0.5550 |
+| South | W1 | 0.6825 | 0.6878 | 0.5304 | 0.5025–0.5625 |
+| South | W2 | 0.8600 | 0.6885 | 0.5162 | 0.4875–0.5500 |
+| South | W3 | 0.7950 | 0.6554 | 0.4831 | 0.4500–0.5150 |
+
+The fixture check uses the raw generator and the clean stage. The initial test used the prebuilt artifact fixture, whose fully observed responses gave a small negative late gap in Central. On the cleaned raw fixture, the mean replay rate over W2–W3 exceeds the mean observed rate in both effort-halved regions. The early-period rates are close in all three regions. The regression uses paired waves because even the known fixture generator gives a North W2 reference expectation below that wave's sampled observed rate.
+
+Final core verification with `.venv-core/bin/python -m pytest -q --ignore=tests/vision --ignore=tests/audio` returned `273 passed, 1 skipped, 3 warnings in 65.13s`. The warnings came from joblib core-count detection and the existing ingest audio-decoder fallback. The North model commit was pushed before the replay commit.

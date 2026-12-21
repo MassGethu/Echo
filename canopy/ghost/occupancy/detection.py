@@ -15,6 +15,7 @@ PRESENT_CATEGORIES = ["species_id", "modality", "firmware_modality", "time_of_da
 NUMERIC = ["log_minutes", "noise_index", "rain_index", "obstruction_index",
            "audio_suitability", "camera_suitability"]
 THRESHOLD = 1e-6
+MIN_EFFORT_FRACTION = 0.005
 
 
 def survey_rows(data: GhostData, waves: list[str]) -> pd.DataFrame:
@@ -39,16 +40,21 @@ def design(rows: pd.DataFrame) -> pd.DataFrame:
         camera_suitability=rows["camera_suitability"].where(rows["modality"].eq("camera"), 0),
     )
     numeric = features[NUMERIC]
+    # Audio and camera visits have different scheduled lengths and effort responses.
+    # Keep unknown effort distinct from an observed near-zero fraction in the log transform.
+    effort = np.log(rows["effort_fraction"].clip(lower=MIN_EFFORT_FRACTION)).fillna(0)
     return pd.concat([
         pd.get_dummies(features[PRESENT_CATEGORIES], dtype=float),
         numeric.fillna(0),
         numeric.isna().astype(float).add_suffix("_missing"),
+        effort.rename("log_effort"),
+        effort.where(rows["modality"].eq("audio"), 0).rename("log_effort_audio"),
     ], axis=1)
 
 
 def false_design(features: pd.DataFrame) -> pd.DataFrame:
-    """Select firmware by modality indicators for the false-positive model."""
-    return features.filter(regex="^firmware_modality_")
+    """Select firmware and effort by modality for the false-positive model."""
+    return features.filter(regex="^firmware_modality_|^log_effort")
 
 
 @dataclass(frozen=True)
@@ -58,14 +64,18 @@ class ObservationModel:
     columns: pd.Index
     score_probs: dict[str, np.ndarray]
 
-    def likelihood(self, rows: pd.DataFrame, features: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-        """Return any-detection probabilities and observed row log likelihoods."""
-        if self.classifier is None or rows.empty:
-            probability = np.full(len(rows), self.marginal)
+    def detection_probability(self, features: pd.DataFrame) -> np.ndarray:
+        """Return probabilities for a supplied observation design."""
+        if self.classifier is None or len(features) == 0:
+            probability = np.full(len(features), self.marginal)
         else:
             matrix = features.reindex(columns=self.columns, fill_value=0).to_numpy(dtype=float)
             probability = self.classifier.predict_proba(matrix)[:, 1]
-        probability = np.clip(probability, THRESHOLD, 1 - THRESHOLD)
+        return np.clip(probability, THRESHOLD, 1 - THRESHOLD)
+
+    def likelihood(self, rows: pd.DataFrame, features: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+        """Return any-detection probabilities and observed row log likelihoods."""
+        probability = self.detection_probability(features)
         hits = rows["detected"].eq(1).to_numpy()
         log_likelihood = np.where(hits, np.log(probability), np.log1p(-probability))
         if self.score_probs:

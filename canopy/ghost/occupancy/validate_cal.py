@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedKFold
 
-from canopy.common import Config
+from canopy.common import Config, read_json
 from canopy.ghost import load_data, load_ghost_config
 from canopy.ghost.data import GhostData
 
@@ -50,17 +50,25 @@ def _calibration(predicted: pd.Series, actual: pd.Series) -> dict:
     }
 
 
-def evaluate_cal(data: GhostData, cfg: Config, folds: int) -> dict:
+def evaluate_cal(
+    data: GhostData, cfg: Config, folds: int, held_out_sites: list[list[str]] | None = None,
+) -> dict:
     """Return out-of-fold CAL occupancy, trend and threshold comparisons."""
     sites = data.sites.query("site_set == 'CAL'").sort_values("site_id")
-    if folds < 2 or sites.groupby("region").size().min() < folds:
-        raise ValueError("need at least two folds and one CAL site per region in every fold")
-    splitter = StratifiedKFold(n_splits=folds, shuffle=True, random_state=cfg["seed"])
+    if held_out_sites is None:
+        if folds < 2 or sites.groupby("region").size().min() < folds:
+            raise ValueError("need at least two folds and one CAL site per region in every fold")
+        splitter = StratifiedKFold(n_splits=folds, shuffle=True, random_state=cfg["seed"])
+        held_out_sites = [sites.iloc[validation]["site_id"].tolist()
+                          for _, validation in splitter.split(sites, sites["region"])]
+    cal = set(sites["site_id"])
+    if (len(held_out_sites) < 2 or not all(held_out_sites)
+            or sorted(site for group in held_out_sites for site in group) != sorted(cal)):
+        raise ValueError("held-out folds must contain every CAL site exactly once")
     predictions, summaries = [], []
-    for train, validation in splitter.split(sites, sites["region"]):
-        training_sites = sites.iloc[train]["site_id"].tolist()
-        held_out_sites = sites.iloc[validation]["site_id"].tolist()
-        occupancy = fit(data, cfg, training_sites).predict(data, held_out_sites)
+    for validation_sites in held_out_sites:
+        training_sites = sorted(cal.difference(validation_sites))
+        occupancy = fit(data, cfg, training_sites).predict(data, validation_sites)
         summaries.append(trends(occupancy, cfg))
         occupancy.attrs.clear()
         predictions.append(occupancy)
@@ -75,6 +83,7 @@ def evaluate_cal(data: GhostData, cfg: Config, folds: int) -> dict:
 
     fields = ["psi", "naive_detected", "occupied"]
     regional = occupancy.merge(sites[["site_id", "region"]], on="site_id", validate="many_to_one")
+    wave_means = regional.groupby(["region", "wave"])[fields].mean()
     early_rates = regional[regional.wave.isin(cfg["early_waves"])].groupby("region")[fields].mean()
     late_rates = regional[regional.wave.isin(cfg["late_waves"])].groupby("region")[fields].mean()
     regional_change = (late_rates - early_rates).rename(
@@ -90,12 +99,18 @@ def evaluate_cal(data: GhostData, cfg: Config, folds: int) -> dict:
                                                  row["direction_probability"], row["min_change"]))
     return {
         "status": "preliminary",
-        "folds": folds,
+        "folds": len(held_out_sites),
         "sites": len(sites),
         "occupancy_cells": len(occupancy),
         "site_species_trends": len(changes),
         "corrected": _calibration(occupancy.psi, occupancy.occupied),
         "naive": _calibration(occupancy.naive_detected, occupancy.occupied),
+        "regional_waves": {
+            area: waves.droplevel("region").rename(columns={
+                "psi": "corrected", "naive_detected": "naive", "occupied": "truth",
+            }).to_dict("index")
+            for area, waves in wave_means.groupby(level="region")
+        },
         "regional_changes": regional_change.to_dict("index"),
         "regional_change_mae": {
             key: float((regional_change[key] - regional_change.truth).abs().mean())
@@ -111,20 +126,29 @@ def main(argv: list[str] | None = None) -> None:
     """Print preliminary CAL-only metrics and optionally compare score evidence."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
-    parser.add_argument("--folds", type=int)
+    folds_option = parser.add_mutually_exclusive_group()
+    folds_option.add_argument("--folds", type=int)
+    folds_option.add_argument("--folds-from", help="Use held-out site groups from ghost_eval.json")
+    parser.add_argument("--artifacts-root", default="artifacts")
     parser.add_argument("--compare-score-bins", type=int)
     args = parser.parse_args(argv)
-    cfg = load_ghost_config(args.config)
+    cfg = load_ghost_config(args.config, args.artifacts_root)
     data = load_data(cfg)
     folds = args.folds if args.folds is not None else cfg["evaluate"].get("folds", 5)
-    report = evaluate_cal(data, cfg, folds)
+    held_out_sites = None
+    if args.folds_from:
+        cv = read_json(args.folds_from)["cv"]
+        if cv["seed"] != cfg["seed"]:
+            parser.error("ghost_eval.json seed must match the config seed")
+        held_out_sites = cv["held_out_sites"]
+    report = evaluate_cal(data, cfg, folds, held_out_sites)
     if args.compare_score_bins is not None:
         settings = Settings.from_config(cfg)
         options = dict(cfg["occupancy"], score_bins=args.compare_score_bins)
         alternate = replace(cfg, data=dict(cfg.data, occupancy=options))
         report = {
             str(settings.score_bins): report,
-            str(args.compare_score_bins): evaluate_cal(data, alternate, folds),
+            str(args.compare_score_bins): evaluate_cal(data, alternate, folds, held_out_sites),
         }
     print(json.dumps(report, indent=2, allow_nan=False))
 
