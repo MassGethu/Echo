@@ -1,0 +1,18 @@
+# The Ghost Population (Fog challenge). Raw CSVs from the organisers go in data/raw/ghost/ (Git-ignored).
+# Each stage section belongs to that stage's owner; document every key in the stage README.
+dataset_id: ghost_v1
+raw_dir: data/raw/ghost
+seed: 42
+waves: [W0, W1, W2, W3]
+# Effort and firmware change at W2, so trends compare W0-W1 with W2-W3.
+early_waves: [W0, W1]
+late_waves: [W2, W3]
+clean: {}
+occupancy:
+  interval: 0.9
+plan:
+  budget: 30
+  min_per_region: 2
+  candidates: BLIND
+evaluate:
+  folds: 5

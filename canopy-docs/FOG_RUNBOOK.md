@@ -1,5 +1,7 @@
 # FOG_RUNBOOK.md — 01:30 IST Procedure
 
+> **Superseded on 21 Dec 19:30 (D-038).** The Fog brought tabular survey data, not media files. Follow CONTRACT.md §10 and STATUS.md instead. Kept for the record.
+
 Two things arrive at the Fog: **the mid-mission challenge** and (expected) **the organiser dataset**. Handle them in parallel. Target: organiser data through the full pipeline within ~90 minutes, without code changes if possible.
 
 ## T+0 to T+15 — Read and copy

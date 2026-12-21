@@ -36,6 +36,15 @@ EVAL_KEYS = {
     "split_summary", "holdout", "experiments", "disclosures",
 }
 LOG_KEYS = {"started", "finished", "seconds", "n_in", "n_out", "warnings"}
+# The Ghost Population (CONTRACT.md section 10)
+CLEANING_KEYS = {"created_at", "inputs", "fixes", "rows_out"}
+FIX_KEYS = {"file", "issue", "rows", "action"}
+PLAN_KEYS = {"created_at", "budget", "min_per_region", "candidates", "method", "total_cost", "objective",
+             "selected", "regions", "baselines"}
+PLAN_SITE_KEYS = {"site_id", "region", "audit_cost", "priority", "reason"}
+GHOST_EVAL_KEYS = {"created_at", "git_sha", "config_hash", "cv", "occupancy", "trends", "regions", "plan",
+                   "disclosures"}
+BINARY = {"ghost_truth": ["occupied"], "ghost_occupancy": ["naive_detected"], "ghost_detections": ["detected"]}
 
 
 class ContractError(ValueError):
@@ -151,6 +160,18 @@ def _check_rules(name: str, df: pd.DataFrame) -> list[str]:
     if name == "decisions":
         if (df.loc[df["category"] == "KNOWN", "species"].str.len() == 0).any():
             errors.append("decisions: KNOWN needs at least one species")
+    for column in BINARY.get(name, []):
+        if not df[column].dropna().isin([0, 1]).all():
+            errors.append(f"{name}.{column}: values must be 0 or 1")
+    if name == "ghost_occupancy" and ((df["psi_low"] > df["psi"] + 1e-9) | (df["psi"] > df["psi_high"] + 1e-9)).any():
+        errors.append("ghost_occupancy: need psi_low <= psi <= psi_high")
+    if name == "ghost_trends":
+        if ((df["delta_low"] > df["delta"] + 1e-9) | (df["delta"] > df["delta_high"] + 1e-9)).any():
+            errors.append("ghost_trends: need delta_low <= delta <= delta_high")
+        if df[["delta", "delta_low", "delta_high", "naive_delta"]].abs().gt(1 + 1e-9).any().any():
+            errors.append("ghost_trends: deltas must lie in [-1, 1]")
+    if name in ("ghost_sites", "ghost_priority") and (df["audit_cost"] < 1).any():
+        errors.append(f"{name}: audit_cost must be at least 1")
     for labels, scores in (("pt_top_labels", "pt_top_scores"), ("probe_top_labels", "probe_top_probs")):
         if labels in df and (df[labels].str.len() != df[scores].str.len()).any():
             errors.append(f"{name}: {labels} and {scores} differ in length")
@@ -239,10 +260,60 @@ def check_dataset(artifacts: str | Path) -> list[str]:
             if not problems and case["status"] not in CASE_STATUS:
                 problems = [f"cases.json: invalid status {case['status']!r}"]
             errors += problems
+    errors += _check_ghost(folder, frames)
     if (path := folder / "eval.json").is_file():
         payload = _load_json(path, errors)
         if payload is not None:
             errors += _missing_keys(payload, EVAL_KEYS, "eval.json")
+    return errors
+
+
+def _check_ghost(folder: Path, frames: dict[str, pd.DataFrame]) -> list[str]:
+    """Rules across the Ghost Population tables and JSON files (CONTRACT.md section 10)."""
+    errors: list[str] = []
+    sites = frames.get("ghost_sites")
+    if sites is not None:
+        known = set(sites["site_id"])
+        for name, df in frames.items():
+            if name.startswith("ghost_") and name != "ghost_sites" and "site_id" in df:
+                if not set(df["site_id"]) <= known:
+                    errors.append(f"{name}: site_id values missing from ghost_sites")
+        if "ghost_truth" in frames:
+            blind = set(sites.loc[sites["site_set"] == "BLIND", "site_id"])
+            if blind & set(frames["ghost_truth"]["site_id"]):
+                errors.append("ghost_truth: contains BLIND sites")
+    if (path := folder / "cleaning_report.json").is_file():
+        payload = _load_json(path, errors)
+        if payload is not None:
+            errors += _missing_keys(payload, CLEANING_KEYS, "cleaning_report.json")
+            for fix in payload.get("fixes", []) if isinstance(payload, dict) else []:
+                errors += _missing_keys(fix, FIX_KEYS, "cleaning_report.json fixes")
+    if (path := folder / "field_plan.json").is_file():
+        payload = _load_json(path, errors)
+        if payload is not None:
+            problems = _missing_keys(payload, PLAN_KEYS, "field_plan.json")
+            for site in payload.get("selected", []) if isinstance(payload, dict) and not problems else []:
+                problems += _missing_keys(site, PLAN_SITE_KEYS, "field_plan.json selected")
+            if not problems:
+                chosen = payload["selected"]
+                cost = sum(site["audit_cost"] for site in chosen)
+                if cost != payload["total_cost"] or cost > payload["budget"]:
+                    problems.append(f"field_plan.json: cost {cost}, total_cost {payload['total_cost']}, "
+                                    f"budget {payload['budget']}")
+                if len({site["site_id"] for site in chosen}) != len(chosen):
+                    problems.append("field_plan.json: a site is selected twice")
+                for region in ("NORTH", "CENTRAL", "SOUTH"):
+                    if sum(site["region"] == region for site in chosen) < payload["min_per_region"]:
+                        problems.append(f"field_plan.json: fewer than {payload['min_per_region']} sites in {region}")
+                if sites is not None:
+                    costs = dict(zip(sites["site_id"], sites["audit_cost"]))
+                    if any(costs.get(site["site_id"]) != site["audit_cost"] for site in chosen):
+                        problems.append("field_plan.json: audit_cost differs from ghost_sites")
+            errors += problems
+    if (path := folder / "ghost_eval.json").is_file():
+        payload = _load_json(path, errors)
+        if payload is not None:
+            errors += _missing_keys(payload, GHOST_EVAL_KEYS, "ghost_eval.json")
     return errors
 
 

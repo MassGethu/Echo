@@ -1,6 +1,6 @@
 # CONTRACT.md — Interfaces, Schemas, Layout
 
-**Contract version: 1.7** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+**Contract version: 1.8** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
 
 Everything here is binding. If code and this file disagree, the code is wrong.
 
@@ -392,3 +392,81 @@ Until that module and `models/thresholds.json` exist, the app shows what was mea
 ## 9. Contract tests
 
 `tests/test_contract.py` (Integrator) validates every artifact present for a dataset against the schemas above (column names, types, enum values, id formats, null policy). Every agent runs it before asking for review.
+
+---
+
+## 10. The Ghost Population (Fog challenge)
+
+Mission text: `PS2_THE_GHOST_POPULATION_Participant_Mission.pdf` (organiser file, not committed). Synthetic tables of repeated surveys: 120 sites in 3 regions, 10 species, 4 waves (W0 to W3), 12 visits per site and wave, each by camera or audio recorder. True presence is given for the 60 **CAL** sites only; the 60 **BLIND** sites are judged without it. From W2, field effort halves in NORTH and CENTRAL, and firmware F2 (more sensitive, more than twice the false detections) runs in all of SOUTH and at night elsewhere. Raw detection rates therefore mislead: the goal is what is truly disappearing, not what is no longer detected.
+
+It is a separate pipeline in `canopy/ghost/`, with its own dataset folder `artifacts/<dataset_id>/` (normally `ghost_v1`), in `.venv-core`, offline.
+
+### 10.1 Ownership
+
+| Path | Owner |
+|---|---|
+| `canopy/ghost/{__init__,config,data,run}.py`, `configs/ghost/`, `tests/fixtures/ghost/`, schemas and checks in `canopy/common` | Integrator |
+| `canopy/ghost/clean/` | Data |
+| `canopy/ghost/occupancy/` | Brain |
+| `canopy/ghost/plan/`, `canopy/ghost/evaluate/` | Audio (Aryan) |
+| `app/ghost/` (plus one nav link in `app/explorer/templates/explorer/base.html`) | Vision (Prachi) |
+
+Tests go in `tests/ghost/test_<stage>_*.py` (app: `tests/app/test_ghost_*.py`). Each stage folder has a `README.md` listing its config keys and method.
+
+### 10.2 Config, data and fixtures
+
+- `configs/ghost/ghost_v1.yaml` (raw files in `data/raw/ghost/`, Git-ignored) and `configs/ghost/ghost_fixture.yaml`. Loaded with `canopy.ghost.load_ghost_config(path)`, which returns the shared `Config`. Top-level keys are fixed: `dataset_id, raw_dir, seed, waves, early_waves, late_waves, clean, occupancy, plan, evaluate`. Keys inside a stage section belong to that stage's owner.
+- `early_waves` (W0, W1) and `late_waves` (W2, W3) define a trend: late against early.
+- `canopy.ghost.load_data(cfg, with_truth=True) -> GhostData` reads the clean tables: `.sites .species .surveys .detections .habitat .truth`, with `cal_sites()`, `blind_sites()` and `truth_for(sites)`.
+- `python -m tests.fixtures.ghost.make_raw` writes `data/raw/ghost_fixture/`: the six raw CSVs in the organisers' format and with the same kinds of dirt, from a known model (24 sites), plus `fixture_full_truth.csv` with truth for every site. `clean` must ignore that file.
+- `python -m tests.fixtures.ghost.make_artifacts` writes `artifacts/ghost_sample/`: every table and JSON file below, contract-valid, with made-up downstream values. Build against it until the real upstream stage exists. Numbers from fixtures are never reported.
+
+### 10.3 Clean tables — Data (`canopy.ghost.clean`)
+
+Reads the six raw CSVs; writes the tables below and `cleaning_report.json`. IDs are trimmed, upper-cased and zero-padded (`SITE-007`, `SP03`, `W2`, `F1`); `modality` and `time_of_day` lower-case. Exact duplicate rows are dropped. Values outside their valid range (indexes and scores outside [0, 1], negative minutes, active above scheduled) become null, or are corrected only where the right value is certain; every change is counted in the report and named in the row's `quality_flags` (`;`-separated codes, empty string if none). Scores written as percentages are divided by 100. A detector row for a survey that does not exist is dropped and counted. A missing detector output stays null: it is not a non-detection.
+
+| table | key | columns |
+|---|---|---|
+| `ghost_sites` | site_id | region (NORTH/CENTRAL/SOUTH), site_set (CAL if the site is in `reference_occupancy.csv`, else BLIND), elevation_m, initial_canopy, initial_isolation, audit_cost (int ≥ 1) |
+| `ghost_species` | species_id | guild, audio_suitability, camera_suitability, conservation_weight (int) |
+| `ghost_surveys` | survey_id | site_id, wave, replicate, modality (audio/camera), scheduled_minutes, active_minutes, effort_fraction (active / scheduled, [0, 1]), noise_index, obstruction_index, rain_index, firmware (F1/F2), time_of_day (dawn/day/night), quality_flags |
+| `ghost_detections` | survey_id, species_id | site_id, wave, detected (0/1/null), model_score ([0, 1]/null), event_count, quality_flags |
+| `ghost_habitat` | site_id, wave | canopy_fraction, fragmentation, disturbance_index, water_availability ([0, 1]/null), quality_flags |
+| `ghost_truth` | site_id, species_id, wave | occupied (0/1). **CAL sites only.** |
+
+`cleaning_report.json`: `{"created_at", "inputs": {file: {"rows", "sha1"}}, "fixes": [{"file", "issue", "rows", "action"}], "rows_out": {table: n}}`.
+
+### 10.4 Occupancy — Brain (`canopy.ghost.occupancy`)
+
+Python API (used by `evaluate` for cross-validation):
+
+- `fit(data: GhostData, cfg, truth_sites: list[str]) -> model`. May use survey and detector rows of every site; may use truth **only** through `data.truth_for(truth_sites)`.
+- `model.predict(data, sites: list[str]) -> DataFrame` of `ghost_occupancy` rows for those sites.
+- `trends(occupancy: DataFrame, cfg) -> DataFrame` of `ghost_trends` rows; `region_trends(occupancy, data, cfg) -> DataFrame` of `ghost_region_trends` rows.
+- `run(cfg)`: fit with every CAL site, predict every site, write the three tables.
+
+| table | key | columns |
+|---|---|---|
+| `ghost_occupancy` | site_id, species_id, wave | site_set, psi (P(present \| all data)), psi_low, psi_high (central interval `occupancy.interval`), p_detect (P(at least one detection in that site and wave \| present)), naive_detected (any detection, 0/1), n_surveys, method |
+| `ghost_trends` | site_id, species_id | site_set, psi_early, psi_late (means over the waves), delta = psi_late − psi_early, delta_low, delta_high, p_decline (P(delta < 0)), naive_early, naive_late, naive_delta, label, reason (one plain sentence) |
+| `ghost_region_trends` | region, species_id (or ALL), wave, site_set (CAL/BLIND/ALL) | naive_rate, psi_mean, psi_low, psi_high (interval of the mean, not the mean of intervals), n_sites |
+
+`label`, first rule that holds, thresholds in `occupancy` config and chosen on CAL only: `genuine_loss` (confident decline), `genuine_gain` (confident rise), `uncertain` (interval too wide to say), `apparent_loss` (raw detections fell, corrected presence did not clearly fall), `apparent_gain` (raw rose, corrected did not clearly rise), `stable`.
+
+### 10.5 Priority, field plan and evaluation — Aryan (`canopy.ghost.plan`, `canopy.ghost.evaluate`)
+
+- `ghost_priority` (key site_id): region, site_set, audit_cost, priority (higher = more worth a visit), rank (1 = first), breakdown_json (the parts of the score).
+- `canopy.ghost.plan.select(priority, sites, budget, min_per_region, candidates) -> dict` returns the `field_plan.json` payload: `{"created_at", "budget", "min_per_region", "candidates", "method", "total_cost", "objective", "selected": [{"site_id", "region", "audit_cost", "priority", "reason"}], "regions": {region: {...}}, "baselines": {name: {"objective", "total_cost", "sites"}}}`. The check enforces total cost ≤ budget, the minimum per region, no repeats and costs equal to `ghost_sites`.
+- `ghost_eval.json` from `evaluate`: `{"created_at", "git_sha", "config_hash", "cv", "occupancy", "trends", "regions", "plan", "disclosures"}`. All metrics come from CAL sites held out of `fit`, in folds grouped by site and balanced by region. Each metric is reported next to the raw-detection baseline.
+
+Stages run with `python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml [--stages clean,occupancy,plan,evaluate] [--available]`. Each stage module has `run(cfg) -> None`; the runner checks the contract after every stage.
+
+### 10.6 App — Prachi (`app/ghost/`)
+
+Pages under `/ghost/` read `artifacts/<CANOPY_GHOST_DATASET>` (default `ghost_v1`, falling back to `ghost_sample`). They read files only; they never fit or write. Every number shown comes from these artifacts.
+
+### 10.7 Rules
+
+- BLIND sites have no truth: nothing may look for it, guess it or tune on BLIND results. CAL truth may shape the model and thresholds; reported metrics come only from held-out CAL folds.
+- Say "corrected for survey effort and detector changes"; do not call BLIND results confirmed. The data is synthetic: say so wherever results are shown.
+- `python -m canopy.common <dataset_id>` checks Ghost tables and JSON files like the others.

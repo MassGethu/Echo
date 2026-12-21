@@ -1,0 +1,17 @@
+# Synthetic Ghost data with known truth: python -m tests.fixtures.ghost.make_raw
+dataset_id: ghost_fixture
+raw_dir: data/raw/ghost_fixture
+seed: 42
+waves: [W0, W1, W2, W3]
+# Effort and firmware change at W2, so trends compare W0-W1 with W2-W3.
+early_waves: [W0, W1]
+late_waves: [W2, W3]
+clean: {}
+occupancy:
+  interval: 0.9
+plan:
+  budget: 30
+  min_per_region: 2
+  candidates: BLIND
+evaluate:
+  folds: 5

@@ -2,12 +2,26 @@
 
 Updated by the manager at every checkpoint. Agents may append only inside their own role section.
 
-**Contract version:** 1.7 (20 Dec 18:30: noise and overlap sets, see CONTRACT §7.13; 1.6, 20 Dec 07:50: `thresholds.json` names the primary space per unit type, see CONTRACT §7.6; 1.5, 20 Dec 03:20: an upload is a dataset of one file, judged by `decide_upload`, see CONTRACT §8; 1.4, 20 Dec 00:15: stage module names fixed, trial runs kept apart, see CONTRACT §3; 1.3, 19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
-**Phase:** B, upload to verdict. Gate: Sun 20 Dec 23:00
-**Feature freeze:** Mon 21 Dec 22:00, provisional. Exact Tuesday deadline not confirmed
+**Contract version:** 1.8 (21 Dec 19:30: The Ghost Population, see CONTRACT §10; 1.7, 20 Dec 18:30: noise and overlap sets, see CONTRACT §7.13; 1.6, 20 Dec 07:50: `thresholds.json` names the primary space per unit type, see CONTRACT §7.6; 1.5, 20 Dec 03:20: an upload is a dataset of one file, judged by `decide_upload`, see CONTRACT §8; 1.4, 20 Dec 00:15: stage module names fixed, trial runs kept apart, see CONTRACT §3; 1.3, 19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
+**Phase:** C, Fog challenge plus finishing photo and sound. One goal prompt per person (D-039)
+**Deadline:** Tue 22 Dec 23:59. Milestones: crude Ghost version on real data Tue 00:30; complete Tue 10:00; **final push Tue 15:00**, then the manager merges, fixes, records the demo
 **Current tag on main:** none
 **Real data:** the sound half of `nilgiris_v1` ran from files to `eval.json`. Only two unknown species in the sound test, so preliminary; do not quote numbers yet. Photo verdicts not tested yet
-**Last updated:** 20 Dec 19:40 IST by manager
+**Last updated:** 21 Dec 19:30 IST by manager
+
+## Fog challenge: The Ghost Population (D-038)
+
+Bonus mission. Raw detections mislead because effort halves in NORTH and CENTRAL from W2 and firmware F2 (more sensitive, more false detections) arrives at the same time. Goal: what is truly disappearing, with uncertainty, priority regions and a field plan of 30 units with at least 2 sites per region. Contract §10.
+
+| Who | Branch | Builds | Before that |
+|---|---|---|---|
+| Aadarsh's Codex (Data) | `data/ghost-clean` | `canopy/ghost/clean/` and survey-change findings | — |
+| Vani (Brain) | `brain/ghost-occupancy` | `canopy/ghost/occupancy/` | whole-file verdict fix (`brain/file-verdict`) |
+| Aryan | `audio/ghost-plan` | `canopy/ghost/plan/`, `canopy/ghost/evaluate/` | overlap-pair fix on PR 21 |
+| Prachi (Vision) | `vision/ghost-app` | `app/ghost/` | finish PR 25 |
+| Manager | `integrator/*` | shared pieces, reviews (PRs 14, 20, 21, 24, 25), merging, final run, demo | — |
+
+Photo results so far (validation only, not to be quoted): photo E1/E2 trail the confidence baseline; per-photo verdicts accept 23 % of held-out species under the one-KNOWN-unit rule, about 9 % with the strongest-box rule.
 
 ## Roles
 

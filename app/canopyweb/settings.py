@@ -22,7 +22,7 @@ SECRET_KEY = _secret_key()
 DEBUG = os.environ.get("CANOPY_DEBUG", "1") == "1"  # runserver serves static files only in debug
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
 
-INSTALLED_APPS = ["django.contrib.staticfiles", "explorer"]
+INSTALLED_APPS = ["django.contrib.staticfiles", "explorer", "ghost"]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -45,3 +45,4 @@ TIME_ZONE = "Asia/Kolkata"
 CANOPY_REPO = REPO
 CANOPY_CONFIGS = REPO / "configs"
 CANOPY_ARTIFACTS = REPO / "artifacts"
+GHOST_DATASET = os.environ.get("CANOPY_GHOST_DATASET", "ghost_v1")

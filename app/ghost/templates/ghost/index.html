@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>The Ghost Population · Canopy</title></head>
+<body>
+<h1>The Ghost Population</h1>
+{% if folder %}<p>Results from <code>{{ folder.name }}</code>.</p>
+{% if errors %}<p>These results break the contract:</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+{% else %}<p>No results yet. Run <code>python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml</code>.</p>{% endif %}
+</body></html>

@@ -30,3 +30,6 @@ __pycache__/
 
 # Trial runs of the pipeline (--limit)
 configs/splits/*_limit*_splits.csv
+
+# Organiser files for the Fog challenge: copy the CSVs to data/raw/ghost/
+/PS2_*

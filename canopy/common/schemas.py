@@ -184,6 +184,127 @@ TABLES: dict[str, dict[str, Col]] = {
     },
 }
 
+# --- The Ghost Population (Fog challenge), CONTRACT.md section 10 ---
+GHOST_REGIONS = ("NORTH", "CENTRAL", "SOUTH")
+GHOST_WAVES = ("W0", "W1", "W2", "W3")
+GHOST_SETS = ("CAL", "BLIND")
+GHOST_TRENDS = ("genuine_loss", "genuine_gain", "apparent_loss", "apparent_gain", "stable", "uncertain")
+SITE = _s(pattern=r"SITE-\d{3}")
+SPECIES = _s(pattern=r"SP\d{2}")
+WAVE = _s(enum=GHOST_WAVES)
+P = _f(unit=True)
+P_NULL = _f(True, unit=True)
+
+GHOST_TABLES: dict[str, dict[str, Col]] = {
+    "ghost_sites": {
+        "site_id": SITE,
+        "region": _s(enum=GHOST_REGIONS),
+        "site_set": _s(enum=GHOST_SETS),
+        "elevation_m": _f(True),
+        "initial_canopy": P_NULL,
+        "initial_isolation": P_NULL,
+        "audit_cost": _i(),
+    },
+    "ghost_species": {
+        "species_id": SPECIES,
+        "guild": _s(),
+        "audio_suitability": P,
+        "camera_suitability": P,
+        "conservation_weight": _i(),
+    },
+    "ghost_surveys": {
+        "survey_id": _s(pattern=r"SITE-\d{3}-W\d-V\d{2}"),
+        "site_id": SITE,
+        "wave": WAVE,
+        "replicate": _i(),
+        "modality": _s(enum=("audio", "camera")),
+        "scheduled_minutes": _f(),
+        "active_minutes": _f(True),
+        "effort_fraction": P_NULL,
+        "noise_index": P_NULL,
+        "obstruction_index": P_NULL,
+        "rain_index": P_NULL,
+        "firmware": _s(enum=("F1", "F2")),
+        "time_of_day": _s(enum=("dawn", "day", "night")),
+        "quality_flags": _s(),
+    },
+    "ghost_detections": {
+        "survey_id": _s(pattern=r"SITE-\d{3}-W\d-V\d{2}"),
+        "site_id": SITE,
+        "wave": WAVE,
+        "species_id": SPECIES,
+        "detected": _i(True),
+        "model_score": P_NULL,
+        "event_count": _i(True),
+        "quality_flags": _s(),
+    },
+    "ghost_habitat": {
+        "site_id": SITE,
+        "wave": WAVE,
+        "canopy_fraction": P_NULL,
+        "fragmentation": P_NULL,
+        "disturbance_index": P_NULL,
+        "water_availability": P_NULL,
+        "quality_flags": _s(),
+    },
+    "ghost_truth": {
+        "site_id": SITE,
+        "species_id": SPECIES,
+        "wave": WAVE,
+        "occupied": _i(),
+    },
+    "ghost_occupancy": {
+        "site_id": SITE,
+        "species_id": SPECIES,
+        "wave": WAVE,
+        "site_set": _s(enum=GHOST_SETS),
+        "psi": P,
+        "psi_low": P,
+        "psi_high": P,
+        "p_detect": P,
+        "naive_detected": _i(),
+        "n_surveys": _i(),
+        "method": _s(),
+    },
+    "ghost_trends": {
+        "site_id": SITE,
+        "species_id": SPECIES,
+        "site_set": _s(enum=GHOST_SETS),
+        "psi_early": P,
+        "psi_late": P,
+        "delta": _f(),
+        "delta_low": _f(),
+        "delta_high": _f(),
+        "p_decline": P,
+        "naive_early": P,
+        "naive_late": P,
+        "naive_delta": _f(),
+        "label": _s(enum=GHOST_TRENDS),
+        "reason": _s(),
+    },
+    "ghost_region_trends": {
+        "region": _s(enum=GHOST_REGIONS),
+        "species_id": _s(pattern=r"SP\d{2}|ALL"),
+        "wave": WAVE,
+        "site_set": _s(enum=GHOST_SETS + ("ALL",)),
+        "naive_rate": P,
+        "psi_mean": P,
+        "psi_low": P,
+        "psi_high": P,
+        "n_sites": _i(),
+    },
+    "ghost_priority": {
+        "site_id": SITE,
+        "region": _s(enum=GHOST_REGIONS),
+        "site_set": _s(enum=GHOST_SETS),
+        "audit_cost": _i(),
+        "priority": _f(),
+        "rank": _i(),
+        "breakdown_json": _s(),
+    },
+}
+TABLES.update(GHOST_TABLES)
+
 # Columns that identify a row; duplicates are an error.
 KEYS: dict[str, list[str]] = {
     "observations": ["obs_id"],
@@ -195,6 +316,16 @@ KEYS: dict[str, list[str]] = {
     "fused": ["fusion_group_id"],
     "clusters": ["unit_id", "space"],
     "eco_scores": ["obs_id", "species"],
+    "ghost_sites": ["site_id"],
+    "ghost_species": ["species_id"],
+    "ghost_surveys": ["survey_id"],
+    "ghost_detections": ["survey_id", "species_id"],
+    "ghost_habitat": ["site_id", "wave"],
+    "ghost_truth": ["site_id", "species_id", "wave"],
+    "ghost_occupancy": ["site_id", "species_id", "wave"],
+    "ghost_trends": ["site_id", "species_id"],
+    "ghost_region_trends": ["region", "species_id", "wave", "site_set"],
+    "ghost_priority": ["site_id"],
 }
 
 
