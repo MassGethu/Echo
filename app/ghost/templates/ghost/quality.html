@@ -1,0 +1,42 @@
+{% extends "ghost/base.html" %}
+{% block title %}Data quality{% endblock %}
+{% block main %}
+<section class="lead ghost-lead">
+  <div><p class="ghost-kicker">The Ghost Population</p><h1>What the data can support</h1></div>
+  <p>See how the survey records were cleaned and how corrected estimates compared with raw detections on held-out CAL sites.</p>
+</section>
+{% include "ghost/_waiting.html" %}
+<section class="block ghost-block">
+  <h2>Cleaning the survey records</h2>
+  {% if fixes %}
+  <ul class="fix-list">{% for fix in fixes %}<li>
+    <p><b>{{ fix.label }}</b> <span class="row-count">{{ fix.rows }} row{{ fix.rows|pluralize }}</span></p>
+    <p>{{ fix.action }}</p><code>{{ fix.file }}</code>
+  </li>{% endfor %}</ul>
+  {% elif cleaning %}<p>No fixes were listed in the cleaning report.</p>
+  {% else %}<p class="quiet">Cleaning results are unavailable.</p>{% endif %}
+  {% if cleaning.rows_out %}
+  <details class="quality-details"><summary>Cleaned table sizes</summary>
+    <dl>{% for name, count in cleaning.rows_out.items %}<dt>{{ name }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
+  </details>{% endif %}
+</section>
+<section class="block ghost-block">
+  <h2>Corrected estimates vs raw detection</h2>
+  {% if cv %}<dl class="ghost-facts">{% for item in cv %}<div><dt>{{ item.name }}</dt><dd>{{ item.value|default_if_none:"—" }}</dd></div>{% endfor %}</dl>{% endif %}
+  {% if plan_checks %}<dl class="ghost-facts">{% for item in plan_checks %}<div><dt>{{ item.name }}</dt><dd>{{ item.value|default_if_none:"—" }}</dd></div>{% endfor %}</dl>{% endif %}
+  {% for comparison in comparisons %}
+  <details class="quality-details"{% if forloop.first %} open{% endif %}><summary>{{ comparison.title }}</summary>
+    {% if comparison.rows %}
+    <table><thead><tr><th scope="col">Metric</th><th scope="col">Corrected</th><th scope="col">Raw detections</th></tr></thead>
+      <tbody>{% for row in comparison.rows %}<tr><th scope="row">{{ row.name }}</th>
+        <td>{% include "ghost/_number.html" with value=row.corrected digits="-3" %}</td><td>{% include "ghost/_number.html" with value=row.raw digits="-3" %}</td>
+      </tr>{% endfor %}</tbody>
+    </table>{% endif %}
+    {% if comparison.details %}<dl>{% for item in comparison.details %}<dt>{{ item.name }}</dt><dd>{{ item.value|default_if_none:"—" }}</dd>{% endfor %}</dl>{% endif %}
+  </details>
+  {% empty %}<p class="quiet">No evaluation comparisons are available in this dataset.</p>{% endfor %}
+</section>
+{% if evaluation.disclosures %}
+<section class="block ghost-block"><h2>What to keep in mind</h2><ul class="disclosures">{% for line in evaluation.disclosures %}<li>{{ line }}</li>{% endfor %}</ul></section>
+{% endif %}
+{% endblock %}

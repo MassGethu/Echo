@@ -1,0 +1,9 @@
+{% if missing %}
+<section class="waiting" aria-label="Stage availability">
+  {% if folder %}<h2>Waiting for survey results</h2>
+  {% else %}<h2>No results yet</h2><p>Waiting for survey results from these stages.</p>{% endif %}
+  <ul>{% for item in missing %}
+    <li>{% if item.unreadable %}{{ item.stage }} output could not be read{% else %}{{ item.stage }} has yet to produce{% endif %} <code>{{ item.file }}</code>.</li>
+  {% endfor %}</ul>
+</section>
+{% endif %}

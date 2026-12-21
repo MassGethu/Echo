@@ -1,0 +1,41 @@
+{% extends "ghost/base.html" %}
+{% block title %}{{ site_id }} site evidence{% endblock %}
+{% block main %}
+<section class="lead ghost-lead">
+  <div><p class="ghost-kicker"><a href="{% url 'ghost:species' %}">Species &amp; sites</a>{% if site %} · {{ site.region|title }} · {{ site.site_set }}{% endif %}</p><h1>{{ site_id }}</h1></div>
+  <p>Read each species trend beside the conditions under which this site was surveyed.</p>
+</section>
+{% include "ghost/_waiting.html" %}
+<section class="block ghost-block">
+  <h2>What the surveys recorded</h2>
+  {% if summary %}
+  <dl class="ghost-facts">
+    <div><dt>Surveys</dt><dd>{{ summary.n }}</dd></div>
+    <div><dt>Mean active / scheduled</dt><dd>{% include "ghost/_number.html" with value=summary.active digits=1 %} / {% include "ghost/_number.html" with value=summary.scheduled digits=1 unit=" min" %}</dd></div>
+    <div><dt>Firmware</dt><dd>{{ summary.f1 }} F1 · {{ summary.f2 }} F2</dd></div>
+    <div><dt>Missing active minutes</dt><dd>{{ summary.missing_active }}</dd></div>
+    <div><dt>Missing firmware</dt><dd>{{ summary.missing_firmware }}</dd></div>
+    <div><dt>Flagged surveys</dt><dd>{{ summary.flagged }}</dd></div>
+    {% if summary.missing_outputs is not None %}<div><dt>Null detection outcomes</dt><dd>{{ summary.missing_outputs }}</dd></div>{% endif %}
+    {% if summary.surveys_without_outputs is not None %}<div><dt>Surveys without outputs</dt><dd>{{ summary.surveys_without_outputs }}</dd></div>{% endif %}
+  </dl>
+  {% else %}<p class="quiet">Survey conditions are unavailable.</p>{% endif %}
+</section>
+<section class="block ghost-block">
+  <h2>Species evidence</h2>
+  <p class="section-intro">Early covers W0–W1. Late covers W2–W3. Corrected change and its interval are in percentage points.</p>
+  {% if trends %}
+  <div class="scroll" tabindex="0" role="region" aria-label="Species evidence table">
+  <table class="site-trends">
+    <thead><tr><th scope="col">Species</th><th scope="col">Raw early → late</th><th scope="col">Corrected early → late</th><th scope="col">Change &amp; interval</th><th scope="col">Trend and reason</th></tr></thead>
+    <tbody>{% for row in trends %}<tr>
+      <th scope="row">{{ row.species_id }}</th>
+      <td>{% include "ghost/_number.html" with value=row.naive_early digits=1 unit="%" %} → {% include "ghost/_number.html" with value=row.naive_late digits=1 unit="%" %}</td>
+      <td>{% include "ghost/_number.html" with value=row.psi_early digits=1 unit="%" %} → {% include "ghost/_number.html" with value=row.psi_late digits=1 unit="%" %}</td>
+      <td><b>{% include "ghost/_number.html" with value=row.delta digits=1 unit=" pp" %}</b><br><span class="quiet">{% include "ghost/_number.html" with value=row.delta_low digits=1 %} to {% include "ghost/_number.html" with value=row.delta_high digits=1 %}</span></td>
+      <td><span class="trend-text {{ row.label }}">{{ row.label_name }}</span><br>{{ row.reason }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="quiet">No species trends are available for this site.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "ghost/base.html" %}
+{% block title %}Field plan{% endblock %}
+{% block main %}
+<section class="lead ghost-lead">
+  <div><p class="ghost-kicker">The Ghost Population</p><h1>Where to send the field team</h1></div>
+  <p>Prioritize follow-up visits within the field budget and retain coverage across all regions.</p>
+</section>
+{% include "ghost/_waiting.html" %}
+{% if field %}
+<section class="block ghost-block">
+  <div class="plan-budget">
+    <div><h2>Selected visits</h2><p><b data-plan-cost>{{ field.total_cost }}</b> of <b data-plan-budget>{{ field.budget }}</b> units</p></div>
+    <div><label for="budget-use">Budget used</label><meter id="budget-use" value="{{ field.total_cost }}" max="{{ field.budget }}">{{ field.total_cost }} / {{ field.budget }}</meter>
+      <p>{{ field.min_per_region }} sites minimum per region</p></div>
+  </div>
+  <div class="region-summary">
+    {% for region in regions %}<section class="region-chart">
+      <h3>{{ region.name|title }}</h3><p><b>{{ region.selected }}</b> selected</p>
+      <dl>{% for item in region.details %}{% if item.name != "Sites" %}
+        <dt>{{ item.name }}</dt><dd>{{ item.value|default_if_none:"—"|floatformat:"-3"|default:item.value|default_if_none:"—" }}</dd>
+      {% endif %}{% endfor %}</dl>
+    </section>{% endfor %}
+  </div>
+  {% if field.selected %}
+  <div class="scroll" tabindex="0" role="region" aria-label="Selected field visits">
+  <table><thead><tr><th scope="col">Site</th><th scope="col">Region</th><th scope="col">Cost</th><th scope="col">Priority</th><th scope="col">Reason</th></tr></thead>
+    <tbody>{% for row in field.selected %}<tr>
+      <th scope="row"><a href="{% url 'ghost:site' row.site_id %}">{{ row.site_id }}</a></th>
+      <td>{{ row.region|title }}</td><td>{{ row.audit_cost }}</td><td>{{ row.priority|floatformat:3 }}</td><td>{{ row.reason }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="quiet">This plan selects no sites.</p>{% endif %}
+</section>
+<section class="block ghost-block">
+  <h2>How the plan compares</h2>
+  {% if baselines %}
+  <div class="scroll" tabindex="0" role="region" aria-label="Field plan baseline comparison">
+  <table><thead><tr><th scope="col">Method</th><th scope="col">Total priority</th><th scope="col">Cost</th><th scope="col">Sites</th></tr></thead>
+    <tbody><tr><th scope="row"><b>Selected plan</b></th><td>{{ field.objective|floatformat:3 }}</td><td>{{ field.total_cost }}</td><td>{{ field.selected|length }}</td></tr>
+    {% for row in baselines %}<tr><th scope="row">{{ row.name }}</th>
+      <td>{% include "ghost/_number.html" with value=row.objective digits=3 %}</td><td>{% include "ghost/_number.html" with value=row.cost digits="-2" %}</td>
+      <td>{% include "ghost/_number.html" with value=row.sites digits="-2" %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="quiet">The plan artifact has no baseline comparisons yet.</p>{% endif %}
+</section>
+{% endif %}
+<section class="block ghost-block" id="priority">
+  <h2>Site priorities</h2>
+  {% if ranked %}
+  <div class="scroll" tabindex="0" role="region" aria-label="Sortable site priorities">
+  <table><caption>Choose a column header to sort.</caption>
+    <thead><tr>
+      <th scope="col"{% if sort == "rank" %} aria-sort="ascending"{% endif %}><a href="?sort=rank#priority">Rank</a></th>
+      <th scope="col"{% if sort == "site" %} aria-sort="ascending"{% endif %}><a href="?sort=site#priority">Site</a></th>
+      <th scope="col"{% if sort == "region" %} aria-sort="ascending"{% endif %}><a href="?sort=region#priority">Region</a></th>
+      <th scope="col"{% if sort == "cost" %} aria-sort="ascending"{% endif %}><a href="?sort=cost#priority">Cost</a></th>
+      <th scope="col"{% if sort == "priority" %} aria-sort="descending"{% endif %}><a href="?sort=priority#priority">Priority</a></th>
+    </tr></thead>
+    <tbody>{% for row in ranked %}<tr>
+      <td>{{ row.rank }}</td><th scope="row"><a href="{% url 'ghost:site' row.site_id %}">{{ row.site_id }}</a></th>
+      <td>{{ row.region|title }}</td><td>{{ row.audit_cost }}</td><td>{{ row.priority|floatformat:3 }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="quiet">No site priorities are available yet.</p>{% endif %}
+</section>
+{% endblock %}

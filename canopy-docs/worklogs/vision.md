@@ -445,3 +445,73 @@ device=mps dataset=proxy_image_v1 split=val n=40 batch=8 seconds_per_crop=0.0829
 **STATUS** Done on the Vision branch. The suppression fix was pushed first as `b02c9ed`. The PR is open for manager review.
 
 **TIME SPENT** Approximately 10 minutes.
+
+## GHO-04 Ghost Population pages, 21 Dec 2026
+
+**TASK** Tell the survey-change, corrected trends and field-plan story in the read-only Canopy app.
+
+**BRANCH** vision/ghost-app from origin/main at b418ac8.
+
+**STATUS** All five pages work on the sample. Real ghost_v1 verification awaits the upstream pipeline.
+
+**WHAT CHANGED**
+
+- app/ghost/views.py and charts.py read stage artifacts and render survey differences, interval bands, species and site evidence, the field plan, and cleaning and evaluation results.
+- app/ghost/urls.py, templates, and static styles add the five Ghost routes and use the explorer's bundled Survey sheet type and colors.
+- app/explorer/templates/explorer/base.html adds one Ghost Population link.
+- tests/app/test_ghost_pages.py covers full and partial datasets, site lookup, sorting, file-backed values, and read-only requests.
+
+**HOW TO RUN**
+
+~~~sh
+.venv-vision/bin/python -m tests.fixtures.ghost.make_artifacts
+.venv-vision/bin/python app/manage.py runserver 127.0.0.1:8792 --noreload
+.venv-vision/bin/python -m pytest -q --ignore=tests/vision --ignore=tests/audio
+~~~
+
+**OUTPUTS** The six organizer CSVs were extracted from the supplied ZIP in Downloads into ignored data/raw/ghost/. The sample generator wrote a contract-valid ghost_sample. The app produced no data artifacts. Sample screenshots saved outside the repository under /private/tmp/canopy-gho04/screenshots/:
+
+- overview.png shows all three regional charts, the W2 survey-change strip, and the trend counts.
+- species.png shows species and conservation weights with selectable regional trend cells.
+- site.png shows SITE-001 with survey coverage, raw and corrected estimates, and change intervals.
+- plan.png shows the budget, allocations and sortable priorities. The sample has no baseline entries.
+- quality.png shows the cleaning report, the sample's empty comparisons, and disclosure.
+
+**CHOICES** Used ALL site-set aggregates and an SVG interval band with a table of exact values. F2 share uses surveys with known firmware. Active minutes use available values. A configured dataset with any recognized stage output takes precedence over the sample, so missing real stages never show sample values.
+
+**TESTS** The first full test run was 1 failed, 252 passed. The legacy no-results test required the existing “No results yet” wording. Restored that wording in the missing-stage template and reran the full suite: 253 passed, 2 warnings in 24.45s. All five pages loaded in Brave from runserver and fit a 390 px viewport. The fixture generator printed artifacts/ghost_sample: contract OK. PR 25 was already ready for review; its separate check returned 47 passed and its published branch was current.
+
+**RESULTS** Layout and file-backed counts verified with fixtures. Fixture occupancy, plan, and evaluation values are illustrative.
+
+**NOT TESTED** Real ghost_v1, until occupancy, plan and evaluation are available in main. The sample lacks numerical evaluation comparisons and plan baselines. Tests inject a paired evaluation result to cover rendering.
+
+**REVIEW FIRST** Artifact fallback, overview denominators, regional intervals, and plan and quality handling of optional results.
+
+**DOCS UPDATED** app/ghost/README.md and this worklog.
+
+**CONTRACT** Uses §10.3–§10.7 artifacts. The request handlers never access the truth table, fit models or write files.
+
+**CONTRACT REQUESTS** No interface change needed for the sample milestone.
+
+**OPEN QUESTIONS** A held-out firmware-specific comparison is not in the current evaluation fixture, so the overview describes the increased false detections qualitatively. The W2 strip shows the observed effort and firmware shares.
+
+**DEPENDENCIES ADDED** None to the repo. Installed the existing Django and openpyxl pins into the local ignored Vision environment for app and core tests.
+
+**KNOWN ISSUES / RISKS** The core suite emitted the existing joblib physical-core discovery and pandas downcasting warnings.
+
+**TIME SPENT** Approximately 10 minutes through sample verification.
+
+### Draft milestone and real cleaning preview
+
+Draft PR #28 is open. The polish adds explicit counts of site surveys without detector rows, clearer cleaning labels, and tests for chart values and the baseline table.
+
+- The final sample-suite run returned 255 passed, 4 warnings in 26.09s. The focused Ghost suite returned 15 passed in 3.60s. Dependencies emitted joblib, ingest fallback and pandas warnings.
+- In the live local browser, Tab reached the skip link, the species grid opened a site list, its site link opened the evidence page, and cost sorting updated the table's accessible sort state. The overview loaded fonts and styles locally. The five external sample PNGs were refreshed.
+- Ran the Data owner's cleaning commit 6afb5e5 against the six organizer CSVs in an isolated temporary checkout. The runner reported `[clean] in=67523 out=66370 warnings=0 3.759s` and `done in 3.8s, contract OK`. All five pages returned HTTP 200 against those partial real artifacts. The pages displayed real survey conditions and cleaning fixes alongside explicit missing-stage notes. The preview stayed outside the canonical artifact folder.
+- Full ghost_v1 occupancy, plan and evaluation are still pending upstream. This real cleaning preview does not validate the unmerged stages.
+
+### W2 effort comparison
+
+The overview now shows the relative change in mean active minutes from W1 to W2 beside the per-wave effort and firmware shares. It leaves the percentage blank when the baseline is zero or either wave lacks a mean. This uses the same cleaned survey rows as the strip. The isolated real cleaning preview rendered North −47%, Central −51%, and South +6%, verified directly against the wave means. These are survey-effort changes, independent of occupancy estimates.
+
+Refreshed the five sample screenshots and verified their 390 px layout. The core command above returned 255 passed, 2 warnings in 26.18s. A full ghost_v1 run is still pending the stages on main.

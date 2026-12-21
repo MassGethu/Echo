@@ -1,0 +1,29 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}The Ghost Population{% endblock %} · Canopy</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{% static 'explorer/canopy.css' %}">
+  <link rel="stylesheet" href="{% static 'ghost/survey.css' %}">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav ghost-nav">
+  <a class="brand" href="{% url 'home' %}">Canopy</a>
+  <nav aria-label="Ghost Population pages">
+    <a href="{% url 'ghost:index' %}"{% if page == 'index' %} aria-current="page"{% endif %}>Overview</a>
+    <a href="{% url 'ghost:species' %}"{% if page == 'species' or page == 'site' %} aria-current="{% if page == 'site' %}location{% else %}page{% endif %}"{% endif %}>Species &amp; sites</a>
+    <a href="{% url 'ghost:plan' %}"{% if page == 'plan' %} aria-current="page"{% endif %}>Field plan</a>
+    <a href="{% url 'ghost:quality' %}"{% if page == 'quality' %} aria-current="page"{% endif %}>Data quality</a>
+  </nav>
+  {% if folder %}<span class="dataset-tag">{{ folder.name }}</span>{% endif %}
+</header>
+{% if is_sample %}<p class="sample">Sample artifacts. These example results are for testing the interface.</p>{% endif %}
+<main id="main" class="ghost-page">
+  <p class="ghost-disclosure">Synthetic survey data. BLIND sites have no ground truth; their results are estimates.</p>
+  {% block main %}{% endblock %}
+</main>
+</body>
+</html>

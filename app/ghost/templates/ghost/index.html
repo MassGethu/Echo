@@ -1,8 +1,79 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>The Ghost Population · Canopy</title></head>
-<body>
-<h1>The Ghost Population</h1>
-{% if folder %}<p>Results from <code>{{ folder.name }}</code>.</p>
-{% if errors %}<p>These results break the contract:</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-{% else %}<p>No results yet. Run <code>python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml</code>.</p>{% endif %}
-</body></html>
+{% extends "ghost/base.html" %}
+{% block title %}What is really disappearing{% endblock %}
+{% block main %}
+<section class="lead ghost-lead">
+  <div><p class="ghost-kicker">The Ghost Population</p><h1>What is really disappearing</h1></div>
+  <p>Raw detections can make some regions look richer and others look poorer. Estimated presence is corrected for survey effort and detector changes.</p>
+</section>
+{% include "ghost/_waiting.html" %}
+<section class="block ghost-block">
+  <div class="section-heading">
+    <h2>Detections and estimated presence</h2>
+    <ul class="chart-key" aria-label="Chart legend">
+      <li><i class="raw-key"></i> Raw detection rate</li>
+      <li><i class="corrected-key"></i> Corrected presence</li>
+      <li><i class="interval-key"></i> Presence interval</li>
+    </ul>
+  </div>
+  <div class="region-charts">
+    {% for chart in charts %}<figure class="region-chart">
+      <h3>{{ chart.region|title }}</h3>
+      <svg viewBox="0 0 300 162" role="img" aria-label="{{ chart.region|title }} raw and corrected rates, with interval and W2 change marker">
+        {% for y, label in chart.ticks %}
+        <line x1="44" x2="273" y1="{{ y }}" y2="{{ y }}" class="chart-grid"/>
+        <text x="34" y="{{ y }}" text-anchor="end" dominant-baseline="middle">{{ label }}</text>
+        {% endfor %}
+        <line x1="{{ chart.change_x }}" x2="{{ chart.change_x }}" y1="18" y2="134" class="chart-change"/>
+        {% for points in chart.bounds %}<polygon points="{{ points }}" class="chart-interval"/>{% endfor %}
+        {% for series in chart.series %}
+          {% for points in series.paths %}<polyline points="{{ points }}" class="chart-{{ series.key }}"/>{% endfor %}
+          {% for dot in series.dots %}<circle cx="{{ dot.x }}" cy="{{ dot.y }}" r="3" class="chart-dot-{{ series.key }}"/>{% endfor %}
+        {% endfor %}
+        {% for point in chart.points %}<text x="{{ point.x }}" y="155" text-anchor="middle">{{ point.wave }}</text>{% endfor %}
+      </svg>
+      <details><summary>Chart values</summary>
+        <table><caption class="visually-hidden">{{ chart.region|title }} rates in percent</caption>
+          <thead><tr><th scope="col">Wave</th><th scope="col">Raw</th><th scope="col">Corrected</th><th scope="col">Interval</th></tr></thead>
+          <tbody>{% for row in chart.values %}<tr><th scope="row">{{ row.wave }}</th>
+            <td>{% include "ghost/_number.html" with value=row.naive_rate digits=1 unit="%" %}</td>
+            <td>{% include "ghost/_number.html" with value=row.psi_mean digits=1 unit="%" %}</td>
+            <td>{% include "ghost/_number.html" with value=row.psi_low digits=1 unit="%" %} to {% include "ghost/_number.html" with value=row.psi_high digits=1 unit="%" %}</td>
+          </tr>{% endfor %}</tbody>
+        </table>
+      </details>
+    </figure>{% empty %}<p class="quiet">Regional occupancy trends will appear here when estimates are available.</p>{% endfor %}
+  </div>
+</section>
+<section class="block ghost-block">
+  <h2>What changed at W2</h2>
+  <p class="section-intro">Survey effort dropped in North and Central. South switched to firmware F2, as did night surveys elsewhere. F2 was more sensitive and also produced more false detections.</p>
+  {% if effort %}
+  <div class="scroll" tabindex="0" role="region" aria-label="Survey conditions by wave">
+    <table class="effort-table">
+      <caption>Mean active minutes and F2 share among surveys with known firmware.</caption>
+      <thead><tr><th scope="col">Region</th>{% for wave in waves %}<th scope="col"{% if wave == "W2" %} class="wave-change"{% endif %}>{{ wave }}</th>{% endfor %}<th scope="col">Active minutes<br>W1 → W2</th></tr></thead>
+      <tbody>{% for row in effort %}<tr><th scope="row">{{ row.region|title }}</th>
+        {% for measure in row.waves %}<td>{% if measure %}
+          <b>{% include "ghost/_number.html" with value=measure.minutes digits=1 unit=" min" %}</b>
+          <span>{% include "ghost/_number.html" with value=measure.f2 digits=1 unit="% F2" %}</span>
+        {% else %}—{% endif %}</td>{% endfor %}
+        <td><b>{% if row.effort_change > 0 %}+{% endif %}{% include "ghost/_number.html" with value=row.effort_change digits=0 unit="%" %}</b></td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<p class="quiet">The survey changes will appear when cleaned site and survey tables are available.</p>{% endif %}
+</section>
+<section class="block ghost-block">
+  <h2>Which trends survive the correction?</h2>
+  <p class="section-intro">Counts are site–species pairs. Apparent changes reflect the raw detections. Uncertain pairs have insufficient evidence to resolve the trend.</p>
+  <div class="headline-counts">
+    {% for item in headlines %}
+    <div class="trend-card {{ item.key }}" data-trend="{{ item.key }}"><b>{{ item.count }}</b><span>{{ item.label }}</span></div>
+    {% empty %}<p class="quiet">Trend labels are unavailable.</p>{% endfor %}
+  </div>
+  <div class="ghost-actions">
+    <a class="button" href="{% url 'ghost:species' %}">Explore species and sites</a>
+    <a class="button main" href="{% url 'ghost:plan' %}">See the field plan</a>
+  </div>
+</section>
+{% endblock %}

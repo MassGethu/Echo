@@ -17,6 +17,7 @@
     <a href="{% url 'map' data.home.id %}"{% if page == 'map' %} aria-current="page"{% endif %}>Discovery map</a>
     <a href="{% url 'evaluation' data.home.id %}"{% if page == 'evaluation' %} aria-current="page"{% endif %}>Evaluation</a>
     <a href="{% url 'upload' data.home.id %}"{% if page == 'upload' or data.reference %} aria-current="page"{% endif %}>Check a file</a>
+    <a href="{% url 'ghost:index' %}">Fog: Ghost Population</a>
   </nav>
   <details class="datasets">
     <summary>{{ data.home.id }}</summary>
