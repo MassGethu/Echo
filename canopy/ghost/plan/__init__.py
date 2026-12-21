@@ -180,7 +180,7 @@ def _reason(cost, breakdown):
     terms = breakdown.get("weighted_decline_uncertainty", {})
     top = sorted((name for name, value in terms.items() if value > 0),
                  key=lambda name: (-terms[name], name))[:2]
-    detail = f", with {' and '.join(top)} leading decline priority" if top else ""
+    detail = f", with {' and '.join(top)} the most uncertain trends" if top else ""
     if "genuine_losses" not in breakdown or "apparent_losses" not in breakdown:
         return f"Audit cost is {cost}."
     return (f"This site costs {cost} to audit and has {breakdown['genuine_losses']} genuine "
