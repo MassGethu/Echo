@@ -358,3 +358,21 @@ TIME SPENT: See task history.
 #### Open questions
 
 - The team releases contain raw audio and vision weights. The manager's frozen Nilgiris validation decisions and photo detections were unavailable, so the reported trial rates were not independently reproduced. The file rule and its regressions did not use test splits.
+
+## Ghost North bias and replay
+
+Part A uses the five held-out site groups in `ghost_eval.json` (seed 42, 60 CAL sites, 2,400 matched site–species–wave rows). The cleaning findings show the same F2 rollout on all night visits in both North and Central at W2–W3, but North had 16–17% zero active-minute visits, against 10–14% in Central. The cleaned CAL detection rows with known active time show late audio effort around 30–31% of schedule in North and 84–87% in Central. Late camera effort was about 49–51% in North and 26–27% in Central. A single duration effect plus a modality intercept missed the difference in how effort translated into detections and false detections.
+
+I screened firmware-by-time interactions, more false-detection covariates, and alternate effort terms in the same site folds. The firmware-by-time candidate alone changed the North trend only from −0.117 to −0.116. A modality-specific log active fraction in both observation models gave the best aggregate regional change error among the follow-up effort variants. It improves the North change without a region term in the observation models. The same folds were used for comparison and selection, so the results are preliminary.
+
+| Held-out measure | Before | After | Reference or raw |
+|---|---:|---:|---:|
+| North W2 occupancy | 0.381 | 0.414 | reference 0.480 |
+| North W3 occupancy | 0.350 | 0.392 | reference 0.455 |
+| North late minus early | −0.117 | −0.073 | reference −0.035, raw −0.078 |
+| Central late minus early | −0.100 | −0.105 | reference −0.085 |
+| South late minus early | −0.030 | −0.033 | reference −0.023 |
+| Regional change MAE | 0.0350 | 0.0226 | raw 0.0808 |
+| CAL Brier | 0.1018 | 0.1004 | raw 0.2571 |
+
+Ran `python -m canopy.ghost.occupancy.validate_cal --config configs/ghost/ghost_v1.yaml --folds-from artifacts/ghost_eval.before_north.json`. For the baseline, ran the same validator over main at `fbfc532` with the same clean tables and archived fold artifact. Reports are in the ignored `artifacts/ghost_v1_north_before.json` and `artifacts/ghost_v1_north_after.json`. The occupancy model tests passed (6 tests). North W2 and W3 are still underestimated by 0.066 and 0.063, respectively. The residual is disclosed in the README.

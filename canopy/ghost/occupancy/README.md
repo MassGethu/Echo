@@ -21,8 +21,10 @@ python -m canopy.ghost.occupancy.validate_cal --config configs/ghost/ghost_v1.ya
 The model learns detection rates from the requested calibration sites. A
 logistic regression for occupied sites uses species, modality and its
 suitability, firmware by modality, log active minutes, noise, rain,
-obstruction and time of day. A second regression estimates false detections
-by firmware and modality. Null detector outputs contribute no evidence.
+obstruction and time of day. Both occupied and false-detection models
+allow effort, measured as the log fraction of scheduled minutes active,
+to have different effects for audio and camera surveys. The false-detection
+model also uses firmware by modality. Null detector outputs contribute no evidence.
 Missing survey covariates have explicit indicators. When enabled, the
 model adds a likelihood for the score of a positive detection.
 
@@ -60,3 +62,9 @@ using five site-grouped folds on organiser CAL data. Score bins are optional.
 The stage uses the configured early and late waves
 and the top-level random seed. Estimates from these synthetic surveys are
 corrected for survey effort and detector changes.
+
+On the five organiser CAL folds from `ghost_eval.json` (seed 42), North
+occupancy rose from 0.381 to 0.414 at W2 and from 0.350 to 0.392 at W3;
+the reference values were 0.480 and 0.455. North's estimated change is
+−0.073 (previously −0.117, raw −0.078, reference −0.035). The model
+still understates late-wave North occupancy and overstates its decline.
