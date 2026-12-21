@@ -1,0 +1,43 @@
+{% extends "ghost/base.html" %}
+{% block title %}Species and sites{% endblock %}
+{% block main %}
+<section class="lead ghost-lead">
+  <div><p class="ghost-kicker">The Ghost Population</p><h1>Which species changed where?</h1></div>
+  <p>Each cell counts site-level trends for a species and region. Choose a cell to see the sites behind those counts.</p>
+</section>
+{% include "ghost/_waiting.html" %}
+{% if selected %}
+<section class="block ghost-block" id="sites" tabindex="-1">
+  <h2>{{ selected.species }} in {{ selected.region|title }}</h2>
+  {% if matches %}
+  <div class="scroll" tabindex="0" role="region" aria-label="Matching survey sites">
+  <table><thead><tr><th scope="col">Site</th><th scope="col">Set</th><th scope="col">Trend</th><th scope="col">Reason</th></tr></thead>
+    <tbody>{% for row in matches %}<tr>
+      <th scope="row"><a href="{% url 'ghost:site' row.site_id %}">{{ row.site_id }}</a></th>
+      <td>{{ row.site_set }}</td><td><span class="trend-text {{ row.label }}">{{ row.label_name }}</span></td><td>{{ row.reason }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="quiet">No site trends match this selection.</p>{% endif %}
+</section>
+{% endif %}
+<section class="block ghost-block">
+  <h2>Trends by species and region</h2>
+  {% if grid %}
+  <div class="scroll" tabindex="0" role="region" aria-label="Species by region table">
+  <table class="species-grid">
+    <thead><tr><th scope="col">Species</th><th scope="col">Conservation weight</th>{% for region in regions %}<th scope="col">{{ region|title }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in grid %}<tr>
+      <th scope="row"><b>{{ row.species_id }}</b><small>{{ row.guild }}</small></th>
+      <td class="num">{{ row.conservation_weight }}</td>
+      {% for cell in row.cells %}<td>
+        <a class="grid-link" href="?species={{ row.species_id|urlencode }}&amp;region={{ cell.region|urlencode }}#sites"
+           aria-label="{{ row.species_id }}, {{ cell.region|title }} sites{% for count in cell.counts %}; {{ count.count }} {{ count.label|lower }}{% endfor %}">
+          {% for count in cell.counts %}<span class="trend-text {{ count.key }}"><b>{{ count.count }}</b> {{ count.label }}</span>
+          {% empty %}<span class="quiet">No trends</span>{% endfor %}
+        </a>
+      </td>{% endfor %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="quiet">The species grid needs the cleaned species and sites plus the occupancy trends.</p>{% endif %}
+</section>
+{% endblock %}
