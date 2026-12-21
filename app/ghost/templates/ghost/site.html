@@ -17,6 +17,7 @@
     <div><dt>Missing firmware</dt><dd>{{ summary.missing_firmware }}</dd></div>
     <div><dt>Flagged surveys</dt><dd>{{ summary.flagged }}</dd></div>
     {% if summary.missing_outputs is not None %}<div><dt>Null detection outcomes</dt><dd>{{ summary.missing_outputs }}</dd></div>{% endif %}
+    {% if summary.surveys_without_outputs is not None %}<div><dt>Surveys without outputs</dt><dd>{{ summary.surveys_without_outputs }}</dd></div>{% endif %}
   </dl>
   {% else %}<p class="quiet">Survey conditions are unavailable.</p>{% endif %}
 </section>

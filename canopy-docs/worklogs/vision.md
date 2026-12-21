@@ -500,3 +500,12 @@ device=mps dataset=proxy_image_v1 split=val n=40 batch=8 seconds_per_crop=0.0829
 **KNOWN ISSUES / RISKS** The core suite emitted the existing joblib physical-core discovery and pandas downcasting warnings.
 
 **TIME SPENT** Approximately 10 minutes through sample verification.
+
+### Draft milestone and real cleaning preview
+
+Draft PR #28 is open. The polish adds explicit counts of site surveys without detector rows, clearer cleaning labels, and tests for chart values and the baseline table.
+
+- The final sample-suite run returned 255 passed, 4 warnings in 26.09s. The focused Ghost suite returned 15 passed in 3.60s. Dependencies emitted joblib, ingest fallback and pandas warnings.
+- In the live local browser, Tab reached the skip link, the species grid opened a site list, its site link opened the evidence page, and cost sorting updated the table's accessible sort state. The overview loaded fonts and styles locally. The five external sample PNGs were refreshed.
+- Ran the Data owner's cleaning commit 6afb5e5 against the six organizer CSVs in an isolated temporary checkout. The runner reported `[clean] in=67523 out=66370 warnings=0 3.759s` and `done in 3.8s, contract OK`. All five pages returned HTTP 200 against those partial real artifacts. The pages displayed real survey conditions and cleaning fixes alongside explicit missing-stage notes. The preview stayed outside the canonical artifact folder.
+- Full ghost_v1 occupancy, plan and evaluation are still pending upstream. This real cleaning preview does not validate the unmerged stages.

@@ -8,9 +8,9 @@
 {% include "ghost/_waiting.html" %}
 <section class="block ghost-block">
   <h2>Cleaning the survey records</h2>
-  {% if cleaning.fixes %}
-  <ul class="fix-list">{% for fix in cleaning.fixes %}<li>
-    <p><b>{{ fix.issue|capfirst }}</b> <span class="row-count">{{ fix.rows }} row{{ fix.rows|pluralize }}</span></p>
+  {% if fixes %}
+  <ul class="fix-list">{% for fix in fixes %}<li>
+    <p><b>{{ fix.label }}</b> <span class="row-count">{{ fix.rows }} row{{ fix.rows|pluralize }}</span></p>
     <p>{{ fix.action }}</p><code>{{ fix.file }}</code>
   </li>{% endfor %}</ul>
   {% elif cleaning %}<p>No fixes were listed in the cleaning report.</p>

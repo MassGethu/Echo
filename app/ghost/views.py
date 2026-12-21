@@ -179,6 +179,7 @@ def site(request, site_id: str):
         if detections is not None:
             local_dets = detections.loc[detections["site_id"].eq(site_id)]
             summary["missing_outputs"] = local_dets["detected"].isna().sum()
+            summary["surveys_without_outputs"] = (~local["survey_id"].isin(local_dets["survey_id"])).sum()
     result = _trend_rows(trends.loc[trends["site_id"].eq(site_id)].sort_values("species_id")) \
         if trends is not None else []
     return data.page(request, "site", site_id=site_id, site=site_row, summary=summary, trends=result)
@@ -243,6 +244,7 @@ def quality(request):
     data = Artifacts()
     cleaning = data.read("cleaning_report")
     evaluation = data.read("ghost_eval")
+    fixes = [dict(fix, label=_label(fix["issue"])) for fix in cleaning.get("fixes", [])] if cleaning else []
     comparisons = []
     if evaluation is not None:
         for key, title in (("occupancy", "Presence estimates"), ("trends", "Loss and gain labels")):
@@ -256,6 +258,7 @@ def quality(request):
         evaluated_plan = evaluation.get("plan", {})
         for index, fold in enumerate(evaluated_plan.get("folds", []), start=1):
             comparisons.append(_paired(f"Field plan · CAL fold {index}", fold))
-    return data.page(request, "quality", cleaning=cleaning, evaluation=evaluation, comparisons=comparisons,
+    return data.page(request, "quality", cleaning=cleaning, fixes=fixes,
+                     evaluation=evaluation, comparisons=comparisons,
                      cv=_metrics(evaluation.get("cv", {})) if evaluation else [],
                      plan_checks=_metrics(evaluation.get("plan", {})) if evaluation else [])

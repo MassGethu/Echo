@@ -7,7 +7,7 @@ python -m tests.fixtures.ghost.make_artifacts
 python app/manage.py runserver
 ```
 
-`CANOPY_GHOST_DATASET` defaults to `ghost_v1`. When the configured dataset has no readable-stage artifacts, the pages try `ghost_sample`. A partial real dataset keeps its own data and shows which stage outputs are missing.
+`CANOPY_GHOST_DATASET` defaults to `ghost_v1`. When the configured dataset has no stage artifacts used by the pages, they try `ghost_sample`. A partial real dataset keeps its own data and shows which stage outputs are missing.
 
 | Page | What it reads |
 | --- | --- |

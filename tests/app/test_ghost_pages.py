@@ -69,6 +69,41 @@ def test_overview_and_plan_numbers_come_from_the_files(ghost):
     assert all(row["site_id"].encode() in plan.content for row in files["selected"])
 
 
+def test_overview_chart_and_effort_use_the_all_site_artifacts(ghost):
+    client, folder, _ = ghost
+    trends = pd.read_parquet(folder / "ghost_region_trends.parquet")
+    north = trends.query("region == 'NORTH' and species_id == 'ALL' and site_set == 'ALL' and wave == 'W2'").iloc[0]
+    surveys = pd.read_parquet(folder / "ghost_surveys.parquet")
+    sites = pd.read_parquet(folder / "ghost_sites.parquet")
+    visits = surveys.merge(sites[["site_id", "region"]], on="site_id").query("region == 'NORTH' and wave == 'W2'")
+    response = client.get("/ghost/")
+    chart = next(chart for chart in response.context["charts"] if chart["region"] == "NORTH")
+    values = next(row for row in chart["values"] if row["wave"] == "W2")
+    assert values["naive_rate"] == pytest.approx(100 * north["naive_rate"])
+    assert values["psi_low"] == pytest.approx(100 * north["psi_low"])
+    assert values["psi_mean"] == pytest.approx(100 * north["psi_mean"])
+    assert values["psi_high"] == pytest.approx(100 * north["psi_high"])
+    strip = next(row for row in response.context["effort"] if row["region"] == "NORTH")
+    wave = next(row for row in strip["waves"] if row["wave"] == "W2")
+    assert wave["minutes"] == pytest.approx(visits["active_minutes"].mean())
+    assert wave["f2"] == pytest.approx(100 * visits["firmware"].dropna().eq("F2").mean())
+
+
+def test_plan_shows_baseline_summaries_with_lists_and_mean_site_counts(ghost):
+    client, folder, site_id = ghost
+    path = folder / "field_plan.json"
+    field = json.loads(path.read_text())
+    field["baselines"] = {
+        "cheapest_first": {"objective": 9.425, "total_cost": 12, "sites": [site_id]},
+        "random": {"objective": 8.105, "total_cost": 10.25, "sites": 2.75},
+    }
+    path.write_text(json.dumps(field))
+    response = client.get("/ghost/plan/")
+    assert response.status_code == 200
+    assert b"Cheapest first" in response.content and b"9.425" in response.content
+    assert b"Random" in response.content and b"2.75" in response.content
+
+
 def test_species_drilldown_and_priority_sorting(ghost):
     client, folder, site_id = ghost
     sites = pd.read_parquet(folder / "ghost_sites.parquet").set_index("site_id")
