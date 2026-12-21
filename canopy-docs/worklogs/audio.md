@@ -521,3 +521,14 @@ CONTRACT: compliant.
 DEPENDENCIES ADDED: none.  
 KNOWN ISSUES / RISKS: Exact fallback may be slower on very large splits.  
 TIME SPENT: About five minutes.
+
+Real-audio follow-up. Joined local FLAC paths to the published
+`origin/data/nilgiris-audio-v2:configs/splits/nilgiris_v1_splits.csv`
+using the canonical `nilgiris_v1` observation IDs. Ran `_pairs` from the
+pushed branch with seed 42 and `_decode` at 32 kHz on the 68 matching
+known validation recordings across 15 species. The selector produced 100
+cross-species, cross-group overlaps with 68 distinct first clips, 77
+species combinations and at most three uses per clip across both
+positions. Two uses cannot cover 200 endpoints across 68 clips. This
+check covers the locally available FLAC subset. Full-corpus embedding
+and inference were outside this check.
