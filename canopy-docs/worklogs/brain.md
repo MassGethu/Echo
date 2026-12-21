@@ -276,3 +276,11 @@ TIME SPENT: See task history.
 
 - `python -m pytest -q tests/test_contract.py tests/brain` reported `76 passed, 1 skipped in 11.37s`. The first run with the unscored-box fallback failed an assertion that expected the box to be omitted. The updated regression confirms the strongest box can contribute an ambiguous verdict with zero confidence when it lacks species evidence.
 - Draft PR 1 is open. GitHub returned HTTP 404 for PR 24 with the authenticated request. No pending robustness commits were available to push.
+
+### Whole-file team handoff
+
+[Team draft PR 29](https://github.com/MassGethu/Echo/pull/29) supersedes the initial draft on the personal remote. [PR 24](https://github.com/MassGethu/Echo/pull/24) is open on the team repository at `e629b9a`, with no local robustness commits pending. Rotation execution, refitting and E13–E16 reports are unfinished on that branch.
+
+#### Open questions
+
+- The team releases contain raw audio and vision weights. The manager's frozen Nilgiris validation decisions and photo detections were unavailable, so the reported trial rates were not independently reproduced. The file rule and its regressions did not use test splits.
