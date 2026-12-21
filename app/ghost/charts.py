@@ -57,5 +57,6 @@ def region_chart(region: str, rows: pd.DataFrame, waves: tuple[str, ...], replay
     gap = None if observed is None or unchanged is None else round(100 * (observed - unchanged), 1)
     return {"region": region, "series": series, "bounds": bounds, "values": values,
             "has_replay": any(point["replay_raw"] is not None for point in points), "gap": gap,
+            "gap_size": None if gap is None else abs(gap),
             "points": points, "ticks": [(24, "100%"), (79, "50%"), (134, "0%")],
             "change_x": points[waves.index("W2")]["x"]}

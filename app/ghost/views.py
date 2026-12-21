@@ -260,11 +260,16 @@ def _paired(title: str, payload: dict, *, omit: tuple[str, ...] = ()) -> dict:
 
 def _region_coverage(occupancy: dict) -> dict | None:
     corrected = occupancy.get("corrected", {})
-    coverage, cases = corrected.get("region_interval_coverage"), corrected.get("region_interval_n")
-    if coverage is None or not cases:
+
+    def count(prefix):
+        coverage, cases = corrected.get(f"{prefix}_interval_coverage"), corrected.get(f"{prefix}_interval_n")
+        return {"contained": round(coverage * cases), "cases": cases} if coverage is not None and cases else None
+
+    overall, by_species = count("region_all"), count("region")
+    if overall is None and by_species is None:
         return None
     nominal = corrected.get("nominal_coverage")
-    return {"contained": round(coverage * cases), "cases": cases,
+    return {"overall": overall, "by_species": by_species,
             "target": 100 * nominal if nominal is not None else None}
 
 

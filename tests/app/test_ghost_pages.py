@@ -115,9 +115,9 @@ def test_replay_draws_third_line_and_reports_signed_w3_gaps(ghost, replay_report
     assert response.status_code == 200
     assert b"If the survey had not changed" in response.content
     assert response.content.count(b'class="chart-replay"') == 3
-    assert b"-14.0 percentage points" in response.content
-    assert b"+12.0 percentage points" in response.content
-    assert b"a gap of <b>0.0 percentage points" in response.content
+    assert b"<b>14.0 points lower</b> than if the survey had not changed" in response.content
+    assert b"<b>12.0 points higher</b> than if the survey had not changed" in response.content
+    assert b"<b>the same</b> as if the survey had not changed" in response.content
     chart = response.context["charts"][0]
     assert chart["values"][-1]["replay_raw"] == pytest.approx(43)
     assert chart["values"][-1]["naive_rate"] == pytest.approx(29)
@@ -139,7 +139,8 @@ def test_survey_design_and_new_region_interval_coverage(ghost, design_report):
     response = client.get("/ghost/quality/")
     assert response.status_code == 200
     content = response.content
-    assert b"Region intervals contained the true value in 7 of 9 cases (target 90%)" in content
+    assert b"in <b>5 of 8</b> cases (target 90%)." in content
+    assert b"By species, it did so in 7 of 9." in content
     assert b"0.337" not in content and b"0.133" not in content and b"0.625" not in content
     assert b"Sites needed for 80% power to detect a 10% decline" in content
     assert content.index(design_report["recommendation"].encode()) < content.index(b"Sites needed for 80%")

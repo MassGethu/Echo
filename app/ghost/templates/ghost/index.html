@@ -33,8 +33,8 @@
         {% for point in chart.points %}<text x="{{ point.x }}" y="155" text-anchor="middle">{{ point.wave }}</text>{% endfor %}
       </svg>
       {% if chart.gap is not None %}
-      <p class="replay-gap">At W3, {{ chart.region|title }}’s observed rate was
-        {% if chart.gap %}<b>{{ chart.gap|stringformat:"+.1f" }} percentage points</b> relative to the replay.{% else %}the same as the replay, a gap of <b>{{ chart.gap|floatformat:1 }} percentage points</b>.{% endif %}</p>
+      <p class="replay-gap">At W3, {{ chart.region|title }}’s raw detection rate was
+        {% if chart.gap > 0 %}<b>{{ chart.gap_size|floatformat:1 }} points higher</b> than{% elif chart.gap < 0 %}<b>{{ chart.gap_size|floatformat:1 }} points lower</b> than{% else %}<b>the same</b> as{% endif %} if the survey had not changed.</p>
       {% endif %}
       <details><summary>Chart values</summary>
         <table><caption class="visually-hidden">{{ chart.region|title }} rates in percent</caption>
