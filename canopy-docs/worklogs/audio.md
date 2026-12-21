@@ -470,3 +470,45 @@ HUMAN REVIEW: Silero VAD 6.2.0 (ONNX, 16 kHz mono) ranked clips by their peak me
 
 DOCS UPDATED: Audio worklog and release notes.
 DEPENDENCIES ADDED: None to the repository. Silero VAD was installed locally for the one-off review.
+
+### GHO-03 field priorities and held-out evaluation
+
+TASK: GHO-03
+BRANCH: audio/ghost-plan from origin/main
+STATUS: partial pending upstream occupancy integration
+WHAT CHANGED: `canopy/ghost/plan/` scores, ranks and selects sites.
+`canopy/ghost/evaluate/` fits and scores by CAL site fold.
+`tests/ghost/test_plan_exact.py` and `tests/ghost/test_evaluate_folds.py`
+check exactness, constraints, leakage and deterministic output.
+HOW TO RUN: `.venv-core/bin/python -m tests.fixtures.ghost.make_artifacts --dataset-id ghost_fixture`
+then `.venv-core/bin/python -m canopy.ghost.run --config configs/ghost/ghost_fixture.yaml --stages plan,evaluate --available`.
+OUTPUTS: `ghost_priority.parquet` (one row per site), `field_plan.json`,
+`ghost_eval.json`.
+CHOICES: Use interval width to scale conservation-weighted decline
+probability. Solve the exact budgeted problem with a cost frontier per region.
+Baseline visits reserve enough budget for the minimum. Use Git's commit date
+to keep artifact bytes stable at a fixed revision.
+RESULTS: Both fixture CLI stages printed contract OK, and all three SHA checks
+matched on rerun. Fixture model outputs are integration evidence only.
+TESTS: `.venv-core/bin/python -m pytest -q tests/ghost tests/test_contract.py`
+passed 60 tests. The first CLI attempt found a NumPy integer in the plan JSON.
+Casting audit cost to a Python integer fixed serialization.
+NOT TESTED: Vani's fit and predictions. No occupancy branch was available at
+the first verification. All six source CSVs are present locally under the
+ignored `data/raw/ghost/` directory.
+REVIEW FIRST: `select`, `_fold_plan`, and the fit/predict truth boundaries.
+DOCS UPDATED: Stage READMEs and entry-point docstrings.
+CONTRACT: compliant on fixtures.
+DEPENDENCIES ADDED: none.
+KNOWN ISSUES / RISKS: Small held-out folds can miss the site minimum. Evaluation
+records infeasibility without relaxing the constraints.
+TIME SPENT: About 15 minutes through fixture verification.
+
+Open questions
+- Confirm whether the dashboard wants regional counts over all sites as well
+  as the configured candidate set. The plan currently summarizes candidates.
+- Confirm how the dashboard should display unavailable occupancy metrics.
+  The report carries an explicit disclosure and empty metric objects.
+
+Contract requests
+- None.
