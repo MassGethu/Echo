@@ -51,12 +51,13 @@
   <div class="scroll" tabindex="0" role="region" aria-label="Survey conditions by wave">
     <table class="effort-table">
       <caption>Mean active minutes and F2 share among surveys with known firmware.</caption>
-      <thead><tr><th scope="col">Region</th>{% for wave in waves %}<th scope="col"{% if wave == "W2" %} class="wave-change"{% endif %}>{{ wave }}</th>{% endfor %}</tr></thead>
+      <thead><tr><th scope="col">Region</th>{% for wave in waves %}<th scope="col"{% if wave == "W2" %} class="wave-change"{% endif %}>{{ wave }}</th>{% endfor %}<th scope="col">Active minutes<br>W1 → W2</th></tr></thead>
       <tbody>{% for row in effort %}<tr><th scope="row">{{ row.region|title }}</th>
         {% for measure in row.waves %}<td>{% if measure %}
           <b>{% include "ghost/_number.html" with value=measure.minutes digits=1 unit=" min" %}</b>
           <span>{% include "ghost/_number.html" with value=measure.f2 digits=1 unit="% F2" %}</span>
         {% else %}—{% endif %}</td>{% endfor %}
+        <td><b>{% if row.effort_change > 0 %}+{% endif %}{% include "ghost/_number.html" with value=row.effort_change digits=0 unit="%" %}</b></td>
       </tr>{% endfor %}</tbody>
     </table>
   </div>

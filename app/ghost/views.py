@@ -97,19 +97,23 @@ def index(request):
             if not rows.empty:
                 charts.append(region_chart(region, rows.reindex(WAVES), WAVES))
 
-    effort = []
+    effort = {}
     if surveys is not None and sites is not None:
         grouped = surveys.merge(sites[["site_id", "region"]], on="site_id").groupby(["region", "wave"])
         for (region, wave), group in grouped:
             firmware = group["firmware"].dropna()
             mean = group["active_minutes"].mean()
-            effort.append({"region": region, "wave": wave,
-                           "minutes": None if pd.isna(mean) else mean,
-                           "f2": None if firmware.empty else 100 * firmware.eq("F2").mean()})
-    effort_index = {(row["region"], row["wave"]): row for row in effort}
-    strips = [{"region": region, "waves": [effort_index.get((region, wave), {})
-                                          for wave in WAVES]} for region in REGIONS]
-    return data.page(request, "index", charts=charts, waves=WAVES, effort=strips if effort else [],
+            effort[region, wave] = {"wave": wave, "minutes": None if pd.isna(mean) else mean,
+                                    "f2": None if firmware.empty else 100 * firmware.eq("F2").mean()}
+    strips = []
+    if effort:
+        for region in REGIONS:
+            before = effort.get((region, "W1"), {}).get("minutes")
+            after = effort.get((region, "W2"), {}).get("minutes")
+            change = 100 * (after / before - 1) if before and after is not None else None
+            strips.append({"region": region, "waves": [effort.get((region, wave), {}) for wave in WAVES],
+                           "effort_change": change})
+    return data.page(request, "index", charts=charts, waves=WAVES, effort=strips,
                      headlines=[{"label": LABELS[key], "key": key, "count": counts[key]}
                                 for key in HEADLINES] if counts is not None else [])
 

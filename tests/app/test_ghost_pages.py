@@ -75,7 +75,8 @@ def test_overview_chart_and_effort_use_the_all_site_artifacts(ghost):
     north = trends.query("region == 'NORTH' and species_id == 'ALL' and site_set == 'ALL' and wave == 'W2'").iloc[0]
     surveys = pd.read_parquet(folder / "ghost_surveys.parquet")
     sites = pd.read_parquet(folder / "ghost_sites.parquet")
-    visits = surveys.merge(sites[["site_id", "region"]], on="site_id").query("region == 'NORTH' and wave == 'W2'")
+    visits = surveys.merge(sites[["site_id", "region"]], on="site_id").query("region == 'NORTH'")
+    w1, w2 = (visits.loc[visits["wave"].eq(wave)] for wave in ("W1", "W2"))
     response = client.get("/ghost/")
     chart = next(chart for chart in response.context["charts"] if chart["region"] == "NORTH")
     values = next(row for row in chart["values"] if row["wave"] == "W2")
@@ -85,8 +86,9 @@ def test_overview_chart_and_effort_use_the_all_site_artifacts(ghost):
     assert values["psi_high"] == pytest.approx(100 * north["psi_high"])
     strip = next(row for row in response.context["effort"] if row["region"] == "NORTH")
     wave = next(row for row in strip["waves"] if row["wave"] == "W2")
-    assert wave["minutes"] == pytest.approx(visits["active_minutes"].mean())
-    assert wave["f2"] == pytest.approx(100 * visits["firmware"].dropna().eq("F2").mean())
+    assert wave["minutes"] == pytest.approx(w2["active_minutes"].mean())
+    assert wave["f2"] == pytest.approx(100 * w2["firmware"].dropna().eq("F2").mean())
+    assert strip["effort_change"] == pytest.approx(100 * (w2["active_minutes"].mean() / w1["active_minutes"].mean() - 1))
 
 
 def test_plan_shows_baseline_summaries_with_lists_and_mean_site_counts(ghost):

@@ -509,3 +509,9 @@ Draft PR #28 is open. The polish adds explicit counts of site surveys without de
 - In the live local browser, Tab reached the skip link, the species grid opened a site list, its site link opened the evidence page, and cost sorting updated the table's accessible sort state. The overview loaded fonts and styles locally. The five external sample PNGs were refreshed.
 - Ran the Data owner's cleaning commit 6afb5e5 against the six organizer CSVs in an isolated temporary checkout. The runner reported `[clean] in=67523 out=66370 warnings=0 3.759s` and `done in 3.8s, contract OK`. All five pages returned HTTP 200 against those partial real artifacts. The pages displayed real survey conditions and cleaning fixes alongside explicit missing-stage notes. The preview stayed outside the canonical artifact folder.
 - Full ghost_v1 occupancy, plan and evaluation are still pending upstream. This real cleaning preview does not validate the unmerged stages.
+
+### W2 effort comparison
+
+The overview now shows the relative change in mean active minutes from W1 to W2 beside the per-wave effort and firmware shares. It leaves the percentage blank when the baseline is zero or either wave lacks a mean. This uses the same cleaned survey rows as the strip. The isolated real cleaning preview rendered North −47%, Central −51%, and South +6%, verified directly against the wave means. These are survey-effort changes, independent of occupancy estimates.
+
+Refreshed the five sample screenshots and verified their 390 px layout. The core command above returned 255 passed, 2 warnings in 26.18s. A full ghost_v1 run is still pending the stages on main.
