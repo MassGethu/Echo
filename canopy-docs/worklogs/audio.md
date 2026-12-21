@@ -512,3 +512,11 @@ Open questions
 
 Contract requests
 - None.
+
+Final verification update. The fixture priority table has 24 rows.
+`.venv-core/bin/python -m pytest -q --ignore=tests/vision --ignore=tests/audio`
+passed 250 tests with two ingest warnings. After changing the stand-in's
+regional summaries to use only its fold predictions, the two evaluation
+tests passed again. PR 27 is open as a draft. The latest fetch found
+`data/ghost-clean` but no `brain/ghost-occupancy`, so the model-backed
+evaluation remains unverified.
