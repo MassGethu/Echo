@@ -69,12 +69,12 @@ def decision_rows(config: Config, predictions: list[dict], thresholds: dict, *, 
                 {"gate": "animal_detection", "value": evidence.detection, "threshold": "animal", "passed": False},
             ])
         else:
-            if not prediction and not embedded.get(unit["unit_id"]):
+            if kind == "audio" and not prediction and not embedded.get(unit["unit_id"]):
                 omitted[kind] += 1
                 continue
             primary = thresholds.get("primary_spaces", {}).get(kind)
             space = prediction["space"] if prediction else min(
-                embedded[unit["unit_id"]], key=lambda name: (name != primary, name)
+                embedded[unit["unit_id"]], key=lambda name: (name != primary, name), default=primary or "bioclip"
             )
             fitted = thresholds.get(space)
             if not prediction:

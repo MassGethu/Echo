@@ -248,3 +248,26 @@ DOCS UPDATED: Brain and evaluation READMEs.
 CONTRACT: Fixture and smoke artifacts passed validation.
 DEPENDENCIES ADDED: None.
 TIME SPENT: Not tracked.
+
+## Whole-file media verdicts
+
+TASK: Audio clip consensus and strongest photo box
+BRANCH: brain/file-verdict
+STATUS: partial, local verification complete except real validation
+WHAT CHANGED: Shared file fusion in `fusion_rows.py`, called by batch and upload. `decide.py` supplies an ambiguous verdict for an animal box without species evidence. Added audio, photo and batch/upload regressions.
+HOW TO RUN: `python -m canopy.brain.fuse --config <config>` after decisions. Upload calls the same aggregation through `decide_upload`.
+OUTPUTS: `fused.parquet`, one row per file with unit verdicts.
+CHOICES: An unresolved KNOWN plurality is ambiguous. With no directly ambiguous clip, agreement on ambiguity has no unit confidence score and uses zero. Equal detector scores break by unit ID. Batch's existing optional ecological adjustment still applies to the selected unit's support.
+RESULTS: Fixture tests cover 22 unfamiliar versus one known, ties, all noise, strongest animal box and batch/upload equality.
+TESTS: `.venv-core/bin/python -m pytest -q tests/test_contract.py tests/brain`.
+NOT TESTED: Nilgiris validation acceptance and known accuracy because the media artifacts are absent.
+REVIEW FIRST: `canopy/brain/fusion_rows.py`.
+DOCS UPDATED: Brain README and fusion docstrings.
+CONTRACT: Fused and decision schemas preserved.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: PR 24 returned HTTP 404 and GitHub advertised no `brain/robustness` branch or PR 24 head. This checkout has no pending work on it.
+TIME SPENT: See task history.
+
+### Open questions
+
+- Nilgiris validation artifacts and PR 24 may be in another checkout or remote.

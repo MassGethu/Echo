@@ -65,7 +65,13 @@ Upload scoring reuses the reference probes, train neighbours, and thresholds
 and writes only upload artifacts. Batch fusion uses a single-source row per
 observation. The primary space for each modality is selected by validation
 macro-F1 with ties broken by space name, then recorded in `primary_spaces`.
-Fusion uses one verdict per unit before ranking across units. When the
+Fusion uses one verdict per unit. For sound, it ignores noise clips unless
+all clips are noise. A unique known species needs agreement from at least
+half of the remaining clips. Otherwise the most frequent category wins,
+with ties and unresolved known-species votes marked ambiguous. For photos,
+fusion uses the highest-confidence animal box from `image_dets`, or the
+highest-confidence box of any kind if there is no animal box. An animal
+box without a species prediction has an ambiguous verdict. When the
 primary row is missing, it uses the available row, breaking ties among
 alternatives by name. Both scored spaces remain in the decision table.
 Batch fusion can adjust the selected known verdict's confidence

@@ -15,7 +15,7 @@ def run(config: Config) -> None:
         decisions = read_table(config, "decisions").to_dict("records") if table_path(config, "decisions").is_file() else []
         path = config.artifacts / "models" / "thresholds.json"
         primary_spaces = read_json(path).get("primary_spaces", {}) if path.is_file() else {}
-        rows = single_rows(decisions, primary_spaces)
+        rows = single_rows(config, decisions, primary_spaces)
         ecology = load_ecology(config)
         scale = float(config["fusion"]["eco_lambda"])
         if not math.isfinite(scale) or scale < 0:
