@@ -16,6 +16,9 @@ NUMERIC = ["log_minutes", "noise_index", "rain_index", "obstruction_index",
            "audio_suitability", "camera_suitability"]
 THRESHOLD = 1e-6
 MIN_EFFORT_FRACTION = 0.005
+SCORE_LIMIT = 3.0
+MIN_SCORES = 8
+MIN_SCORE_SD = 0.01
 
 
 def survey_rows(data: GhostData, waves: list[str]) -> pd.DataFrame:
@@ -62,7 +65,6 @@ class ObservationModel:
     classifier: LogisticRegression | None
     marginal: float
     columns: pd.Index
-    score_probs: dict[str, np.ndarray]
 
     def detection_probability(self, features: pd.DataFrame) -> np.ndarray:
         """Return probabilities for a supplied observation design."""
@@ -78,24 +80,10 @@ class ObservationModel:
         probability = self.detection_probability(features)
         hits = rows["detected"].eq(1).to_numpy()
         log_likelihood = np.where(hits, np.log(probability), np.log1p(-probability))
-        if self.score_probs:
-            valid = hits & rows["model_score"].notna().to_numpy()
-            scored = rows.loc[valid]
-            pooled = self.score_probs[""]
-            bins = _score_bins(scored, len(pooled))
-            groups = scored["firmware"] + "/" + scored["modality"]
-            score_prob = np.array([self.score_probs.get(group, pooled)[b] for group, b in zip(groups, bins)])
-            log_likelihood[valid] += np.log(score_prob)
         return probability, log_likelihood
 
 
-def _score_bins(rows: pd.DataFrame, n_bins: int) -> np.ndarray:
-    return np.minimum((rows["model_score"].to_numpy(dtype=float) * n_bins).astype(int), n_bins - 1)
-
-
-def fit_observation(
-    rows: pd.DataFrame, features: pd.DataFrame, weights: np.ndarray, score_bins: int,
-) -> ObservationModel:
+def fit_observation(rows: pd.DataFrame, features: pd.DataFrame, weights: np.ndarray) -> ObservationModel:
     """Fit one truth stratum, with a smoothed constant for single-outcome samples."""
     target = rows["detected"].to_numpy(dtype=int)
     hits = weights @ target
@@ -105,18 +93,44 @@ def fit_observation(
     if 0 < hits < total and len(features.columns):
         classifier = LogisticRegression(max_iter=300)
         classifier.fit(features.to_numpy(dtype=float), target, sample_weight=weights)
+    return ObservationModel(classifier, marginal, features.columns)
 
-    score_probs = {}
-    if score_bins:
-        valid = (target == 1) & rows["model_score"].notna().to_numpy() & (weights > 0)
-        scored = rows.loc[valid]
-        bins = _score_bins(scored, score_bins)
-        counts = np.bincount(bins, weights=weights[valid], minlength=score_bins)
-        pooled = (counts + 1) / (counts.sum() + score_bins)
-        score_probs[""] = pooled
-        groups = (scored["firmware"] + "/" + scored["modality"]).to_numpy()
-        for group in np.unique(groups):
-            mask = groups == group
-            counts = np.bincount(bins[mask], weights=weights[valid][mask], minlength=score_bins)
-            score_probs[group] = (counts + 10 * pooled) / (counts.sum() + 10)
-    return ObservationModel(classifier, marginal, features.columns, score_probs)
+
+def _score_groups(rows: pd.DataFrame) -> np.ndarray:
+    return (rows["firmware"] + "/" + rows["modality"] + "/" + rows["detected"].astype(int).astype(str)).to_numpy()
+
+
+@dataclass(frozen=True)
+class ScoreModel:
+    """How much the detector's score favours presence, beyond its yes/no answer."""
+
+    groups: dict[str, tuple[float, float, float, float]]
+
+    def log_ratio(self, rows: pd.DataFrame) -> np.ndarray:
+        """Return log P(score | present) - log P(score | absent), limited so no single visit decides."""
+        result = np.zeros(len(rows))
+        names, scores = _score_groups(rows), rows["model_score"].to_numpy(dtype=float)
+        for name, (mean_in, sd_in, mean_out, sd_out) in self.groups.items():
+            mask = (names == name) & ~np.isnan(scores)
+            x = scores[mask]
+            ratio = (((x - mean_out) / sd_out) ** 2 - ((x - mean_in) / sd_in) ** 2) / 2 + np.log(sd_out / sd_in)
+            result[mask] = np.clip(ratio, -SCORE_LIMIT, SCORE_LIMIT)
+        return result
+
+
+def fit_scores(rows: pd.DataFrame, occupied: np.ndarray, unoccupied: np.ndarray, weights: np.ndarray) -> ScoreModel:
+    """Fit normal score distributions by firmware, modality and detector answer."""
+    names, scores = _score_groups(rows), rows["model_score"].to_numpy(dtype=float)
+    groups = {}
+    for name in np.unique(names):
+        values = []
+        for state in (occupied, unoccupied):
+            mask = state & (names == name) & ~np.isnan(scores) & (weights > 0)
+            if mask.sum() < MIN_SCORES:
+                break
+            mean = np.average(scores[mask], weights=weights[mask])
+            spread = np.sqrt(np.average((scores[mask] - mean) ** 2, weights=weights[mask]))
+            values += [float(mean), float(max(spread, MIN_SCORE_SD))]
+        else:
+            groups[name] = tuple(values)
+    return ScoreModel(groups)
