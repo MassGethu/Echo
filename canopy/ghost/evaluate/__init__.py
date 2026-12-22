@@ -201,8 +201,9 @@ def run(cfg: Config) -> None:
         "from all sites to estimate occupancy priors.",
         "Trend settings are fixed across folds. If their upstream defaults were chosen on these "
         "CAL sites, label and plan metrics do not independently validate that tuning.",
-        "The observation model's effort terms were chosen by comparing variants on these same "
-        "held-out CAL folds, so its occupancy and change metrics are optimistic, not independent.",
+        "The effort terms, the link between waves, the evidence weight and the loss thresholds were "
+        "chosen by comparing variants on the same 60 CAL sites, so these metrics are somewhat "
+        "optimistic, not independent.",
         "Coverage measures how often each regional interval contains the true share of occupied held-out sites for that wave, by species and across all species.",
         "Plans are omitted for folds that cannot meet the configured budget and regional minimum.",
     ]

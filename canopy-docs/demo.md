@@ -25,7 +25,7 @@ If a live upload fails, open the same file under "Checked before". If the app fa
 | 2:10 | Map, case `bioclip-019` | "Remember the wild dog? Canopy groups unfamiliar detections by how alike they are. This group has 90 detections from 54 sources. It was never taught this animal. We checked the hidden labels afterwards: all 90 are wild dogs. A ranger can name the group or set it aside, with a reason." |
 | 3:00 | Evaluation: E2, then E13 at the bottom | "On unfamiliar photos, it wrongly claims a known species 5.2% of the time. The usual confidence method does so 15.7% of the time. Was that a lucky split? We hid every species in turn, over five rounds: 5.8% against 21.9%. The cost is that it turns away more known animals: it accepts 60%, against 73%." |
 | 3:35 | Evaluation, few-shot table, open "By species" for 1 and 5 photo examples | "It can learn from a few examples. In our tests, one example photo was enough to recognise 75% of wild dog detections, and five took it to 80%. A harder one, a frog, went from 28% to 66%." |
-| 3:55 | Ghost Population | "The bonus challenge: are animals disappearing, or did the survey change? In the South, detections look 14 points higher than they would if the survey had not changed." |
+| 3:55 | Ghost Population | "The bonus challenge: are animals disappearing, or did the survey change? In the South, detections look 13 points higher than they would if the survey had not changed. When we call a loss real we are right 79% of the time, against 39% for raw counts." |
 | 4:20 | Data quality, then Field plan | "We checked against sites with known answers. When we call a loss real, we are right 74% of the time, against 39% for the raw counts. The plan then picks which sites to visit within the budget." |
 | 4:45 | Overview | "Canopy names what it knows, admits what it doesn't, and shows people where to look next." |
 
@@ -40,7 +40,7 @@ If a live upload fails, open the same file under "Checked before". If the app fa
 - **Had the model really never seen a wild dog?** "Our classifier, thresholds and groups never saw its label. The public models we build on may have seen the species in their own training. We say so in the README and on the Evaluation page."
 - **Did you find a new species?** "No, and we do not claim that. Unfamiliar means it is not in our reference set."
 - **Does naming a group teach the model?** "Not yet. It records the decision and the reason. We measured learning from a few examples separately, and it is not connected to this button."
-- **Is the Ghost data real?** "No, it is the organisers' synthetic survey. Our ranges held the true value in 53 of 60 region and wave checks. In the North, our correction is only about as good as the raw counts."
+- **Is the Ghost data real?** "No, it is the organisers' synthetic survey. Our ranges held the true value in 55 of 60 region and wave checks. The North is our weakest region: we still make its decline look larger than it is."
 
 ## Do not say or show
 

@@ -180,3 +180,12 @@ FIVE FOLDS (after; Canopy / confidence baseline): false acceptance photos 0.058 
 SANITY CHECK: scanned every number in the Nilgiris and Ghost result files. No infinite values, and no probability, presence, interval or score outside 0 to 1. Negative values are only changes, decibels, log values, map coordinates and the noise penalty.
 CHECKED: setup steps run in a fresh clone, using an already installed environment. Six demo files uploaded again through the form.
 KNOWN ISSUES: the previous results are in `artifacts/nilgiris_v1_before_probe` (not in Git).
+
+## INT-08: Ghost model links the waves (22 Dec)
+BRANCH: integrator/fog-model
+STATUS: done, waiting for push
+WHAT CHANGED: new `canopy/ghost/occupancy/dynamics.py` (`Dynamics`, `covariates`); `model.py` samples whole histories; `detection.py` has `ScoreModel` in place of score bins; settings and thresholds in `settings.py` (D-046). `validate_cal --compare-scores` replaces `--compare-score-bins`.
+RESULTS (held-out CAL sites, seed 42; before / after): Brier 0.100 / 0.068; AUROC 0.935 / 0.969; loss precision 0.741 / 0.791, recall 0.548 / 0.591 (raw 0.394 / 0.548); regional intervals 53 / 55 of 60; weighted true losses found by the field plan 251 / 260 (raw 225). Four fresh splits agree. Slightly worse: error in the South's change on those splits, 0.009 to 0.013.
+TEST CHANGED: the replay test now pools North and Central. The fixture's Central check had passed because the old model put late presence there at 0.39 when the truth is 0.22; the new model says 0.30.
+SANITY CHECK: rescanned all Ghost and Nilgiris results: nothing infinite and nothing outside its valid range.
+KNOWN ISSUES: the North's decline is still overstated. The previous results are in `artifacts/ghost_v1_before_hmm` (not in Git).

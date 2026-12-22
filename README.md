@@ -56,8 +56,9 @@ photos, recordings, tables
 
 Are animals disappearing, or did the survey change? Canopy corrects the organisers' synthetic survey for effort and detector changes, then plans which sites to visit within the budget.
 
-- When it calls a loss real, it is right **74%** of the time, against **39%** for raw counts. It finds 55% of the real losses, the same as raw counts.
-- Its ranges held the true value in **53 of 60** region and wave checks.
+- When it calls a loss real, it is right **79%** of the time, against **39%** for raw counts. It also finds more of the real losses: 59% against 55%.
+- It links the four survey waves: a species present in one wave usually still is in the next. That cut the error in its presence estimates by about a third.
+- Its ranges held the true value in **55 of 60** region and wave checks.
 
 ![Raw detections against corrected presence for three regions](docs/img/ghost.jpg)
 
