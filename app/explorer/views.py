@@ -213,6 +213,8 @@ MEASURE_NAMES = {
     "wrong_species_rate": "Wrong species (lower is better)",
     "no_noise_gate": "Without the noise check", "single_label_argmax": "One species per recording",
     "recall_both_species": "Both species found", "recall_at_least_one": "At least one species found",
+    "false_acceptance_rate_worst_fold": "Unfamiliar wrongly called known, worst fold",
+    "ari_worst_fold": "ARI, worst fold", "purity": "Cluster purity",
     "mean_rank": "Mean rank (lower is better)", "coverage": "Share placed in a cluster",
 }
 

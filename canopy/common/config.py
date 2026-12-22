@@ -47,13 +47,16 @@ DEFAULTS: dict[str, Any] = {
         "crop_padding": 0.1,
         "top_k": 5,
     },
+    "probe": {},  # per embedding space: {C, class_weight}; scikit-learn's defaults where not given
     "decide": {"thresholds": "auto", "quality_min": "auto", "noise_hi": "auto", "noise_lo": "auto"},
     "fusion": {"eco_lambda": 0.3},
     "cluster": {
         "min_cluster_size": 5,
         "min_samples": None,
         "pca_dims": 32,
+        "method": "eom",  # or "leaf", which does not merge neighbouring groups
         "umap": {"n_neighbors": 15, "min_dist": 0.1},
+        "spaces": {},  # per embedding space: its own min_cluster_size, min_samples, pca_dims or method
     },
     "evaluation": {"unseen_after": None},
     "priority_weights": {
@@ -183,6 +186,18 @@ def load_config(path: str | Path, artifacts_root: str | Path = "artifacts") -> C
             value = value[key]
         if value not in allowed:
             raise ConfigError(f"'{'.'.join(keys)}' must be one of {sorted(allowed)}, got {value!r}")
+    for space, options in data["probe"].items():
+        options = data["probe"][space] = _merge({"C": 1.0, "class_weight": None}, options, f"probe.{space}")
+        if isinstance(options["C"], bool) or not isinstance(options["C"], (int, float)) or not 0 < options["C"] < float("inf"):
+            raise ConfigError(f"'probe.{space}.C' must be a positive number")
+        if options["class_weight"] not in (None, "balanced"):
+            raise ConfigError(f"'probe.{space}.class_weight' must be 'balanced' or empty")
+    shared = {key: data["cluster"][key] for key in ("min_cluster_size", "min_samples", "pca_dims", "method")}
+    for space, options in data["cluster"]["spaces"].items():
+        data["cluster"]["spaces"][space] = _merge(shared, options, f"cluster.spaces.{space}")
+    for options in (shared, *data["cluster"]["spaces"].values()):
+        if options["method"] not in ("eom", "leaf"):
+            raise ConfigError("'cluster' method must be 'eom' or 'leaf'")
     if abs(sum(data["split"]["fractions"].values()) - 1.0) > 1e-6:
         raise ConfigError("'split.fractions' must sum to 1")
     return Config(path=path, data=data, artifacts_root=Path(artifacts_root))

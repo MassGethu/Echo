@@ -2,6 +2,8 @@
 
 Recognise known species, reject and group unfamiliar biological patterns, separate noise and ambiguity, and rank what scientists should look at next — from wildlife audio, camera-trap images and ecological tables.
 
+For the overview, results and setup, see the [main README](../README.md).
+
 ## Docs (read in this order)
 1. `CONTEXT.md` — what and why
 2. `CONTRACT.md` — interfaces, schemas, layout

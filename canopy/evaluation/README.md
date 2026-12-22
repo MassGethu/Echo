@@ -38,6 +38,8 @@ clip-level softmax argmax. Its intervals resample connected components of
 pairs sharing an original recording group. A single connected component
 cannot provide an interval. E3 shows the noisy audio slice separately.
 
-BRN-07 starts with `plan_rotations(reference)`, which specifies five seeded
-isolated output configs and a common encoder input directory. Running the
-rotation refits and E13–E16 remains separate work.
+E13 hides every species once, over five folds (D-045). Run
+`python -m canopy.evaluation.rotate --config <yaml> --index 0` to `4`, then
+`--summarise`, then this stage again. Folds are written to
+`artifacts/rotations/<dataset_id>/`; the main results are only read. The summary
+is left out of `eval.json` if the config has changed since. E14 to E16 are not built.

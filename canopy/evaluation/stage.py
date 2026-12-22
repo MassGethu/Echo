@@ -290,6 +290,13 @@ def run(config: Config) -> None:
                                **({"reason": e4["reason"]} if "reason" in e4 else {})}
         if e3["degraded_inputs_included"]:
             e3["notes"] = "The headline covers the ordinary four-category test set. Noisy audio appears separately by SNR under degraded_audio."
+        rotations_path = config.artifacts / "rotations.json"
+        if rotations_path.is_file():
+            rotations = read_json(rotations_path)
+            if rotations["config_hash"] == config.hash:
+                report["experiments"]["E13_holdout_rotation"] = rotations["experiment"]
+            else:
+                log.warn("rotations.json was made with other settings and is left out")
         if case_path.is_file() and not cases:
             log.warn("No discovery cases available for test-side ranking")
         write_json(config.artifacts / "eval.json", report)

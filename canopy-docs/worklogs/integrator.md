@@ -170,3 +170,13 @@ WHAT CHANGED: merged PR 37 (UI polish). `app/explorer/static/explorer/map.js`: m
 CHECKED: overview, map, evaluation, upload, inspector, Ghost overview and field plan viewed on the real results at 1440 px, and the map at 390 px. Six demo files uploaded through the real form.
 TESTS: app 56 passed; other core and ghost 269 passed, 1 skipped. Audio and vision tests were not rerun because their code did not change.
 NOT CHECKED: confirming a case on the real results by hand (covered by tests/app only).
+
+## INT-07: species folds, better photo model, front-page README (22 Dec)
+BRANCH: integrator/probe
+STATUS: done, waiting for push
+WHAT CHANGED: `canopy/evaluation/rotate.py` runs E13 and summarises it; `evaluate` adds it to `eval.json`. New config keys `probe` and `cluster.method` / `cluster.spaces` (`canopy/common/config.py`, `brain/fit.py`, `brain/cluster.py`). New photo settings in `configs/nilgiris.yaml` (D-044). `README.md` and screenshots. `demo.md` updated to the new results.
+RESULTS (test; before / after): photo macro-F1 0.641 / 0.738; photo false acceptance 0.035 / 0.052; known accepted 0.578 / 0.600; right species when accepted 0.976 / 0.983; photo clusters ARI 0.943 / 0.976, purity 0.988 / 0.993, coverage 0.673 / 0.593. Cases 70 / 46. Sound is unchanged.
+FIVE FOLDS (after; Canopy / confidence baseline): false acceptance photos 0.058 / 0.219, sound 0.051 / 0.120. Weak: sound cluster ARI 0.089 in the worst fold.
+SANITY CHECK: scanned every number in the Nilgiris and Ghost result files. No infinite values, and no probability, presence, interval or score outside 0 to 1. Negative values are only changes, decibels, log values, map coordinates and the noise penalty.
+CHECKED: setup steps run in a fresh clone, using an already installed environment. Six demo files uploaded again through the form.
+KNOWN ISSUES: the previous results are in `artifacts/nilgiris_v1_before_probe` (not in Git).

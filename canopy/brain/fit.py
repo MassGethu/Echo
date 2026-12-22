@@ -124,7 +124,7 @@ def run(config: Config, force: bool = False) -> None:
                 raise ValueError(f"{space.name}: duplicate training embedding rows")
             x = space.vectors(indices)
             weights = recording_weights(train)
-            probe = LogisticRegression(max_iter=1000, random_state=config["seed"])
+            probe = LogisticRegression(max_iter=3000, random_state=config["seed"], **config["probe"].get(space.name, {}))
             probe.fit(x, train.label, sample_weight=weights)
             classes = probe.classes_.tolist()
             prototypes = []
