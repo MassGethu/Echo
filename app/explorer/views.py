@@ -270,15 +270,49 @@ def _result_tables(experiment: dict) -> list[dict]:
     return tables or [_result_table(experiment, SPACE_NAMES.get(experiment.get("space"), experiment.get("space") or ""))]
 
 
+def _evaluation_summary(experiments: dict) -> list[dict]:
+    """Read the main split and rotation comparisons from the existing report."""
+    groups = []
+    names = ("false_acceptance_rate", "known_accuracy_after_rejection")
+    for code, title in (("E2_unknown_detection", "Main held-out split"),
+                        ("E13_holdout_rotation", "Held-out species rotation (E13)")):
+        experiment = experiments.get(code) or {}
+        results = experiment.get("by_space") or {"": experiment}
+        rows = []
+        for key, result in results.items():
+            modality, _, space = key.partition("/")
+            space = result.get("space") or space
+            label = {"image": "Photos", "audio": "Sound"}.get(modality)
+            if label is None:
+                label = {"bioclip": "Photos", "dinov2": "Photos", "perch": "Sound"}.get(space)
+            if label is None:
+                continue
+            metrics = result.get("metrics") or {}
+            baseline = result.get("baseline") or {}
+            reference = baseline.get("metrics") or {}
+            if not any(metrics.get(name) is not None or reference.get(name) is not None for name in names):
+                continue
+            rows.append({
+                "label": label, "space": space,
+                "pairs": [f"{_measured(metrics.get(name))} / {_measured(reference.get(name))}" for name in names],
+                "baseline_name": _measure_name(baseline["name"]) if baseline.get("name") else None,
+            })
+        if rows:
+            groups.append({"title": title, "folds": experiment.get("n_folds"), "rows": rows})
+    return groups
+
+
 def evaluation(request, dataset_id: str):
     data = _dataset(dataset_id)
     report = data.file("eval.json")
     context = {"missing": data.missing("eval.json"), "report": report}
     if report:
+        experiments = report.get("experiments") or {}
+        context["summary"] = _evaluation_summary(experiments)
         context["experiments"] = [
             {"code": key.partition("_")[0], "title": key.partition("_")[2].replace("_", " ") or key,
              "notes": e.get("notes"), "tables": _result_tables(e)}
-            for key, e in report.get("experiments", {}).items()]
+            for key, e in experiments.items()]
     return _page(request, "evaluation", data, "evaluation", **context)
 
 

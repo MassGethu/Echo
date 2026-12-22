@@ -3,23 +3,9 @@
 {% block main %}
 <section class="lead ghost-lead">
   <div><p class="ghost-kicker">The Ghost Population</p><h1>What the data can support</h1></div>
-  <p>See how the survey records were cleaned and how corrected estimates compared with raw detections on held-out CAL sites.</p>
+  <p>Compare corrected estimates with raw detections on held-out CAL sites, then see how the survey records were cleaned.</p>
 </section>
 {% include "ghost/_waiting.html" %}
-<section class="block ghost-block">
-  <h2>Cleaning the survey records</h2>
-  {% if fixes %}
-  <ul class="fix-list">{% for fix in fixes %}<li>
-    <p><b>{{ fix.label }}</b> <span class="row-count">{{ fix.rows }} row{{ fix.rows|pluralize }}</span></p>
-    <p>{{ fix.action }}</p><code>{{ fix.file }}</code>
-  </li>{% endfor %}</ul>
-  {% elif cleaning %}<p>No fixes were listed in the cleaning report.</p>
-  {% else %}<p class="quiet">Cleaning results are unavailable.</p>{% endif %}
-  {% if cleaning.rows_out %}
-  <details class="quality-details"><summary>Cleaned table sizes</summary>
-    <dl>{% for name, count in cleaning.rows_out.items %}<dt>{{ name }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
-  </details>{% endif %}
-</section>
 <section class="block ghost-block">
   <h2>Corrected estimates vs raw detection</h2>
   {% if region_coverage %}<p class="section-intro">{% with o=region_coverage.overall s=region_coverage.by_species %}{% if o %}For each region and wave, the interval contained the true share of occupied sites in <b>{{ o.contained }} of {{ o.cases }}</b> cases{% if region_coverage.target is not None %} (target {{ region_coverage.target|floatformat:"-1" }}%){% endif %}.{% endif %}{% if s %} {% if o %}By species,{% else %}For each region, species and wave,{% endif %} it did so in {{ s.contained }} of {{ s.cases }}{% if not o and region_coverage.target is not None %} (target {{ region_coverage.target|floatformat:"-1" }}%){% endif %}.{% endif %}{% endwith %}</p>{% endif %}
@@ -36,6 +22,28 @@
     {% if comparison.details %}<dl>{% for item in comparison.details %}<dt>{{ item.name }}</dt><dd>{{ item.value|default_if_none:"—" }}</dd>{% endfor %}</dl>{% endif %}
   </details>
   {% empty %}<p class="quiet">No evaluation comparisons are available in this dataset.</p>{% endfor %}
+</section>
+<section class="block ghost-block">
+  <h2>Cleaning the survey records</h2>
+  {% if fixes %}
+  <ul class="fix-list">{% for fix in fixes %}<li>
+    <p><b>{{ fix.label }}</b> <span class="row-count">{{ fix.rows }} row{{ fix.rows|pluralize }}</span></p>
+    <p>{{ fix.action }}</p><code>{{ fix.file }}</code>
+  </li>{% endfor %}</ul>
+  {% elif cleaning %}<p>No cleaning checks changed any rows.</p>
+  {% else %}<p class="quiet">Cleaning results are unavailable.</p>{% endif %}
+  {% if empty_checks %}
+  <details class="quality-details"><summary>Checks that found nothing</summary>
+    <ul class="fix-list">{% for fix in empty_checks %}<li>
+      <p><b>{{ fix.label }}</b> <span class="row-count">{{ fix.rows }} row{{ fix.rows|pluralize }}</span></p>
+      <p>{{ fix.action }}</p><code>{{ fix.file }}</code>
+    </li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% if cleaning.rows_out %}
+  <details class="quality-details"><summary>Cleaned table sizes</summary>
+    <dl>{% for name, count in cleaning.rows_out.items %}<dt>{{ name }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
+  </details>{% endif %}
 </section>
 <section class="block ghost-block">
   <h2>Designing the next survey</h2>

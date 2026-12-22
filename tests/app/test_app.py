@@ -150,3 +150,32 @@ def test_overview_headline_matches_the_decisions(client, monkeypatch, category, 
     units = Dataset.units
     monkeypatch.setattr(Dataset, "units", lambda self: units(self).assign(category=category))
     assert headline in client.get("/demo/").content.decode()
+
+
+def test_evaluation_summary_uses_main_and_rotation_values(client, repo):
+    def result(false_acceptance, baseline):
+        return {
+            "metrics": {"false_acceptance_rate": false_acceptance, "known_accuracy_after_rejection": 0.7},
+            "baseline": {"name": "max_softmax_probability", "metrics": {
+                "false_acceptance_rate": baseline, "known_accuracy_after_rejection": 0.8}},
+        }
+
+    path = repo / "artifacts/demo/eval.json"
+    path.write_text(json.dumps({"experiments": {
+        "E2_unknown_detection": {"by_space": {"image/bioclip": result(0.2, 0.1), "audio/perch": result(0.0, 0.3)}},
+        "E13_holdout_rotation": {"n_folds": 5, "by_space": {
+            "image/bioclip": result(0.4, 0.3), "audio/perch": result(0.1, None)}},
+        "E7_clustering": {"metrics": {"ari": 0.321}},
+    }}))
+    try:
+        page = client.get("/demo/evaluation/").content.decode()
+    finally:
+        path.unlink()
+    summary, detailed = page.split("Unknown detection</h2>", 1)
+    assert "Photos" in summary and "Sound" in summary
+    assert "0.200 / 0.100" in summary and "0.000 / 0.300" in summary
+    assert "0.700 / 0.800" in summary
+    assert "mean across 5 folds" in summary and "0.400 / 0.300" in summary
+    assert "0.100 / not measured" in summary
+    assert "accepts fewer known animals" in summary and "unsure" in summary
+    assert "0.321" in detailed and "0.800" in detailed

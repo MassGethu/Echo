@@ -768,3 +768,50 @@ KNOWN ISSUES / RISKS: Screenshots of the working upload flow use a stand-in
 model and made-up results, as marked in the interface.
 
 TIME SPENT: About seven minutes.
+
+### Results first for Evaluation and Ghost Data quality
+
+TASK: Put the judge-facing results before detailed tables and cleaning records
+
+BRANCH: audio/results-first from main at 7e9f687
+
+STATUS: done
+
+WHAT CHANGED: Explorer extracts two headline metrics from the main
+unknown-detection report and E13. The summary compares Canopy with the
+reported baseline for photos and sound using the existing number format.
+Ghost shows held-out comparisons first and folds zero-row cleaning checks
+into a closed section. Added app regressions for figures, missing values,
+ordering and disclosure behavior.
+
+HOW TO RUN: `CANOPY_GHOST_DATASET=ghost_sample .venv-core/bin/python app/manage.py runserver`.
+Open the Evaluation page for a dataset with eval.json and /ghost/quality/.
+
+OUTPUTS: Updated pages. Existing result artifacts are read-only.
+
+CHOICES: Use the reported E13 fold count and means. Preserve the detailed
+tables and existing visual styles. Make fixture-only copies in a temporary
+checkout to exercise reports with both measured and missing values.
+
+RESULTS: Chrome rendered both pages at 1440px and 390px with no page
+overflow or console errors. The zero-row disclosure started closed at
+both widths.
+
+TESTS: `.venv-core/bin/python -m pytest -q tests/app` passed 58 tests.
+An initial test expected a decimal-formatted zero for an integer value.
+The fixture now supplies a float as emitted by the evaluation stage.
+
+NOT TESTED: Physical projector, Safari and Firefox.
+
+REVIEW FIRST: The Evaluation summary and Ghost Data quality section order.
+
+DOCS UPDATED: This worklog.
+
+CONTRACT: Existing metrics and artifact formats are preserved.
+
+DEPENDENCIES ADDED: none.
+
+KNOWN ISSUES / RISKS: The summary uses only metrics present in the chosen
+dataset's reports. Absent individual values read “not measured.”
+
+TIME SPENT: About six minutes.
