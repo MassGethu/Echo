@@ -98,7 +98,7 @@ def _load_model():
     return model, PERCH2_ONNX_HF_HANDLES["with_classifier"]["revision"]
 
 
-def _run(config: Config, limit: int | None, force: bool) -> None:
+def _run(config: Config, limit: int | None, force: bool, loaded_model: tuple | None = None) -> None:
     started, clock = utc_now(), perf_counter()
     root, destination = config.root, config.artifacts
     settings = config["audio"]
@@ -153,7 +153,7 @@ def _run(config: Config, limit: int | None, force: bool) -> None:
             for window in pq.read_table(table_path, schema=WINDOW_SCHEMA).to_pylist():
                 cached_windows[window["obs_id"]].append(window)
 
-    model, revision = _load_model()
+    model, revision = loaded_model if loaded_model is not None else _load_model()
     rate = model.preprocessor.sample_rate
     length = round(model.preprocessor.sample_duration * rate)
     hop = max(1, round(length * hop_fraction))
@@ -225,6 +225,20 @@ def _run(config: Config, limit: int | None, force: bool) -> None:
         print(f"audio preview: {destination}")
 
 
+def run(
+    config: Config, limit: int | None = None, force: bool = False, *, loaded_model: tuple | None = None,
+) -> None:
+    """Build or reuse audio windows and embeddings under the dataset lock."""
+    destination = config.artifacts
+    if not (destination / "observations.parquet").is_file():
+        raise FileNotFoundError(destination / "observations.parquet")
+    (destination / "logs").mkdir(exist_ok=True)
+    (destination / "embeddings").mkdir(exist_ok=True)
+    with (destination / "logs/.audio.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _run(config, limit, force, loaded_model)
+
+
 def main() -> None:
     """Read observations and write the window table, embedding matrix and stage log."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -235,14 +249,9 @@ def main() -> None:
     if args.limit is not None and args.limit < 0:
         parser.error("--limit must be nonnegative")
     config = load_config(args.config)
-    destination = config.artifacts
-    if not (destination / "observations.parquet").is_file():
-        parser.error(f"missing input: {destination / 'observations.parquet'}")
-    (destination / "logs").mkdir(exist_ok=True)
-    (destination / "embeddings").mkdir(exist_ok=True)
-    with (destination / "logs/.audio.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        _run(config, args.limit, args.force)
+    if not (config.artifacts / "observations.parquet").is_file():
+        parser.error(f"missing input: {config.artifacts / 'observations.parquet'}")
+    run(config, limit=args.limit, force=args.force)
 
 
 if __name__ == "__main__":
