@@ -189,3 +189,10 @@ RESULTS (held-out CAL sites, seed 42; before / after): Brier 0.100 / 0.068; AURO
 TEST CHANGED: the replay test now pools North and Central. The fixture's Central check had passed because the old model put late presence there at 0.39 when the truth is 0.22; the new model says 0.30.
 SANITY CHECK: rescanned all Ghost and Nilgiris results: nothing infinite and nothing outside its valid range.
 KNOWN ISSUES: the North's decline is still overstated. The previous results are in `artifacts/ghost_v1_before_hmm` (not in Git).
+
+## INT-09: final merge (23 Dec, 00:05)
+BRANCH: integrator/release
+STATUS: done, waiting for push
+WHAT CHANGED: merged PR 39 (results first on Evaluation and Ghost Data quality) and PR 38 (slides). Fixed an old 74% in `demo.md` that Vani found; the current value is 79%. README links the slides.
+CHECKED: every number on slides 6 to 8 against the result files or the README. All ten main pages return 200 on the real results.
+TESTS: app 58, other core and ghost 292 (1 skipped), audio 32, vision 17 passed. Contract check OK for nilgiris_v1 and ghost_v1.

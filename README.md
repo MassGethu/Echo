@@ -62,6 +62,10 @@ Are animals disappearing, or did the survey change? Canopy corrects the organise
 
 ![Raw detections against corrected presence for three regions](docs/img/ghost.jpg)
 
+## Slides
+
+[Slides as PDF](docs/slides/canopy.pdf) · [PowerPoint with speaker notes](docs/slides/canopy.pptx)
+
 ## Try it
 
 Needs Python 3.11. This runs the app on small sample data, with made-up decisions that are clearly marked.

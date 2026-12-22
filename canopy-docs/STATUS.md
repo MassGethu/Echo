@@ -3,11 +3,11 @@
 Updated by the manager at every checkpoint. Agents may append only inside their own role section.
 
 **Contract version:** 1.10 (22 Dec: `probe`, `cluster` and `rotations.json` settings, see D-044 and D-045; 1.9, 22 Dec: low probability now counts as unfamiliar, `ghost_replay.json` and `survey_design.json` described, see CONTRACT §7.6 and §10.5; 1.8, 21 Dec 19:30: The Ghost Population, see CONTRACT §10; 1.7, 20 Dec 18:30: noise and overlap sets, see CONTRACT §7.13; 1.6, 20 Dec 07:50: `thresholds.json` names the primary space per unit type, see CONTRACT §7.6; 1.5, 20 Dec 03:20: an upload is a dataset of one file, judged by `decide_upload`, see CONTRACT §8; 1.4, 20 Dec 00:15: stage module names fixed, trial runs kept apart, see CONTRACT §3; 1.3, 19 Dec 23:30: all splits are embedded and predicted, `holdout_species_per_set` added, shared config loader required; artifact schemas unchanged)
-**Phase:** D, finishing. All pull requests are reviewed: merged, or closed (PRs 15 and 23). Demo script and backup video are next
+**Phase:** D, finishing. All pull requests are reviewed: merged, or closed (PRs 15 and 23). Slides are in `docs/slides`, the demo script in `demo.md`. All pull requests up to 39 are merged
 **Deadline:** Tue 22 Dec 23:59. Milestones: crude Ghost version on real data Tue 00:30; complete Tue 10:00; **final push Tue 15:00**, then the manager merges, fixes, records the demo
 **Current tag on main:** none
 **Real data:** the final `nilgiris_v1` run (22 Dec) covers 3,208 photos and 1,807 recordings through every stage. Results in `eval.json`; summary in `worklogs/integrator.md`
-**Last updated:** 22 Dec by manager
+**Last updated:** 23 Dec 00:05 by manager
 
 ## Fog challenge: The Ghost Population (D-038)
 
