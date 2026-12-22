@@ -37,6 +37,7 @@ If a live upload fails, open the same file under "Checked before". If the app fa
 - **Two animals calling at once?** "Weak. We found both species in 16 of 100 mixed clips, and at least one in 84. Always naming one species finds at least one in 94, but never both."
 - **Did you tune on the test data?** "No. Every threshold was chosen on separate validation data. The tiger and the wild dogs are all from the test data."
 - **Is the uploaded wild dog also in that group?** "It comes from the same test data, so yes, it may be. None of those photos were used for training."
+- **Had the model really never seen a wild dog?** "Our classifier, thresholds and groups never saw its label. The public models we build on may have seen the species in their own training. We say so in the README and on the Evaluation page."
 - **Did you find a new species?** "No, and we do not claim that. Unfamiliar means it is not in our reference set."
 - **Does naming a group teach the model?** "Not yet. It records the decision and the reason. We measured learning from a few examples separately, and it is not connected to this button."
 - **Is the Ghost data real?** "No, it is the organisers' synthetic survey. Our ranges held the true value in 53 of 60 region and wave checks. In the North, our correction is only about as good as the raw counts."
