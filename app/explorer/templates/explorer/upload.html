@@ -1,8 +1,8 @@
 {% extends "explorer/base.html" %}{% load static %}
 {% block title %}Check a file, Canopy{% endblock %}
 {% block main %}
-<section class="lead"><h1>Check a recording or a photo</h1><p>We compare it with what <b>{{ data.id }}</b> knows, and say so when it matches nothing.</p></section>
-<form class="send" id="upload" method="post" enctype="multipart/form-data">{% csrf_token %}
+<section class="lead"><h1>Check a recording or a photo</h1><p>See what matches the <b>{{ data.id }}</b> reference set and why.</p></section>
+<form class="send upload-sheet" id="upload" method="post" enctype="multipart/form-data">{% csrf_token %}
   <label class="drop" id="drop"><b id="chosen">Choose a file, or drop it here</b><span>Sound: wav, mp3, flac, ogg. Photo: jpg, png. Up to {{ max_mb }} MB.</span>
   <input type="file" name="file" accept="{{ accept }}" required></label>
   <p class="problem" role="alert">{{ error|default:"" }}</p>

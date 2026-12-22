@@ -1,0 +1,7 @@
+{% if data.reference %}<div class="tools"><p>Your file, compared with <b>{{ data.reference.id }}</b></p><div class="step">{% if n_queue > 1 %}<span class="num">{{ position }} of {{ n_queue }}</span>{% if previous %}<a id="previous" href="{% url 'unit' data.id previous %}">Previous</a>{% endif %}{% if next %}<a id="next" href="{% url 'unit' data.id next %}">Next</a>{% endif %}{% endif %}<a href="{% url 'upload' data.home.id %}">Check another file</a></div></div>
+{% else %}<div class="tools">
+  <nav class="filters" aria-label="Show">{% for key, name in filters %}<a href="{% if key %}{% url 'inspector' data.id %}?show={{ key }}{% elif unit %}{% url 'unit' data.id unit.unit_id %}{% endif %}"{% if key == wanted %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>
+  {% if unit %}<div class="step"><span class="num">{{ position }} of {{ n_queue }}</span>
+    {% if previous %}<a id="previous" href="{% url 'unit' data.id previous %}{% if wanted %}?show={{ wanted }}{% endif %}">Previous</a>{% endif %}
+    {% if next %}<a id="next" href="{% url 'unit' data.id next %}{% if wanted %}?show={{ wanted }}{% endif %}">Next</a>{% endif %}</div>{% endif %}
+</div>{% endif %}
