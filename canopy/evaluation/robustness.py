@@ -104,8 +104,8 @@ def evaluate_mixtures(config: Config, assignments: dict[str, dict], thresholds: 
     primary = thresholds.get("primary_spaces", {})
     decisions = decision_rows(mix, fitted, thresholds, warn=warn)
     alt = decision_rows(mix, fitted, thresholds, warn=warn, ignore_audio_noise=True)
-    full = {row["fusion_group_id"]: row for row in single_rows(decisions, primary)}
-    no_noise = {row["fusion_group_id"]: row for row in single_rows(alt, primary)}
+    full = {row["fusion_group_id"]: row for row in single_rows(mix, decisions, primary)}
+    no_noise = {row["fusion_group_id"]: row for row in single_rows(mix, alt, primary)}
     by_snr = defaultdict(list)
     overlaps = []
     excluded = 0

@@ -47,6 +47,8 @@ def design_report():
              "decline": 0.10, "sites_needed_80": None, "power_at_40": 0.52},
             {"modality": "audio", "firmware": "F2", "minutes": 25, "visits": 4, "p_visit": 0.51,
              "decline": 0.20, "sites_needed_80": 901, "power_at_40": 0.20},
+            {"modality": "camera", "firmware": "F1", "minutes": 25, "visits": 6, "p_visit": 0.3, "decline": 0.20,
+             "sites_needed_80": None, "power_at_40": 0.615, "power_curve": [{"sites": 40}, {"sites": 60}]},
         ],
         "ghost_check": [
             {"decline": 0, "naive_change_mean": -0.04, "true_change": 0},
@@ -142,9 +144,10 @@ def test_survey_design_and_new_region_interval_coverage(ghost, design_report):
     assert b"in <b>5 of 8</b> cases (target 90%)." in content
     assert b"By species, it did so in 7 of 9." in content
     assert b"0.337" not in content and b"0.133" not in content and b"0.625" not in content
-    assert b"Sites needed for 80% power to detect a 10% decline" in content
-    assert content.index(design_report["recommendation"].encode()) < content.index(b"Sites needed for 80%")
-    assert b"<td>67" in content and b"901" not in content
+    assert b"notice a real drop of 20 percentage points" in content
+    assert content.index(design_report["recommendation"].encode()) < content.index(b"How likely each survey")
+    assert b"<td>901" in content and b"<td>67" not in content
+    assert b"61.5%" in content and b"More than 60" in content
     text = b" ".join(content.split())
     assert b"mean raw change was -4 percentage points and the true change was 0 percentage points" in text
     assert b"mean raw change was -17 percentage points and the true change was -10 percentage points" in text

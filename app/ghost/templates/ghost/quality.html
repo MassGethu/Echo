@@ -43,19 +43,20 @@
     {% if design.recommendation %}<p class="section-intro"><strong>{{ design.recommendation }}</strong></p>{% endif %}
     {% if design.scenarios %}
     <div class="scroll survey-design" tabindex="0" role="region" aria-label="Survey designs and sites needed">
-    <table><caption>Sites needed for {{ design.target_power }}% power to detect a {{ design.decline|floatformat:"-1" }}% decline</caption>
-      <thead><tr><th scope="col">Modality</th><th scope="col">Firmware</th><th scope="col">Minutes per visit</th><th scope="col">Visits per site</th><th scope="col">Sites needed</th></tr></thead>
+    <table><caption>How likely each survey is to notice a real drop of {{ design.decline|floatformat:"-1" }} percentage points</caption>
+      <thead><tr><th scope="col">Modality</th><th scope="col">Firmware</th><th scope="col">Minutes per visit</th><th scope="col">Visits per site</th><th scope="col">Chance of noticing with 40 sites</th><th scope="col">Sites needed for {{ design.target_power }}%</th></tr></thead>
       <tbody>{% for row in design.scenarios %}<tr><th scope="row">{{ row.modality|capfirst }}</th><td>{{ row.firmware }}</td>
         <td>{% include "ghost/_number.html" with value=row.minutes digits="-1" %}</td>
         <td>{% include "ghost/_number.html" with value=row.visits digits=0 %}</td>
-        <td>{% include "ghost/_number.html" with value=row.sites_needed_80 digits=0 %}</td>
+        <td>{% include "ghost/_number.html" with value=row.power_at_40 digits="-1" unit="%" %}</td>
+        <td>{% if row.sites_needed_80 is None and row.most_sites %}More than {{ row.most_sites }}{% else %}{% include "ghost/_number.html" with value=row.sites_needed_80 digits=0 %}{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
     {% else %}<p class="quiet">No designs have results for the requested decline.</p>{% endif %}
     {% if design.ghost_check %}
     <h3>Ghost check</h3>
     <ul class="disclosures">{% for row in design.ghost_check %}
-      <li>For a simulated {% include "ghost/_number.html" with value=row.decline digits="-1" unit="%" %} decline, the mean raw change was {% include "ghost/_number.html" with value=row.naive_change_mean digits="-1" unit=" percentage points" %} and the true change was {% include "ghost/_number.html" with value=row.true_change digits="-1" unit=" percentage points" %}.</li>
+      <li>For a simulated {% include "ghost/_number.html" with value=row.decline digits="-1" unit=" percentage point" %} drop, the mean raw change was {% include "ghost/_number.html" with value=row.naive_change_mean digits="-1" unit=" percentage points" %} and the true change was {% include "ghost/_number.html" with value=row.true_change digits="-1" unit=" percentage points" %}.</li>
     {% endfor %}</ul>
     {% endif %}
     {% if design.disclosures %}<ul class="disclosures replay-notes">{% for line in design.disclosures %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}

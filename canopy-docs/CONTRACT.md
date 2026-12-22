@@ -1,6 +1,6 @@
 # CONTRACT.md — Interfaces, Schemas, Layout
 
-**Contract version: 1.8** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+**Contract version: 1.9** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
 
 Everything here is binding. If code and this file disagree, the code is wrong.
 
@@ -302,6 +302,8 @@ For `empty` units (`det_idx = -1`) there is no detection: `det_conf`, `bbox_*`, 
  "fitted_on": "val", "objective": "…", "created_at": "…"}
 ```
 
+After the animal, quality and noise checks, a unit is `KNOWN` when `top_prob ≥ p_min`, `margin ≥ margin_min` and `knn_dist ≤ d_known`. Otherwise it is `UNFAMILIAR` when `top_prob < p_min` or `knn_dist ≥ d_unknown`, and `AMBIGUOUS` in the remaining cases. A missing value never counts as evidence of being unfamiliar. In fitting, a known unit only counts as right when its species is right too.
+
 `primary_spaces` names, per unit type, the fitted space with the highest validation macro-F1. `fused` and the app take each unit's verdict from that space; if a unit has no row there, from the first other space by name. `decisions` keeps the rows of every space.
 
 `learned_classes.json` (few-shot registry): `[{name, source_cluster_id, support_unit_ids, space, prototype_row, added_at}]`.
@@ -458,6 +460,8 @@ Python API (used by `evaluate` for cross-validation):
 - `ghost_priority` (key site_id): region, site_set, audit_cost, priority (higher = more worth a visit), rank (1 = first), breakdown_json (the parts of the score).
 - `canopy.ghost.plan.select(priority, sites, budget, min_per_region, candidates) -> dict` returns the `field_plan.json` payload: `{"created_at", "budget", "min_per_region", "candidates", "method", "total_cost", "objective", "selected": [{"site_id", "region", "audit_cost", "priority", "reason"}], "regions": {region: {...}}, "baselines": {name: {"objective", "total_cost", "sites"}}}`. The check enforces total cost ≤ budget, the minimum per region, no repeats and costs equal to `ghost_sites`.
 - `ghost_eval.json` from `evaluate`: `{"created_at", "git_sha", "config_hash", "cv", "occupancy", "trends", "regions", "plan", "disclosures"}`. All metrics come from CAL sites held out of `fit`, in folds grouped by site and balanced by region. Each metric is reported next to the raw-detection baseline.
+- `ghost_replay.json` from `occupancy`: `{"created_at", "reference_design", "regions": {region: {...}}, "notes"}`. The detection rate each region would have shown if effort and firmware had not changed.
+- `survey_design.json` from `python -m canopy.ghost.design --config <cfg>`, run by hand after `occupancy` (not part of `canopy.ghost.run`): `{"created_at", "method", "seed", "psi0", "scenarios": [{"modality", "firmware", "minutes", "visits", "decline", "sites_needed_80", "power_at_40", "power_curve", …}], "ghost_check": [{"decline", "true_change", "naive_change_mean", "designs"}], "recommendation", "disclosures"}`. `decline` is a fraction of sites (0.10 = 10 percentage points). `sites_needed_80` is null when no tested number of sites reaches 80 % power. Simulated planning advice, not a measured result.
 
 Stages run with `python -m canopy.ghost.run --config configs/ghost/ghost_v1.yaml [--stages clean,occupancy,plan,evaluate] [--available]`. Each stage module has `run(cfg) -> None`; the runner checks the contract after every stage.
 

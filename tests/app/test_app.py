@@ -127,6 +127,7 @@ def test_evaluation_shows_every_space_and_example_count(client, repo):
             "audio/perch": {"space": "perch", "metrics": {
                 "macro_f1": 0.222, "confusion_labels": ["KNOWN", "NOISE"], "confusion_matrix": [[41, 2], [0, 0]]}},
             "image/bioclip": {"space": "bioclip", "metrics": {}, "reason": "No noise photos."}}},
+        "E4_noise_resilience": {"space": "perch", **result(0.101), "by_snr": {"-5": result(0.101), "20": result(0.909)}},
         "E8_fewshot": {"by_space": {"image/bioclip": {"space": "bioclip", "by_k": {
             "3": result(0.333, per_class_recall={"Cuon alpinus": {"recall": 0.444, "n": 5}}), "1": result(0.555)}}}}}}))
     try:
@@ -136,6 +137,7 @@ def test_evaluation_shows_every_space_and_example_count(client, repo):
     assert "0.666" in page and "987" not in page
     assert "0.222" in page and ">41<" in page and "Not measured: No noise photos." in page
     assert page.index("Photos, 1 example ") < page.index("Photos, 3 examples ") and "0.333" in page and "0.555" in page
+    assert page.index("noise: +20 dB") < page.index("0.909") < page.index("noise: -5 dB") < page.index("0.101")
     assert "Cuon alpinus" in page and "0.444" in page and "{&#x27;" not in page and "No new class" in page
 
 

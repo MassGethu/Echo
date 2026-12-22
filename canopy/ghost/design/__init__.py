@@ -116,7 +116,8 @@ def build(cfg: Config) -> dict:
             'Planning calculations, not held-out accuracy measurements or confirmed BLIND outcomes; no truth tables read.',
             'FINDINGS.md contains no explicit effort bands. Fallback: split positive active minutes at the within-modality median, '
             'pooling firmware, and use each half median as the candidate minutes. Zero/null minutes excluded from rate estimation.',
-            f'Effort band boundaries: {metadata["bands"]}.',
+            "Effort bands split at: " + ", ".join(f"{name} {band['split_minutes']:g} minutes"
+                                                  for name, band in sorted(metadata["bands"].items())) + ".",
             f'Hazard fit uses {metadata["n_occupancy_rows"]} occupancy rows and {metadata["n_known_positive_effort_responses"]} '
             f'known positive-effort detector responses; weighted hazard RMSE={metadata["weighted_hazard_rmse"]:.6f}.',
             'The aggregate p_detect decomposition is approximate: species, region, time and covariate heterogeneity are pooled; '

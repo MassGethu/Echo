@@ -209,6 +209,10 @@ MEASURE_NAMES = {
     "known_accuracy_after_rejection": "Right species when accepted",
     "max_softmax_probability": "Confidence only", "msp_only": "Confidence only",
     "closed_set_probe": "Always names a species", "oracle_kmeans": "K-means, told the species count",
+    "safe_outcome_rate": "Right species, or says it is unsure",
+    "wrong_species_rate": "Wrong species (lower is better)",
+    "no_noise_gate": "Without the noise check", "single_label_argmax": "One species per recording",
+    "recall_both_species": "Both species found", "recall_at_least_one": "At least one species found",
     "mean_rank": "Mean rank (lower is better)", "coverage": "Share placed in a cluster",
 }
 
@@ -248,7 +252,10 @@ def _result_table(result: dict, title: str) -> dict:
 
 
 def _result_tables(experiment: dict) -> list[dict]:
-    """A table per space and, for few-shot, per number of examples. Older files only have the headline."""
+    """A table per space, per number of examples (few-shot) or per noise level. Older files only have the headline."""
+    if levels := experiment.get("by_snr"):
+        return [_result_table(r, f"Animal against noise: {float(level):+g} dB")
+                for level, r in sorted(levels.items(), key=lambda item: -float(item[0]))]
     tables = []
     for key, result in (experiment.get("by_space") or {}).items():
         space = result.get("space") or key.rpartition("/")[2]

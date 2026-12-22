@@ -276,9 +276,12 @@ def _region_coverage(occupancy: dict) -> dict | None:
 def _survey_design(report: dict | None) -> dict | None:
     if report is None:
         return None
-    target_decline = 0.10
-    rows = [row for row in report.get("scenarios", [])
-            if row.get("decline") is not None and isclose(abs(row["decline"]), target_decline)]
+    known = [row for row in report.get("scenarios", []) if row.get("decline") is not None]
+    # The largest drop is the easiest to notice, so it is the fairest test of a design.
+    largest = max((abs(row["decline"]) for row in known), default=None)
+    rows = [{**row, "power_at_40": 100 * row["power_at_40"] if row.get("power_at_40") is not None else None,
+             "most_sites": max((cell["sites"] for cell in row.get("power_curve", [])), default=None)}
+            for row in known if isclose(abs(row["decline"]), largest)]
     checks = [{key: 100 * value if value is not None else None for key, value in row.items()
                if key in {"decline", "naive_change_mean", "true_change"}}
               for row in report.get("ghost_check", [])]
