@@ -1,21 +1,20 @@
 {% extends "explorer/base.html" %}{% load static %}
 {% block title %}{{ category_name|default:"Inspector" }}, Canopy{% endblock %}
 {% block main %}
-{% if data.reference %}<div class="tools"><p>Your file, compared with <b>{{ data.reference.id }}</b></p><div class="step">{% if n_queue > 1 %}<span class="num">{{ position }} of {{ n_queue }}</span>{% if previous %}<a id="previous" href="{% url 'unit' data.id previous %}">Previous</a>{% endif %}{% if next %}<a id="next" href="{% url 'unit' data.id next %}">Next</a>{% endif %}{% endif %}<a href="{% url 'upload' data.home.id %}">Check another file</a></div></div>
-{% else %}<div class="tools">
-  <nav class="filters" aria-label="Show">{% for key, name in filters %}<a href="{% if key %}{% url 'inspector' data.id %}?show={{ key }}{% elif unit %}{% url 'unit' data.id unit.unit_id %}{% endif %}"{% if key == wanted %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>
-  {% if unit %}<div class="step"><span class="num">{{ position }} of {{ n_queue }}</span>
-    {% if previous %}<a id="previous" href="{% url 'unit' data.id previous %}{% if wanted %}?show={{ wanted }}{% endif %}">Previous</a>{% endif %}
-    {% if next %}<a id="next" href="{% url 'unit' data.id next %}{% if wanted %}?show={{ wanted }}{% endif %}">Next</a>{% endif %}</div>{% endif %}
-</div>{% endif %}
 {% if not unit %}
+  {% include "explorer/_inspector_tools.html" %}
   <section class="lead"><h1>{% if missing %}Nothing to inspect yet{% else %}Nothing in this group{% endif %}</h1></section>
   {% include "explorer/_waiting.html" with what="The sounds and photos have not been cut into detections yet." %}
 {% else %}
-<section class="lead verdict">
-  <h1>{% if unit.category == 'KNOWN' %}{{ unit.species|join:" and " }}{% elif unit.category == 'UNFAMILIAR' %}Unfamiliar to our reference set{% elif unit.category == 'NOISE' %}Noise, not an animal{% elif unit.category == 'AMBIGUOUS' %}Too unclear to call{% else %}No decision yet{% endif %}</h1>
+<section class="lead verdict {{ unit.category|default:'' }}">
+  {% if unit.category %}<div class="verdict-meta">
+    <span class="verdict-tag">{% if unit.category == 'AMBIGUOUS' %}Unsure{% else %}{{ category_name }}{% endif %}</span>
+    {% if unit.confidence is not None %}<span><b>Confidence</b> <span class="num">{{ unit.confidence|floatformat:2 }}</span></span>{% endif %}
+  </div>{% endif %}
+  <h1>{% if unit.category == 'KNOWN' %}{{ unit.species|join:" and " }}{% elif unit.category == 'UNFAMILIAR' %}Unfamiliar to our reference set{% elif unit.category == 'NOISE' %}Noise{% elif unit.category == 'AMBIGUOUS' %}Unsure what made this{% else %}No decision yet{% endif %}</h1>
   <p>{% if unit.reason %}{{ unit.reason }}{% elif undecided %}The file was measured. {{ undecided }}{% else %}This one has been measured, but the decision stage has not run.{% endif %}</p>
 </section>
+{% include "explorer/_inspector_tools.html" %}
 
 {% if not has_file %}<p class="waiting">The raw file is not on this computer, so it can't be shown or played.</p>
 {% elif unit.unit_type == 'audio' %}
@@ -36,7 +35,7 @@
   {% if unit.category %}<section>
     <h2>What pushed the decision</h2>
     <ul class="bars signed">{% for s in scores %}<li><span>{{ s.name }}</span><i class="{% if s.value < 0 %}against{% endif %}" style="width:{{ s.size|stringformat:'.1f' }}%"></i><span class="num">{{ s.value|floatformat:2 }}</span></li>{% endfor %}</ul>
-    <p class="quiet">Red counts against a match. Confidence in this decision: {{ unit.confidence|floatformat:2 }}.</p>
+    <p class="quiet">A negative score counts against a match.</p>
   </section>
   <section>
     <h2>Checks it went through</h2>

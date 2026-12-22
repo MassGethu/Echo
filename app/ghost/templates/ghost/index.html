@@ -13,7 +13,7 @@
       <li><i class="raw-key"></i> Raw detection rate</li>
       <li><i class="corrected-key"></i> Corrected presence</li>
       <li><i class="interval-key"></i> Presence interval</li>
-      {% if has_replay %}<li><i class="replay-key"></i> If the survey had not changed</li>{% endif %}
+      {% if has_replay %}<li class="replay-legend"><i class="replay-key"></i> If the survey had not changed</li>{% endif %}
     </ul>
   </div>
   <div class="region-charts">
@@ -37,7 +37,7 @@
         {% if chart.gap > 0 %}<b>{{ chart.gap_size|floatformat:1 }} points higher</b> than{% elif chart.gap < 0 %}<b>{{ chart.gap_size|floatformat:1 }} points lower</b> than{% else %}<b>the same</b> as{% endif %} if the survey had not changed.</p>
       {% endif %}
       <details><summary>Chart values</summary>
-        <table><caption class="visually-hidden">{{ chart.region|title }} rates in percent</caption>
+        <div class="scroll" tabindex="0" role="region" aria-label="{{ chart.region|title }} chart values"><table><caption class="visually-hidden">{{ chart.region|title }} rates in percent</caption>
           <thead><tr><th scope="col">Wave</th><th scope="col">Raw</th>{% if chart.has_replay %}<th scope="col">Replay</th>{% endif %}<th scope="col">Corrected</th><th scope="col">Interval</th></tr></thead>
           <tbody>{% for row in chart.values %}<tr><th scope="row">{{ row.wave }}</th>
             <td>{% include "ghost/_number.html" with value=row.naive_rate digits=1 unit="%" %}</td>
@@ -45,7 +45,7 @@
             <td>{% include "ghost/_number.html" with value=row.psi_mean digits=1 unit="%" %}</td>
             <td>{% include "ghost/_number.html" with value=row.psi_low digits=1 unit="%" %} to {% include "ghost/_number.html" with value=row.psi_high digits=1 unit="%" %}</td>
           </tr>{% endfor %}</tbody>
-        </table>
+        </table></div>
       </details>
     </figure>{% empty %}<p class="quiet">Regional occupancy trends will appear here when estimates are available.</p>{% endfor %}
   </div>
