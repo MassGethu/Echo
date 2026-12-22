@@ -145,3 +145,20 @@ WHAT CHANGED: `views.overview` sends an upload to its verdict or its error. The 
 TESTS: core 286 passed, 1 skipped; vision 17; audio 16. Real Nilgiris pages and six uploads opened with status 200.
 NOT TESTED: the pipeline on Nilgiris with the three-box cap. `eval.json` still describes the run without it.
 KNOWN ISSUES / RISKS: on photos the confidence-only baseline makes better known/unfamiliar decisions than our gates (E2). Sent to Brain.
+
+TASK: final integration of all open PRs and the Nilgiris rerun (22 Dec)
+BRANCH: integrator/all-prs
+STATUS: done, waiting for push
+WHAT CHANGED: merged PRs 14, 20, 21, 24, 25, 32, 35, 36. Fixed the stale `single_rows` call in `canopy/evaluation/robustness.py`. Evaluation page shows each noise level. Survey design table shows the chance of noticing a drop. `cluster.min_samples: 3` for Nilgiris (D-043). Contract 1.9.
+RESULTS (test, `artifacts/nilgiris_v1/eval.json`; Canopy / confidence baseline):
+- Photos: AUROC 0.818 / 0.809; false acceptance 0.035 / 0.141; known accepted 0.578 / 0.706; right species when accepted 0.976 / 0.964; FPR at 95 % TPR 0.454 / 0.361 (baseline better).
+- Sound: AUROC 0.801 / 0.811; false acceptance 0.189 / 0.297; known accepted 0.682 / 0.741; right species when accepted 0.958 / 0.930; FPR at 95 % TPR 0.625 / 0.539 (baseline better).
+- Four categories, sound: macro-F1 0.611 / 0.325.
+- Clusters: photos purity 0.988, ARI 0.943, coverage 0.673; sound purity 0.965, ARI 0.718, coverage 0.650.
+- Mean recall of a new class after 1, 3, 5 examples: photos 0.385, 0.575, 0.603; sound 0.326, 0.577, 0.644.
+- Noise: right species 0.768 at 20 dB, 0.609 at -5 dB, no wrong species at any level. The noise check slightly lowers accuracy here (0.638 without it at -5 dB).
+- Overlap: both species found in 16 of 100 pairs, at least one in 84. All pairs are linked through shared recordings, so there is no interval.
+CHOICES: thresholds and the cluster setting were chosen on val and holdout_val only.
+TESTS: app 56, ghost 35 (1 skipped), other core 234, audio 32, vision 17 passed. Contract check OK for nilgiris_v1 and nilgiris_v1_mix_test. Ten real uploads gave the same verdict as the pipeline.
+NOT TESTED: photo degradation (E5) and rotated holdouts (E13) were not run. E3 has no photo result because there are no noise photos.
+KNOWN ISSUES: uploads judged before this run keep their old verdict.
