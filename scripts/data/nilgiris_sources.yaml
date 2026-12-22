@@ -80,9 +80,9 @@ required_species:
 - Semnopithecus johnii
 - Hemitragus hylocrius
 - Macaca silenus
+audio_media_directory: ''
 audio_tables:
-- data/raw/nilgiris_audio_handoff/extracted/xeno_canto/recordings.csv
-- data/raw/nilgiris_audio_handoff/extracted/xeno_canto_extra/recordings.csv
+- data/raw/nilgiris_audio_v2_handoff/extracted/recordings.csv
 noise_config: configs/proxy_audio.yaml
 noise_root: data/raw/proxy_audio/ESC-50-master
 noise_smoke_manifest: data/smoke/manifest.json
@@ -94,19 +94,20 @@ noise_cache: data/raw/nilgiris_noise_cache
 noise_max_bytes: 1073741824
 audio_release:
   repository: MassGethu/Echo
-  tag: data-nilgiris-audio-v1
-  asset: nilgiris_audio_v1.zip
-  url: https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v1
-  archive: data/raw/nilgiris_audio_handoff/nilgiris_audio_v1.zip
-  extract_root: data/raw/nilgiris_audio_handoff/extracted
+  tag: data-nilgiris-audio-v2
+  asset: data-nilgiris-audio-v2.zip
+  url: https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v2
+  archive: data/raw/nilgiris_audio_v2_handoff/data-nilgiris-audio-v2.zip
+  extract_root: data/raw/nilgiris_audio_v2_handoff/extracted
   max_extract_bytes: 2147483648
-  size_bytes: 647470481
-  sha1: 7680e7502e5a0a4ce666180c3f3c62e617da0723
-  sha256: b75aa4dd040c507f63235ea7cfb2b202db5323fe84a2a2e2bcf99a69e9edf392
-
-group_priority: [session_id, site_date, source_file, obs_id]
-
-# Manager-approved metadata-only holdouts for the complete 60-species set.
+  size_bytes: 1189779786
+  sha1: ce3bbefdcdf546319c5ea2d225ebc8ba27abd3b1
+  sha256: 70dd3ce98887904c6c84e4e36424bb962cc4480039d34ce4e56c82610d3f2cc9
+group_priority:
+- session_id
+- site_date
+- source_file
+- obs_id
 holdout_val_species:
 - Ardeola grayii
 - Copsychus saularis
@@ -129,7 +130,6 @@ holdout_test_species:
 - Spilopelia chinensis
 - Sus scrofa
 - Uperodon triangularis
-
 exclusions: configs/reference/nilgiris_exclusions.csv
 split_conflicts: configs/reference/nilgiris_split_conflicts.csv
 curation_rejections: curation_rejections.json
@@ -138,11 +138,18 @@ common_name_overrides:
   Eudynamys scolopaceus: Asian Koel
 visual_review:
   directory: visual_review
-  full_classes: [Mammalia]
-  full_species: [Eudynamys scolopaceus, Pavo cristatus, Centropus sinensis]
+  full_classes:
+  - Mammalia
+  full_species:
+  - Eudynamys scolopaceus
+  - Pavo cristatus
+  - Centropus sinensis
   sample_per_species: 10
   seed: 43
   tile_width: 320
   tile_height: 250
   columns: 5
   page_size: 30
+
+audio_exclusions: configs/reference/nilgiris_audio_exclusions.csv
+audio_quarantine: excluded_audio

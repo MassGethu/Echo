@@ -1,0 +1,9 @@
+record_id,species,reason
+163890,Eudynamys scolopaceus,"Split conflict: smaller heldout side; tie drops holdout_val; dropped holdout_val; val=1, test=5; group=[""Xeno-canto"", ""Albert Lastukhin"", ""2013-12-09""]"
+208590,Eudynamys scolopaceus,"Split conflict: smaller heldout side; tie drops holdout_val; dropped holdout_val; val=2, test=4; group=[""Xeno-canto"", ""Albert Lastukhin &amp; Sergei Karpeev"", ""2014-11-13""]"
+208905,Eudynamys scolopaceus,"Split conflict: smaller heldout side; tie drops holdout_val; dropped holdout_val; val=2, test=2; group=[""Xeno-canto"", ""Albert Lastukhin &amp; Sergei Karpeev"", ""2014-11-16""]"
+241381,Eudynamys scolopaceus,"Split conflict: smaller heldout side; tie drops holdout_val; dropped holdout_val; val=1, test=1; group=[""Xeno-canto"", ""Dilip KG"", ""2015-05-10""]"
+393239,Eudynamys scolopaceus,"Split conflict: smaller heldout side; tie drops holdout_val; dropped holdout_val; val=1, test=1; group=[""Xeno-canto"", ""bernard Fort"", ""2016-12-28""]"
+208672,Pavo cristatus,"Split conflict: smaller heldout side; tie drops holdout_val; dropped holdout_val; val=2, test=4; group=[""Xeno-canto"", ""Albert Lastukhin &amp; Sergei Karpeev"", ""2014-11-13""]"
+208916,Pavo cristatus,"Split conflict: smaller heldout side; tie drops holdout_val; dropped holdout_val; val=2, test=2; group=[""Xeno-canto"", ""Albert Lastukhin &amp; Sergei Karpeev"", ""2014-11-16""]"
+747070,Pavo cristatus,"Split conflict: smaller heldout side; tie drops holdout_val; dropped holdout_val; val=1, test=1; group=[""Xeno-canto"", ""Jairam Vijayan"", ""2022-09-03""]"

@@ -181,3 +181,73 @@ Contract check passes. The generated split CSV is committed.
 | holdout_val | 600 | 40 | 0 |
 | holdout_test | 536 | 40 | 0 |
 | excluded | 114 | 13 | 0 |
+
+## Audio-v2 import, separate branch
+
+Aryan published [data-nilgiris-audio-v2](https://github.com/MassGethu/Echo/releases/tag/data-nilgiris-audio-v2)
+on 20 Dec 2026. The bounded, resumable archive download was 1,189,779,786 bytes.
+Its published SHA-256 is
+`70dd3ce98887904c6c84e4e36424bb962cc4480039d34ce4e56c82610d3f2cc9`, verified
+before import. SHA-1 `ce3bbefdcdf546319c5ea2d225ebc8ba27abd3b1` was computed locally
+from those verified bytes and also pinned; it was not supplied as a publisher claim.
+The existing 2 GiB extraction cap and path/link/CRC checks were retained.
+
+```sh
+.venv-core/bin/python -m scripts.data.import_audio_handoff
+.venv-core/bin/python -m scripts.data.nilgiris --size 60 --assemble
+.venv-core/bin/python -m canopy.pipeline.run --config configs/nilgiris.yaml --stages ingest,profile --force
+.venv-core/bin/python -m canopy.common nilgiris_v1
+.venv-core/bin/python -m pytest -q --ignore tests/vision
+```
+
+All 695 FLACs across 27 species fully decoded; all release rows joined the existing
+60-species reference, preserving raw date/time, recordist, licence and source URL.
+`audio_media_directory` supports the archive's table-relative `audio/species/file`
+paths while retaining v1's default `audio` subdirectory. The source CSV is unchanged.
+No original-WAV/FLAC sample equivalence comparison or model inference was run.
+Existing photos/noise and the approved sheet were reused locally in an isolated
+worktree; PR 12 and PR 14's audio-v1 inventories were not replaced.
+
+The initial full import had 5,023 rows and six recordist/day groups spanning both
+fixed holdout sets (40 recordings in total). The pre-exclusion diagnostic remains
+in `configs/reference/nilgiris_audio_v2_group_conflicts.csv` for provenance.
+
+Aadarsh approved a metadata-only rule on 20 Dec 2026: in each conflicting group,
+count recordings on each heldout side, drop the smaller side, and drop holdout_val
+on a tie. `derive_audio_exclusions(rows, settings)` implements that rule using the
+unchanged `audio_session_id` grouping. Known-species rows do not count towards a
+heldout side and are not dropped by this rule. It derived exactly these eight,
+all holdout_val, before any exclusion was applied:
+
+- Eudynamys scolopaceus: 163890, 208590, 208905, 241381, 393239.
+- Pavo cristatus: 208672, 747070, 208916.
+
+`configs/reference/nilgiris_audio_exclusions.csv` stores record_id, species and
+reason (side counts and group). It is separate from every photo list. Assembly
+applies `audio_exclusions`; previous normalized copies move under the configured
+`audio_quarantine` outside ingest globs. All 695 downloaded source files remain;
+the eight moved copies retain their original hashes. Fresh assembly skips these
+eight before copying, so rebuilds remain at 687 wildlife recordings. Reference
+recording_count now reports 35 Asian Koel and 22 Indian Peafowl recordings.
+
+Final validation: assemble yields 3,208 photos + 687 wildlife recordings + 1,120
+noise clips = 5,015 rows. Ingest/profile/split completed with zero warnings and
+**disjoint** holdouts. No actual split group_id or source observer/recordist-day
+group spans both heldout sets. Lists and grouping are unchanged; no split code
+was edited and no models were run. Contract check passes; core tests:
+221 passed, two synthetic corrupt-audio warnings. The approved photo sheet is
+unchanged. Model inference/calibration and original-WAV/FLAC PCM equivalence
+remain untested.
+
+| Split | Photos | Wildlife audio | Noise audio |
+|---|---:|---:|---:|
+| train | 1179 | 204 | 669 |
+| val | 397 | 68 | 217 |
+| test | 382 | 69 | 234 |
+| holdout_val | 600 | 101 | 0 |
+| holdout_test | 536 | 122 | 0 |
+| excluded | 114 | 123 | 0 |
+
+The unchanged splitter excludes 237 mixed-group companions (123 audio, 114 images);
+these are present in the inventory and split CSV, distinct from the eight audio
+exclusions above. Train known coverage: 18 audio species and 40 image species.

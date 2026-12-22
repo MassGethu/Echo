@@ -4,7 +4,33 @@ device: cpu
 seed: 42
 files:
   audio_glob:
-  - audio/*.wav
+  - audio/audio/Acridotheres fuscus/*.flac
+  - audio/audio/Acridotheres tristis/*.flac
+  - audio/audio/Acritillas indica/*.flac
+  - audio/audio/Ardeola grayii/*.flac
+  - audio/audio/Centropus sinensis/*.flac
+  - audio/audio/Clinotarsus curtipes/*.flac
+  - audio/audio/Cyornis tickelliae/*.flac
+  - audio/audio/Dicrurus macrocercus/*.flac
+  - audio/audio/Dinopium benghalense/*.flac
+  - audio/audio/Eudynamys scolopaceus/*.flac
+  - audio/audio/Halcyon smyrnensis/*.flac
+  - audio/audio/Leptocoma zeylonica/*.flac
+  - audio/audio/Merops orientalis/*.flac
+  - audio/audio/Motacilla maderaspatensis/*.flac
+  - audio/audio/Oriolus xanthornus/*.flac
+  - audio/audio/Orthotomus sutorius/*.flac
+  - audio/audio/Passer domesticus/*.flac
+  - audio/audio/Pavo cristatus/*.flac
+  - audio/audio/Prinia socialis/*.flac
+  - audio/audio/Psilopogon haemacephalus/*.flac
+  - audio/audio/Psilopogon viridis/*.flac
+  - audio/audio/Pycnonotus cafer/*.flac
+  - audio/audio/Pycnonotus jocosus/*.flac
+  - audio/audio/Pycnonotus luteolus/*.flac
+  - audio/audio/Saxicola caprata/*.flac
+  - audio/audio/Spilopelia chinensis/*.flac
+  - audio/audio/Spilornis cheela/*.flac
   - noise/*.wav
   image_glob:
   - images/*.jpg

@@ -58,7 +58,7 @@ learn the source. No same-event linkage is asserted.
 Aryan’s released handoff is available: run `python -m scripts.data.import_audio_handoff`
 after the release download, then assemble with `--size 60 --assemble`. The importer
 verifies fingerprints, safely resumes extraction and decodes all 215 WAV recordings.
-Audio globs follow actual suffixes. The current set has 3,208 photos, 215 wildlife
+Audio globs follow actual suffixes. The completed audio-v1 set has 3,208 photos, 215 wildlife
 recordings and 1,120 ESC-50 noise clips. The PR 12 correction rejects declared
 non-organism evidence, preserves it in the manifest, rechecks cached GBIF responses,
 and applies the reviewed ID exclusions. Every remaining mammal/three requested
@@ -88,3 +88,20 @@ cannot put opposite holdout sets in the same observer/day group. Dropping the
 approved conflicting refill left 3,208 photos; no replacement was available under
 the unchanged rules. Ingest/profile/split rebuilt 4,543 rows, disjoint holdouts,
 zero split warnings; contract passes. Audit has no errors, with accepted shortages.
+
+Audio-v2 is ready on `data/nilgiris-audio-v2`: 695 downloaded FLAC recordings
+across 27 species, with 687 retained after eight manager-approved audio-only
+exclusions. `derive_audio_exclusions` counts recordings on each heldout side of
+each recordist/day group, drops the smaller side, and drops holdout_val on ties.
+It derived exactly five Asian Koel and three Indian Peafowl clips.
+`audio_exclusions` points to configs/reference/nilgiris_audio_exclusions.csv;
+`audio_quarantine` keeps old normalized copies outside ingest globs. All downloaded
+source files remain intact. These lists are separate from photo exclusions.
+
+`audio_media_directory` selects the source directory relative to recordings.csv
+(`audio` by default for v1, empty for v2's table-relative paths). Rebuild with the
+assemble/pipeline/common commands above. Current v2 ingest/profile/split writes
+5,015 rows in disjoint mode with zero warnings. Both heldout lists and grouping
+are unchanged; no group spans both sets. Contract passes; full core suite:
+221 passed. The new split CSV is committed. See NILGIRIS.md for split counts and
+exact IDs; no models were run.

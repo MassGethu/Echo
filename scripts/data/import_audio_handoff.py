@@ -43,7 +43,7 @@ def crc32(path: Path) -> int:
 
 
 def import_handoff(sources_path: Path) -> dict:
-    """Verify published fingerprints, resume extraction, decode audio, register real CSV paths."""
+    """Verify configured fingerprints, resume extraction, decode audio, register real CSV paths."""
     settings = yaml.safe_load(sources_path.read_text())
     spec = settings['audio_release']
     archive_path = Path(spec['archive'])
@@ -87,7 +87,7 @@ def import_handoff(sources_path: Path) -> dict:
                 name = PurePosixPath(row['filename'])
                 if name.is_absolute() or '..' in name.parts or '\\' in row['filename']:
                     raise ValueError('Unsafe recording metadata filename')
-                path = table.parent / 'audio' / row['filename']
+                path = table.parent / settings.get('audio_media_directory', 'audio') / row['filename']
                 identifier = row['recording_id']
                 if identifier in identifiers:
                     raise ValueError(f'Duplicate recording ID in release: {identifier}')
