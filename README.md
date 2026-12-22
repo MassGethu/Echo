@@ -91,6 +91,7 @@ for i in 0 1 2 3 4; do .venv-core/bin/python -m canopy.evaluation.rotate --confi
 
 ## What it can't do yet
 
+- "Never taught" means our classifier, thresholds and groups never saw the species' labels. The public models underneath (BioCLIP 2, Perch 2.0) may have met it in their own training, so a species new to them could be harder.
 - Two animals calling at once: it found both in 16 of 100 mixed clips.
 - Sound groups are less reliable than photo groups. Agreement with the true species ranged from 0.09 to 0.82 (ARI) over the five folds.
 - Photos and recordings come from different events, so evidence from the two is not combined for the same animal.
