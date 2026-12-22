@@ -34,6 +34,11 @@ def _mean(values) -> float | None:
     return float(np.mean(observed)) if observed else None
 
 
+def _settings(config: Config, space: str) -> dict:
+    """Return the space's own cluster settings, or the shared ones."""
+    return config["cluster"]["spaces"].get(space, config["cluster"])
+
+
 def _density(vectors: np.ndarray, settings: dict) -> tuple[np.ndarray, np.ndarray]:
     minimum = max(settings["min_cluster_size"], settings["min_samples"] or 1)
     if len(vectors) < minimum:
@@ -42,7 +47,7 @@ def _density(vectors: np.ndarray, settings: dict) -> tuple[np.ndarray, np.ndarra
     if dims and dims < min(vectors.shape):
         vectors = PCA(n_components=dims, svd_solver="full").fit_transform(vectors)
     model = HDBSCAN(min_cluster_size=settings["min_cluster_size"], min_samples=settings["min_samples"],
-                    allow_single_cluster=False, copy=True)
+                    cluster_selection_method=settings["method"], allow_single_cluster=False, copy=True)
     return model.fit_predict(vectors), model.probabilities_
 
 
@@ -84,7 +89,7 @@ def _case(config, space, cluster_id, members, vectors, probabilities, metadata, 
         _mean(_mean(row.get(key) for row in entries) for entries in observations.values())
         for key in ("quality", "distance", "noise", "ecology")
     )
-    size = config["cluster"]["min_cluster_size"]
+    size = _settings(config, space)["min_cluster_size"]
     terms = {
         "bio_reliability": None if noise is None else 1 - noise,
         "dissimilarity": None if distance is None else float(np.clip(distance / 2, 0, 1)),
@@ -172,13 +177,13 @@ def run(config: Config, force: bool = False) -> None:
                 filters=[("obs_id", "in", ids)],
             ).to_pylist()}
         output, cases, selection = [], [], {}
-        settings = config["cluster"]
         mapped = {space.name: space for space in spaces}
         for name, rows in sorted(candidates.items()):
             if name not in mapped:
                 report.warn(f"{name}: no embedding space for {len(rows)} unfamiliar units")
                 continue
             space = mapped[name]
+            settings = _settings(config, name)
             unit_rows = space.units(sorted({row["obs_id"] for row in rows})).set_index("unit_id").row
             members = sorted((row for row in rows if row["unit_id"] in unit_rows.index), key=lambda row: row["unit_id"])
             if len(members) != len(rows):

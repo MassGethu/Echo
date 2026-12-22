@@ -9,8 +9,8 @@
 ## 1. Event
 
 - **Event:** Ooty Hacks 2026 — The Summit Expedition (organiser: HackHere), offline track, Ooty.
-- **Duration:** started **Sat 19 Dec 13:30 IST**, extended to **Tue 22 Dec, morning** (exact time to be confirmed).
-- **Mid-mission challenge ("The Fog Descends") and organiser dataset:** parked (D-020). We build on public data and do not wait for either. If they arrive, follow `FOG_RUNBOOK.md`.
+- **Duration:** started **Sat 19 Dec 13:30 IST**, extended to **Tue 22 Dec, 23:59 IST**.
+- **Mid-mission challenge ("The Ghost Population")** arrived on 21 Dec and is built in `canopy/ghost/` (D-038). It is a bonus; the main mission comes first.
 - **Team:** 4 people. Tools: 4× Codex (one per person), 1× Claude Code (manager).
 - **Evaluation is software only.** Hardware earns nothing.
 - **Judging (general):** problem understanding, innovation, technical implementation, functionality, practicality, impact, presentation/demo, mid-mission challenge performance.

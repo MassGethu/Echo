@@ -1,6 +1,6 @@
 # CONTRACT.md — Interfaces, Schemas, Layout
 
-**Contract version: 1.9** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
+**Contract version: 1.10** — only the manager (Claude Code) edits this file. Any change bumps the version, is logged in `DECISIONS.md`, and is announced in `STATUS.md`. Agents that need a change ask; they do not edit.
 
 Everything here is binding. If code and this file disagree, the code is wrong.
 
@@ -167,7 +167,10 @@ cluster:
   min_cluster_size: 5
   min_samples: null
   pca_dims: 32
+  method: eom                 # or leaf, which does not merge neighbouring groups
   umap: {n_neighbors: 15, min_dist: 0.1}
+  spaces: {}                  # per embedding space, e.g. bioclip: {method: leaf, min_cluster_size: 8}
+probe: {}                     # per embedding space, e.g. bioclip: {C: 10, class_weight: balanced}
 
 evaluation:
   unseen_after: null                # YYYY-MM-DD; files dated on or after this are reported separately (E16)
@@ -474,3 +477,6 @@ Pages under `/ghost/` read `artifacts/<CANOPY_GHOST_DATASET>` (default `ghost_v1
 - BLIND sites have no truth: nothing may look for it, guess it or tune on BLIND results. CAL truth may shape the model and thresholds; reported metrics come only from held-out CAL folds.
 - Say "corrected for survey effort and detector changes"; do not call BLIND results confirmed. The data is synthetic: say so wherever results are shown.
 - `python -m canopy.common <dataset_id>` checks Ghost tables and JSON files like the others.
+
+### 7.x `rotations.json` (optional, 1.10)
+Written by `canopy.evaluation.rotate --summarise`: `config_hash`, `folds` (hidden test species per fold) and `experiment`, which `evaluate` copies to `eval.json` as `E13_holdout_rotation` when the hash matches the current config.

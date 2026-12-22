@@ -155,6 +155,16 @@ split:
   - Spilopelia chinensis
   - Sus scrofa
   - Uperodon triangularis
-# Chosen on holdout_val only. The default (5) merged 1,337 photo boxes of several species into one cluster.
+# Chosen on val and holdout_val only (D-044). Sound keeps scikit-learn's defaults, which were best there.
+probe:
+  bioclip:
+    C: 10
+    class_weight: balanced
+# Chosen on holdout_val only (D-043, D-044). The defaults merged photo groups of several species.
 cluster:
   min_samples: 3
+  spaces:
+    bioclip:
+      method: leaf
+      min_cluster_size: 8
+      min_samples: 4
