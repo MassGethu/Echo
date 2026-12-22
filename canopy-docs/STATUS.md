@@ -82,4 +82,4 @@ _(paste here)_
 
 ## Demo script
 
-_(manager fills in Phase D; the 7 steps are in `tasks/README.md`)_
+See `demo.md`. Still to do: record the backup video.

@@ -162,3 +162,11 @@ CHOICES: thresholds and the cluster setting were chosen on val and holdout_val o
 TESTS: app 56, ghost 35 (1 skipped), other core 234, audio 32, vision 17 passed. Contract check OK for nilgiris_v1 and nilgiris_v1_mix_test. Ten real uploads gave the same verdict as the pipeline.
 NOT TESTED: photo degradation (E5) and rotated holdouts (E13) were not run. E3 has no photo result because there are no noise photos.
 KNOWN ISSUES: uploads judged before this run keep their old verdict.
+
+## INT-06: UI merge and demo script (22 Dec)
+BRANCH: integrator/ui
+STATUS: done, waiting for push; the backup video is not recorded
+WHAT CHANGED: merged PR 37 (UI polish). `app/explorer/static/explorer/map.js`: map labels no longer cover each other, unnamed cases show their id, and the open case's dots stand out. Added `demo.md`.
+CHECKED: overview, map, evaluation, upload, inspector, Ghost overview and field plan viewed on the real results at 1440 px, and the map at 390 px. Six demo files uploaded through the real form.
+TESTS: app 56 passed; other core and ghost 269 passed, 1 skipped. Audio and vision tests were not rerun because their code did not change.
+NOT CHECKED: confirming a case on the real results by hand (covered by tests/app only).

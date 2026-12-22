@@ -122,9 +122,10 @@
     g.strokeStyle = 'rgba(200,52,43,.4)'; g.lineWidth = 1; g.fillStyle = red; g.font = '700 14px "Alegreya Sans","Gill Sans",sans-serif';
     for (let i = 0; i * square < W; i++) { g.beginPath(); g.moveTo(i * square, 0); g.lineTo(i * square, H); g.stroke(); g.fillText(String.fromCharCode(65 + i), i * square + 5, 16); }
     for (let i = 0; i * square < H; i++) { g.beginPath(); g.moveTo(0, i * square); g.lineTo(W, i * square); g.stroke(); g.fillText(i + 1, 5, i * square + (i ? 18 : 34)); }
-    for (const p of data.points) {
+    // The open case is drawn last, in full colour, so it stands out from the others.
+    for (const p of [...data.points].sort((a, b) => (a.case === data.chosen) - (b.case === data.chosen))) {
       const found = p.category === 'UNFAMILIAR';
-      g.fillStyle = found ? red : 'rgba(32,36,31,.45)'; g.beginPath(); g.arc(p.u * W, p.v * H, found ? 4 : 1.8, 0, 7); g.fill();
+      g.fillStyle = !found ? 'rgba(32,36,31,.45)' : !data.chosen || p.case === data.chosen ? red : 'rgba(200,52,43,.22)'; g.beginPath(); g.arc(p.u * W, p.v * H, found ? 4 : 1.8, 0, 7); g.fill();
     }
     for (const c of patches) {
       const tag = [...document.querySelectorAll('.square')].find(s => s.dataset.case === c.id), m = middle(c.points);
@@ -135,14 +136,20 @@
   const middle = points => points.length && { u: points.reduce((s, p) => s + p.u, 0) / points.length, v: points.reduce((s, p) => s + p.v, 0) / points.length };
   function name() {
     labels.replaceChildren();
+    const placed = [];  // a label that would cover an earlier one is left out
     const put = (points, text, kind = '', lift = 0) => {
       const m = middle(points); if (!m) return;
       const e = document.createElement('div');
       e.className = 'label ' + kind; e.textContent = text; e.style.left = m.u * 100 + '%'; e.style.top = Math.max(m.v * H - lift, 34) + 'px'; labels.append(e);
+      const r = e.getBoundingClientRect();
+      if (placed.some(q => r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom)) e.remove(); else placed.push(r);
     };
+    const blankCase = c => { if (!c.rejected && !c.confirmed) put(c.points, c.id, 'blank', Math.min(54, H * 0.09)); };
+    patches.filter(c => c.id === data.chosen).forEach(blankCase);
+    patches.forEach(c => { if (!c.rejected && c.confirmed) put(c.points, c.name); });
     species.forEach((points, text) => put(points, text));
     if (noise.length) put(noise, 'Noise', 'water');
-    patches.forEach(c => { if (!c.rejected) put(c.points, c.confirmed ? c.name : 'Unsurveyed', c.confirmed ? '' : 'blank', c.confirmed ? 0 : Math.min(54, H * 0.09)); });
+    patches.filter(c => c.id !== data.chosen).forEach(blankCase);
   }
 
   // Point at a dot to see what it is; click to open it.
