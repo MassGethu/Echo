@@ -479,3 +479,11 @@ The synthetic mix fixture covered two target SNRs with two source groups each, a
 - `.venv-core/bin/python -m pytest -q --ignore tests/vision` → `239 passed in 34.69s`.
 - `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --available` → `Available stages finished; artifacts match the contract.` `.venv-core/bin/python -m canopy.common smoke` → `artifacts/smoke: contract OK`. The local smoke dataset lacks model environments and mix artifacts, so it exercised the unavailable-report path.
 - Updated the evaluation README. No dependencies added. Review the split provenance checks, connected-pair bootstrap, and per-draw averaging first.
+
+## Ooty Hacks judges’ slides
+
+- **Branch/status:** `brain/slides` from `main` at `7e9f687`. Deck done.
+- **Outputs:** `docs/slides/canopy.pptx` and `docs/slides/canopy.pdf`, nine slides, 935,236 bytes combined. Open the PowerPoint in Presenter View for the speaking cues and source notes.
+- **Choices:** Used the Explorer palette and Arial for portability. Used the updated Ghost loss precision (79% on the README’s scale) from INT-08. The 74% at 4:20 in `demo.md` matches the earlier model. Kept the confidence baseline’s known-acceptance advantage explicit on slide 7.
+- **Checks:** Reopened the editable deck, validated the native chart workbook and notes, and inspected all nine LibreOffice/Poppler renders. Cross-checked figures with `README.md`, `demo.md` and INT-07/08. `python -m pytest -q -p no:cacheprovider tests/test_contract.py` returned 38 passed, 1 skipped.
+- **Review first:** Slides 7–8 and their sources. Models and metrics were not rerun. PowerPoint Presenter View and the live app handoff were not rehearsed. No code or schema changes. No dependencies added. About six minutes.
