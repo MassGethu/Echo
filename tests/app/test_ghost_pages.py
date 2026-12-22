@@ -263,3 +263,22 @@ def test_all_pages_have_empty_states(tmp_path):
             response = client.get(url)
             assert response.status_code == 200
             assert b"Waiting for survey results" in response.content
+
+
+def test_quality_prioritizes_results_and_collapses_zero_row_checks(ghost):
+    client, folder, _ = ghost
+    report = folder / "cleaning_report.json"
+    cleaning = json.loads(report.read_text())
+    cleaning["fixes"] = [
+        {"issue": "unused_check", "rows": 0, "action": "Checked", "file": "sites.csv"},
+        {"issue": "changed_check", "rows": 2, "action": "Fixed", "file": "sites.csv"},
+    ]
+    report.write_text(json.dumps(cleaning))
+    page = client.get("/ghost/quality/").content.decode()
+    results = page.index("Corrected estimates vs raw detection</h2>")
+    repairs = page.index("Cleaning the survey records</h2>")
+    hidden = '<details class="quality-details"><summary>Checks that found nothing</summary>'
+    assert results < repairs < page.index("Changed check") < page.index(hidden)
+    collapsed = page.split(hidden, 1)[1].split("</details>", 1)[0]
+    assert "Unused check" in collapsed and "0 rows" in collapsed
+    assert page.count("Unused check") == 1

@@ -312,7 +312,9 @@ def quality(request):
         evaluated_plan = evaluation.get("plan", {})
         for index, fold in enumerate(evaluated_plan.get("folds", []), start=1):
             comparisons.append(_paired(f"Field plan · CAL fold {index}", fold))
-    return data.page(request, "quality", cleaning=cleaning, fixes=fixes,
+    return data.page(request, "quality", cleaning=cleaning,
+                     fixes=[fix for fix in fixes if fix["rows"] > 0],
+                     empty_checks=[fix for fix in fixes if fix["rows"] == 0],
                      evaluation=evaluation, comparisons=comparisons, design=design,
                      region_coverage=_region_coverage(evaluation.get("occupancy", {})) if evaluation else None,
                      cv=_metrics(evaluation.get("cv", {})) if evaluation else [],

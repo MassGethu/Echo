@@ -6,6 +6,25 @@
 {% include "explorer/_waiting.html" with what="The evaluation has not run for this dataset." %}
 {% else %}
 <section class="lead"><h1>Evaluation results</h1><p>Held out of training: {{ report.holdout.test_species|join:", "|default:"nothing" }}.</p></section>
+{% if summary %}
+<section class="block" aria-labelledby="results-summary">
+  <h2 id="results-summary">Canopy vs the baseline</h2>
+  <p>Each pair shows <strong>Canopy / baseline</strong>. A lower rate of unfamiliar detections called known is better.</p>
+  {% for group in summary %}
+  <h3>{{ group.title }}{% if group.folds %} · mean across {{ group.folds }} folds{% endif %}</h3>
+  <div class="scroll" tabindex="0" role="region" aria-label="{{ group.title }}">
+    <table>
+      <thead><tr><th scope="col">Input</th><th scope="col">Unfamiliar wrongly called known</th><th scope="col">Right species when accepted</th></tr></thead>
+      <tbody>{% for row in group.rows %}
+        <tr><th scope="row"><strong>{{ row.label }}</strong>{% if row.space %} · {{ row.space }}{% endif %}{% if row.baseline_name %}<br><span class="quiet">{{ row.baseline_name }}</span>{% endif %}</th>
+          {% for pair in row.pairs %}<td class="num">{{ pair }}</td>{% endfor %}</tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+  {% endfor %}
+  <p>Canopy accepts fewer known animals when it refuses to name an animal it is unsure about.</p>
+</section>
+{% endif %}
 {% for e in experiments %}<section class="block experiment"><h2>{{ e.title|capfirst }}</h2><p class="quiet">{{ e.code }}</p>
 {% for t in e.tables %}<h3>{{ t.title }}{% if t.n %} <span class="quiet">{{ t.n }} tested</span>{% endif %}</h3>
 {% if t.rows %}<div class="scroll" tabindex="0" role="region" aria-label="{{ t.title }}"><table><thead><tr><th scope="col">Measure</th><th scope="col">Canopy</th>{% for b in t.baselines %}<th scope="col">{{ b }}</th>{% endfor %}</tr></thead><tbody>{% for r in t.rows %}<tr><td>{{ r.name }}</td><td class="num">{{ r.value }}</td>{% for b in r.baselines %}<td class="num">{{ b }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
