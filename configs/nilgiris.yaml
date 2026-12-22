@@ -155,3 +155,6 @@ split:
   - Spilopelia chinensis
   - Sus scrofa
   - Uperodon triangularis
+# Chosen on holdout_val only. The default (5) merged 1,337 photo boxes of several species into one cluster.
+cluster:
+  min_samples: 3
