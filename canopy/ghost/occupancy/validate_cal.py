@@ -17,7 +17,6 @@ from canopy.ghost.data import GhostData
 
 from .detection import KEY
 from .model import fit
-from .settings import Settings
 from .summary import trends
 
 
@@ -91,7 +90,7 @@ def evaluate_cal(
     )
 
     candidates = []
-    for probability, change in product((0.70, 0.75, 0.80, 0.85, 0.90), (0.10, 0.15, 0.20, 0.25)):
+    for probability, change in product((0.55, 0.60, 0.70, 0.80, 0.90), (0.0, 0.10, 0.25)):
         calls = changes.p_decline.ge(probability) & changes.delta.le(-change)
         candidates.append(dict(direction_probability=probability, min_change=change,
                                **_classification(calls, actual_loss)))
@@ -130,7 +129,7 @@ def main(argv: list[str] | None = None) -> None:
     folds_option.add_argument("--folds", type=int)
     folds_option.add_argument("--folds-from", help="Use held-out site groups from ghost_eval.json")
     parser.add_argument("--artifacts-root", default="artifacts")
-    parser.add_argument("--compare-score-bins", type=int)
+    parser.add_argument("--compare-scores", action="store_true", help="Also run without detector scores")
     args = parser.parse_args(argv)
     cfg = load_ghost_config(args.config, args.artifacts_root)
     data = load_data(cfg)
@@ -142,14 +141,10 @@ def main(argv: list[str] | None = None) -> None:
             parser.error("ghost_eval.json seed must match the config seed")
         held_out_sites = cv["held_out_sites"]
     report = evaluate_cal(data, cfg, folds, held_out_sites)
-    if args.compare_score_bins is not None:
-        settings = Settings.from_config(cfg)
-        options = dict(cfg["occupancy"], score_bins=args.compare_score_bins)
+    if args.compare_scores:
+        options = dict(cfg["occupancy"], use_scores=False)
         alternate = replace(cfg, data=dict(cfg.data, occupancy=options))
-        report = {
-            str(settings.score_bins): report,
-            str(args.compare_score_bins): evaluate_cal(data, alternate, folds, held_out_sites),
-        }
+        report = {"configured": report, "without_scores": evaluate_cal(data, alternate, folds, held_out_sites)}
     print(json.dumps(report, indent=2, allow_nan=False))
 
 

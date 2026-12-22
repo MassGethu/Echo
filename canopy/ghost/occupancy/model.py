@@ -2,28 +2,28 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import product
 import sys
 
 import numpy as np
 import pandas as pd
-from scipy.special import expit, logit
 from tqdm import tqdm
 
 from canopy.common import Config
 from canopy.ghost.data import GhostData
 
-from .detection import KEY, THRESHOLD, ObservationModel, design, false_design, fit_observation, survey_rows
+from .detection import (KEY, ObservationModel, ScoreModel, design, false_design, fit_observation, fit_scores,
+                        survey_rows)
+from .dynamics import Dynamics, covariates, histories
 from .settings import Settings
 
-PRIOR_KEY = ["species_id", "region", "wave"]
 DRAW_ATTR = "ghost_presence_draws"
 
 
 def cell_grid(data: GhostData, waves: list[str]) -> pd.DataFrame:
     return (
-        pd.DataFrame(product(sorted(data.sites["site_id"]), sorted(data.species["species_id"]), sorted(waves)),
+        pd.DataFrame(product(sorted(data.sites["site_id"]), sorted(data.species["species_id"]), waves),
                      columns=KEY)
         .merge(data.sites[["site_id", "region", "site_set"]], on="site_id", validate="many_to_one")
     )
@@ -33,27 +33,21 @@ def _row_cells(rows: pd.DataFrame, cells: pd.DataFrame) -> np.ndarray:
     return pd.MultiIndex.from_frame(cells[KEY]).get_indexer(pd.MultiIndex.from_frame(rows[KEY]))
 
 
-def _em_prior(llr: np.ndarray, groups: np.ndarray, anchor: np.ndarray, settings: Settings) -> np.ndarray:
-    # Unobserved cells have equal likelihoods under both states and contribute no evidence to EM.
-    observed = llr != 0
-    count = np.bincount(groups[observed], minlength=len(anchor))
-    prior = anchor.copy()
-    for _ in range(settings.em_iterations):
-        posterior = expit(logit(prior[groups[observed]]) + llr[observed])
-        total = np.bincount(groups[observed], weights=posterior, minlength=len(anchor))
-        update = (total + settings.prior_strength * anchor) / (count + settings.prior_strength)
-        if np.max(np.abs(update - prior), initial=0) < THRESHOLD:
-            return update
-        prior = update
-    return prior
-
-
 @dataclass(frozen=True)
 class Replicate:
     present: ObservationModel
     absent: ObservationModel
-    prior: pd.Series
-    species_prior: pd.Series
+    scores: ScoreModel | None
+    dynamics: Dynamics | None = None
+
+    def evidence(self, rows, features, absent_features, cell_id, shape, weight) -> tuple[np.ndarray, np.ndarray]:
+        """Return P(detected | present) per visit and the log evidence for presence per site-species and wave."""
+        probability, like_present = self.present.likelihood(rows, features)
+        ratio = like_present - self.absent.likelihood(rows, absent_features)[1]
+        if self.scores is not None:
+            ratio = ratio + self.scores.log_ratio(rows)
+        # Visits to one site are not fully independent, so their combined evidence is discounted.
+        return probability, weight * np.bincount(cell_id, weights=ratio, minlength=np.prod(shape)).reshape(shape)
 
 
 @dataclass(frozen=True, eq=False)
@@ -81,34 +75,38 @@ class OccupancyModel:
         features = design(rows)
         absent_features = false_design(features)
         cell_id = _row_cells(rows, cells)
-        prior_key = pd.MultiIndex.from_frame(cells[PRIOR_KEY])
-        all_probabilities = []
+        shape = (len(cells) // len(self.waves), len(self.waves))
+        first, steps = covariates(data, cells, self.waves)
+        paths = histories(len(self.waves))
+        posteriors = []
         for replicate in self.replicates:
-            present, like_present = replicate.present.likelihood(rows, features)
-            _, like_absent = replicate.absent.likelihood(rows, absent_features)
-            llr = np.bincount(cell_id, weights=like_present - like_absent, minlength=len(cells))
-            fallback = cells["species_id"].map(replicate.species_prior).fillna(0.5).to_numpy()
-            prior = replicate.prior.reindex(prior_key).fillna(pd.Series(fallback, index=prior_key)).to_numpy()
-            all_probabilities.append(expit(logit(prior) + llr))
-            if len(all_probabilities) == 1:
+            present, evidence = replicate.evidence(rows, features, absent_features, cell_id, shape,
+                                                   self.settings.evidence_weight)
+            posteriors.append(replicate.dynamics.posterior(evidence, first, steps))
+            if len(posteriors) == 1:
                 cells["p_detect"] = -np.expm1(
                     np.bincount(cell_id, weights=np.log1p(-present), minlength=len(cells))
                 )
 
-        cells["psi"] = all_probabilities[0]
-        bootstrap = np.asarray(all_probabilities[1:] or all_probabilities)
+        probabilities = [np.clip(weight @ paths, 0, 1).ravel() for weight in posteriors]
+        cells["psi"] = probabilities[0]
+        bootstrap = np.asarray(probabilities[1:] or probabilities)
         tail = (1 - self.settings.interval) / 2
         low, high = np.quantile(bootstrap, [tail, 1 - tail], axis=0)
         cells["psi_low"] = np.minimum(low, cells["psi"])
         cells["psi_high"] = np.maximum(high, cells["psi"])
         cells["naive_detected"] = (np.bincount(cell_id[rows["detected"].eq(1)], minlength=len(cells)) > 0).astype(int)
         cells["n_surveys"] = np.bincount(cell_id, minlength=len(cells))
-        cells["method"] = "detection_logistic_em"
+        cells["method"] = "detection_hmm"
 
         rng = np.random.default_rng(self.seed)
-        draws = bootstrap[np.arange(self.settings.draws) % len(bootstrap)] > rng.random(
-            (self.settings.draws, len(cells))
-        )
+        # Draw whole histories, so a species' waves stay linked in every trend and interval.
+        cumulative = np.cumsum(posteriors[1:] or posteriors, axis=2)
+        draws = np.empty((self.settings.draws, len(cells)), dtype=bool)
+        for number in range(self.settings.draws):
+            chosen = cumulative[number % len(cumulative)]
+            picks = (rng.random((shape[0], 1)) > chosen[:, :-1]).sum(axis=1)
+            draws[number] = paths[picks].ravel()
         selected = cells["site_id"].isin(sites).to_numpy()
         result = cells.loc[selected].drop(columns="region").reset_index(drop=True)
         values = draws[:, selected]
@@ -118,7 +116,7 @@ class OccupancyModel:
 
 
 def fit(data: GhostData, cfg: Config, truth_sites: list[str]) -> OccupancyModel:
-    """Fit detection from the supplied sites' truth; estimate priors from detections at all sites."""
+    """Fit detection from the supplied sites' truth, and presence histories from surveys at all sites."""
     settings = Settings.from_config(cfg)
     waves = cfg["waves"]
     rng = np.random.default_rng(cfg["seed"])
@@ -127,12 +125,12 @@ def fit(data: GhostData, cfg: Config, truth_sites: list[str]) -> OccupancyModel:
     features = design(rows)
     absent_features = false_design(features)
     cell_id = _row_cells(rows, cells)
-    prior_group, prior_keys = pd.MultiIndex.from_frame(cells[PRIOR_KEY]).factorize(sort=True)
-    species_group, species_keys = pd.Index(cells["species_id"]).factorize(sort=True)
-    prior_species = species_keys.get_indexer(prior_keys.get_level_values(0))
+    shape = (len(cells) // len(waves), len(waves))
+    first, steps = covariates(data, cells, waves)
 
     truth = data.truth_for(truth_sites)
     labelled = rows[KEY].join(truth.set_index(KEY)["occupied"], on=KEY, validate="many_to_one")
+    known = cells[KEY].join(truth.set_index(KEY)["occupied"], on=KEY)["occupied"].to_numpy(float).reshape(shape)
     calibration_sites = sorted(labelled.loc[labelled["occupied"].notna(), "site_id"].unique())
     if not calibration_sites:
         raise ValueError("no detector outputs match truth for the supplied truth_sites")
@@ -149,15 +147,15 @@ def fit(data: GhostData, cfg: Config, truth_sites: list[str]) -> OccupancyModel:
         counts = np.ones(n_sites, dtype=int)
         if iteration:
             counts = np.bincount(rng.integers(n_sites, size=n_sites), minlength=n_sites)
-        present = fit_observation(rows.loc[occupied], features.loc[occupied],
-                                  counts[sample_id[occupied]], settings.score_bins)
-        absent = fit_observation(rows.loc[unoccupied], absent_features.loc[unoccupied],
-                                 counts[sample_id[unoccupied]], settings.score_bins)
-        _, like_present = present.likelihood(rows, features)
-        _, like_absent = absent.likelihood(rows, absent_features)
-        llr = np.bincount(cell_id, weights=like_present - like_absent, minlength=len(cells))
-        pooled = _em_prior(llr, species_group, np.full(len(species_keys), 0.5), settings)
-        grouped = _em_prior(llr, prior_group, pooled[prior_species], settings)
-        replicates.append(Replicate(present, absent, pd.Series(grouped, index=prior_keys),
-                                    pd.Series(pooled, index=species_keys)))
+        weights = np.where(sample_id >= 0, counts[sample_id], 0)
+        present = fit_observation(rows.loc[occupied], features.loc[occupied], weights[occupied])
+        absent = fit_observation(rows.loc[unoccupied], absent_features.loc[unoccupied], weights[unoccupied])
+        scores = fit_scores(rows, occupied, unoccupied, weights) if settings.use_scores else None
+        replicate = Replicate(present, absent, scores)
+        _, evidence = replicate.evidence(rows, features, absent_features, cell_id, shape, settings.evidence_weight)
+        # Resamples start from the full fit, so a few updates are enough.
+        dynamics = Dynamics(len(waves), settings.regularization,
+                            dict(replicates[0].dynamics.models) if iteration else {})
+        dynamics.fit(evidence, first, steps, known, settings.refit_iterations if iteration else settings.em_iterations)
+        replicates.append(replace(replicate, dynamics=dynamics))
     return OccupancyModel(tuple(replicates), settings, list(waves), cfg["seed"])
