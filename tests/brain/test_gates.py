@@ -26,7 +26,7 @@ def test_category_and_trace(evidence, category):
 
 def _validation_cases():
     return [
-        ValidationCase(Evidence(0.9, 0.1, 0.9, 0.7, 0.1), "val", "KNOWN"),
+        ValidationCase(Evidence(0.9, 0.1, 0.9, 0.7, 0.1), "val", "KNOWN", species_correct=True),
         ValidationCase(Evidence(0.9, 0.1, 0.9, 0.7, 0.8), "holdout_val", "UNFAMILIAR"),
         ValidationCase(Evidence(0.9, 0.9), "val", "NOISE"),
         ValidationCase(Evidence(0.1, 0.1), "val", "AMBIGUOUS"),
@@ -70,7 +70,7 @@ def test_gate_fit_rejects_non_validation_cases(split):
 
 
 def test_noise_search_can_separate_unknowns_below_the_noise_band():
-    cases = [ValidationCase(Evidence(.9, .03 + i * .0001, .9, .8, .1), "val", "KNOWN") for i in range(30)]
+    cases = [ValidationCase(Evidence(.9, .03 + i * .0001, .9, .8, .1), "val", "KNOWN", species_correct=True) for i in range(30)]
     cases += [ValidationCase(Evidence(.9, .10 + i * .00025, .9, .8, .8), "holdout_val", "UNFAMILIAR")
               for i in range(80)]
     cases += [ValidationCase(Evidence(.9, .93 + i * .003, .9, .8, .8), "val", "NOISE") for i in range(20)]
@@ -84,7 +84,7 @@ def test_noise_search_can_separate_unknowns_below_the_noise_band():
 def test_msp_baseline_fits_its_own_cutoff_when_the_gate_probability_is_low():
     known = [.26, .91, .95]
     unfamiliar = [.71, .76, .80, .90, .90]
-    cases = [ValidationCase(Evidence(.9, .05, p, .24, .1), "val", "KNOWN") for p in known]
+    cases = [ValidationCase(Evidence(.9, .05, p, .24, .1), "val", "KNOWN", species_correct=True) for p in known]
     cases += [ValidationCase(Evidence(.9, .05, p, .24, .8), "holdout_val", "UNFAMILIAR") for p in unfamiliar]
     gate = fit_thresholds(cases).thresholds
     cutoff = fit_msp_cutoff(cases)
@@ -92,3 +92,57 @@ def test_msp_baseline_fits_its_own_cutoff_when_the_gate_probability_is_low():
     assert cutoff > .90
     assert sum(score >= cutoff for score in unfamiliar) / len(unfamiliar) <= .20
     assert sum(score >= cutoff for score in known) == 2
+
+
+def test_low_classifier_probability_is_novelty_evidence_for_a_near_unit():
+    thresholds = Thresholds(.5, .8, .2, .7, .3, .2, .6)
+    verdict = classify(Evidence(.9, top_prob=.4, margin=.35, knn_dist=.1), thresholds)
+    trace = {row["gate"]: row["passed"] for row in verdict.trace}
+    assert verdict.category == "UNFAMILIAR"
+    assert "probability" in verdict.reason
+    assert trace["known_distance"] and trace["unfamiliar_probability"]
+    assert not trace["unfamiliar_distance"]
+
+    conflicted = classify(Evidence(.9, top_prob=.8, margin=.1, knn_dist=.15), thresholds)
+    assert conflicted.category == "AMBIGUOUS"
+    assert classify(Evidence(.9, knn_dist=.15), thresholds).category == "AMBIGUOUS"
+
+
+def test_fit_does_not_reward_known_with_the_wrong_species():
+    correct = ValidationCase(Evidence(.9, top_prob=.9, margin=.5, knn_dist=.1),
+                             "val", "KNOWN", species_correct=True)
+    wrong = ValidationCase(Evidence(.9, top_prob=.9, margin=.5, knn_dist=.4),
+                           "val", "KNOWN", species_correct=False)
+    withheld = ValidationCase(Evidence(.9, top_prob=.3, margin=.2, knn_dist=.8),
+                              "holdout_val", "UNFAMILIAR")
+
+    only_correct = fit_thresholds([correct, replace(wrong, species_correct=True), withheld])
+    fitted = fit_thresholds([correct, wrong, withheld])
+    assert only_correct.macro_f1 == .5
+    assert fitted.macro_f1 == pytest.approx((2 / 3 + 1) / 4)
+    assert classify(correct.evidence, fitted.thresholds).category == "KNOWN"
+    assert classify(wrong.evidence, fitted.thresholds).category == "AMBIGUOUS"
+
+
+def test_fitted_grid_score_matches_scalar_rules_with_ties_and_missing_evidence():
+    cases = [
+        *_validation_cases(),
+        ValidationCase(Evidence(.9, top_prob=.6, knn_dist=.1), "val", "KNOWN"),
+        ValidationCase(Evidence(.9, top_prob=.4), "holdout_val", "UNFAMILIAR"),
+        ValidationCase(Evidence(.9, knn_dist=.8), "holdout_val", "UNFAMILIAR"),
+        ValidationCase(Evidence(.9, top_prob=.9, margin=.7, knn_dist=.1), "holdout_val", "UNFAMILIAR"),
+        ValidationCase(Evidence(.9, top_prob=.9, margin=.7, knn_dist=.1), "holdout_val", "UNFAMILIAR"),
+    ]
+    fitted = fit_thresholds(cases)
+    guesses = [classify(case.evidence, fitted.thresholds).category for case in cases]
+    f1 = []
+    for category in ("KNOWN", "UNFAMILIAR", "AMBIGUOUS", "NOISE"):
+        correct = sum(
+            case.category == guess == category and (category != "KNOWN" or case.species_correct)
+            for case, guess in zip(cases, guesses)
+        )
+        denominator = sum(case.category == category for case in cases) + guesses.count(category)
+        f1.append(2 * correct / denominator)
+    held = [guess for case, guess in zip(cases, guesses) if case.split == "holdout_val"]
+    assert fitted.macro_f1 == pytest.approx(sum(f1) / 4)
+    assert held.count("KNOWN") / len(held) == fitted.holdout_false_acceptance <= .2

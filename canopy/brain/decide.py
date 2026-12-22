@@ -21,7 +21,7 @@ _UNIT_TABLES = {
     "image": ("image_dets", ["unit_id", "obs_id", "quality", "det_category"]),
 }
 _GATES = ("animal_detection", "quality", "noise_high", "biological_evidence",
-          "known_probability", "known_margin", "known_distance", "unfamiliar_distance")
+          "known_probability", "known_margin", "known_distance", "unfamiliar_probability", "unfamiliar_distance")
 
 
 def _read(config: Config, name: str, ids: list[str] | None, columns=None) -> list[dict]:
@@ -97,9 +97,11 @@ def decision_rows(config: Config, predictions: list[dict], thresholds: dict, *, 
         if verdict.category == "KNOWN":
             confidence = evidence.top_prob
         elif verdict.category == "UNFAMILIAR":
-            cutoff = settings.d_unknown
-            if cutoff < 2.0:
-                confidence = min(1.0, max(0.0, (evidence.knn_dist - cutoff) / (2.0 - cutoff)))
+            if evidence.top_prob is not None and settings.p_min > 0:
+                confidence = max(0.0, (settings.p_min - evidence.top_prob) / settings.p_min)
+            if evidence.knn_dist is not None and settings.d_unknown < 2.0:
+                distance_support = (evidence.knn_dist - settings.d_unknown) / (2.0 - settings.d_unknown)
+                confidence = max(confidence, min(1.0, distance_support))
         elif verdict.category == "NOISE" and evidence.noise_prob is not None:
             confidence = evidence.noise_prob
         rows.append({
@@ -124,7 +126,7 @@ def decision_rows(config: Config, predictions: list[dict], thresholds: dict, *, 
 def validation_thresholds(config: Config, warn) -> dict:
     """Read only val and holdout_val split rows and fit thresholds per prediction space."""
     path = table_path(config, "splits")
-    result = {"fitted_on": "val+holdout_val", "objective": "four-category macro-F1 under holdout false-acceptance cap",
+    result = {"fitted_on": "val+holdout_val", "objective": "species-aware four-category macro-F1 under holdout false-acceptance cap",
               "created_at": utc_now(), "primary_spaces": {"audio": None, "image": None}}
     if not path.is_file():
         warn("No validation split table is available")
@@ -135,6 +137,8 @@ def validation_thresholds(config: Config, warn) -> dict:
     assignments = {row["obs_id"]: row for row in split_rows}
     ids = list(assignments)
     predictions = _read(config, "predictions", ids)
+    known_ids = [row["obs_id"] for row in split_rows if row["role"] == "known"]
+    labels = {row["obs_id"]: row["label"] for row in _read(config, "observations", known_ids, ["obs_id", "label"])}
     cases = defaultdict(list)
     image_without_probe = []
     image_spaces = set()
@@ -144,7 +148,10 @@ def validation_thresholds(config: Config, warn) -> dict:
         expected = {"known": "KNOWN", "heldout": "UNFAMILIAR", "noise": "NOISE"}.get(assignment["role"])
         if expected is None:
             continue
-        row = ValidationCase(evidence, assignment["split"], expected)
+        label = labels.get(unit["obs_id"])
+        top_labels = prediction.get("probe_top_labels") or []
+        species_correct = label is not None and bool(top_labels) and label == top_labels[0]
+        row = ValidationCase(evidence, assignment["split"], expected, species_correct)
         if prediction:
             cases[prediction["space"]].append(row)
             kinds[prediction["space"]] = kind
@@ -185,7 +192,7 @@ def run(config: Config, force: bool = False) -> None:
     decisions = table_path(config, "decisions")
     sources = [Path(__file__).with_name(name) for name in ("gates.py", "thresholds.py", "ecology.py")]
     inputs = [config.path, __file__, *sources, *[
-        table_path(config, name) for name in ("splits", "predictions", "audio_windows", "image_dets", "eco_scores")
+        table_path(config, name) for name in ("splits", "observations", "predictions", "audio_windows", "image_dets", "eco_scores")
     ]]
     if not force and is_fresh([target, decisions], inputs):
         return

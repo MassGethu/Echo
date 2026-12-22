@@ -59,7 +59,7 @@ def test_decisions_and_missing_evidence(tmp_path):
     assert (empty_row.space, empty_row.category) == ("bioclip", "NOISE")
     audio = results.loc[results.unit_id.eq(windows.iloc[0].unit_id)].iloc[0]
     trace = {entry["gate"]: entry for entry in json.loads(audio.gate_trace_json)}
-    assert audio.reason and len(trace) == 8
+    assert audio.reason and len(trace) == 9
     assert trace["noise_high"]["passed"] is None
     assert trace["biological_evidence"]["passed"] is None
     assert_table_contract(cfg, "decisions")
@@ -88,3 +88,17 @@ def test_insufficient_validation_declines_to_fit(tmp_path):
     assert "perch" not in thresholds
     audio = read_table(cfg, "decisions").query("unit_type == 'audio'")
     assert set(audio.category) == {"AMBIGUOUS"}
+
+
+def test_probability_only_unfamiliar_trace_and_support(tmp_path):
+    cfg = fitted_fixture(tmp_path, with_noise_gate=False)
+    thresholds = read_json(cfg.artifacts / "models" / "thresholds.json")
+    thresholds["perch"]["p_min"] = .8
+    records = read_table(cfg, "predictions").query("space == 'perch'").head(1).to_dict("records")
+    records[0].update(probe_top_probs=[.4], knn_dist=None)
+    target = records[0]["unit_id"]
+    row = next(row for row in decide.decision_rows(cfg, records, thresholds) if row["unit_id"] == target)
+    trace = {entry["gate"]: entry["passed"] for entry in json.loads(row["gate_trace_json"])}
+    assert row["category"] == "UNFAMILIAR"
+    assert row["confidence"] == .5
+    assert trace["unfamiliar_probability"] and trace["unfamiliar_distance"] is None

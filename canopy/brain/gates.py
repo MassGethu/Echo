@@ -73,7 +73,14 @@ def classify(evidence: Evidence, thresholds: Thresholds) -> Verdict:
                             distance is not None and distance <= thresholds.d_known)
     if known_prob and known_margin and known_distance:
         return Verdict("KNOWN", "Probability, margin, and distance support a known match.", trace)
-    if record("unfamiliar_distance", distance, thresholds.d_unknown,
-              distance is not None and distance >= thresholds.d_unknown):
+    unfamiliar_prob = record("unfamiliar_probability", prob, thresholds.p_min,
+                             None if prob is None else prob < thresholds.p_min)
+    unfamiliar_distance = record("unfamiliar_distance", distance, thresholds.d_unknown,
+                                 None if distance is None else distance >= thresholds.d_unknown)
+    if unfamiliar_prob and unfamiliar_distance:
+        return Verdict("UNFAMILIAR", "Classifier probability is low and the unit is distant from known references.", trace)
+    if unfamiliar_prob:
+        return Verdict("UNFAMILIAR", "Classifier probability is below the known-match threshold.", trace)
+    if unfamiliar_distance:
         return Verdict("UNFAMILIAR", "The unit is distant from known references.", trace)
     return Verdict("AMBIGUOUS", "The evidence is insufficient for a known or unfamiliar match.", trace)

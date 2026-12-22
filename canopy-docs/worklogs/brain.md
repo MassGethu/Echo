@@ -416,3 +416,52 @@ TIME SPENT: Approximately 8 minutes before final test and push.
 The fixture check uses the raw generator and the clean stage. The initial test used the prebuilt artifact fixture, whose fully observed responses gave a small negative late gap in Central. On the cleaned raw fixture, the mean replay rate over W2–W3 exceeds the mean observed rate in both effort-halved regions. The early-period rates are close in all three regions. The regression uses paired waves because even the known fixture generator gives a North W2 reference expectation below that wave's sampled observed rate.
 
 Final core verification with `.venv-core/bin/python -m pytest -q --ignore=tests/vision --ignore=tests/audio` returned `273 passed, 1 skipped, 3 warnings in 65.13s`. The warnings came from joblib core-count detection and the existing ingest audio-decoder fallback. The North model commit was pushed before the replay commit.
+
+## Species-aware gate fitting
+
+```text
+TASK: Improve known and unfamiliar gate fitting
+BRANCH: brain/gate-fit
+STATUS: done
+WHAT CHANGED: gates.py recognises low probability as unfamiliar evidence. thresholds.py counts species-correct known matches and scores finer probability and distance grids from cumulative counts. decide.py reads the known validation labels and publishes probability and distance trace entries and unfamiliar support.
+HOW TO RUN: .venv-core/bin/python -m canopy.brain.decide --config configs/nilgiris.yaml --force
+OUTPUTS: models/thresholds.json and decisions.parquet in the configured artifact directory.
+CHOICES: Retained the separate per-space 0.20 held-out acceptance cap and the original quality and noise gate order. A known target with a wrong top species contributes to the known denominator and supplies no true positive. Inclusive distance ties preserve the known gate's priority.
+RESULTS: See synthetic val and holdout_val comparison below. Nilgiris validation artifacts were unavailable in this checkout. The manager can rerun the comparison with the frozen Nilgiris predictions and validation split artifacts.
+TESTS: .venv-core/bin/python -m pytest -q tests/brain tests/test_contract.py returned 83 passed. Eight small exhaustive scalar searches with ties and missing signals agreed with the cumulative-count optimiser.
+NOT TESTED: Nilgiris validation gains or real-data fit runtime. No test or holdout_test results were opened for selection or comparison.
+REVIEW FIRST: thresholds.py cumulative counts and gates.py unfamiliar rule.
+DOCS UPDATED: Brain README and gate and fitting docstrings.
+CONTRACT: The manager approved the gate meaning change. The table schemas are unchanged. An unfamiliar probability entry is added to the gate trace.
+DEPENDENCIES ADDED: None.
+KNOWN ISSUES / RISKS: Validation threshold search and scoring use the same validation inputs. The synthetic fixture is too small to predict how well the new rule will generalise.
+TIME SPENT: Approximately 9 minutes including verification.
+```
+
+### Validation comparison
+
+A shared synthetic fixture provided the same frozen predictions for main
+(`aa915b6`) and this branch. The compare script called
+`validation_thresholds`, applied each branch's `classify` to filtered
+`val` and `holdout_val` rows, and computed the fraction of all known
+validation units that were retained with the correct species. For each
+fitted gate it selected the least restrictive MSP cutoff that met the
+same observed held-out acceptance rate. Both methods used the same unit
+counts. These measurements describe the synthetic fixture.
+
+| Space | Known / held-out units | Held-out acceptance before / after | Correct species kept before / after | Matched MSP before / after |
+|---|---:|---:|---:|---:|
+| BioCLIP | 12 / 20 | 0% / 0% | 91.7% / 100% | 100% / 100% |
+| DINOv2 | 12 / 20 | 0% / 5% | 91.7% / 100% | 100% / 100% |
+| Perch | 24 / 40 | 0% / 0% | 100% / 100% | 100% / 100% |
+
+The DINOv2 fixture gained one correct acceptance and admitted one additional
+held-out unit. Both fits stayed within the cap. Fitted `p_min` moved from
+0.6341 to 0.9794 for BioCLIP and from 0.9846 to 1.0000 when rounded to four
+decimals for Perch. DINOv2 selected 0.6530 on both runs.
+
+A timing run with NumPy seed 42 and 20,000 synthetic rows per space took
+2.186 seconds with measured audio noise scores and 0.081 seconds for
+photos. Held-out acceptance was 0.19525 and 0.19975, respectively.
+
+Final core verification with `.venv-core/bin/python -m pytest -q --ignore=tests/vision --ignore=tests/audio` returned `282 passed, 1 skipped, 1 warning in 73.08s`. The warning came from joblib's physical core-count lookup.
