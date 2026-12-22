@@ -5,6 +5,7 @@
 <section class="lead"><h1>The map has not been drawn yet</h1></section>
 {% include "explorer/_waiting.html" with what="It is drawn from the decisions and the patterns found among them." %}
 {% else %}
+<section class="lead map-lead"><h1>Discovery map</h1><p>Review groups of similar detections unfamiliar to our reference set.</p></section>
 <div class="sheet">
   <div class="mapwrap">
     <div id="map"><canvas role="img" aria-label="Map of similarity. Known species are hills, unexplained patterns are blank patches."></canvas><div id="labels"></div><a id="tip" hidden></a></div>
@@ -14,12 +15,14 @@
     {% if spaces|length > 1 %}<nav class="filters" aria-label="Map of">{% for key, name in spaces %}<a href="?space={{ key }}"{% if key == space %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>{% endif %}
     {% if chosen %}
     {% with action=chosen.action %}
-    <h1>{% if action.kind == 'confirm' %}{{ action.name }} is on the map{% elif action.kind == 'reject' %}{{ chosen.case_id }} is set aside{% elif chosen.status == 'likely_artefact' %}{{ chosen.case_id }} may be a recording fault{% else %}{{ chosen.case_id }} is still blank on this map{% endif %}</h1>
+    <h2>{% if action.kind == 'confirm' %}{{ action.name }} is on the map{% elif action.kind == 'reject' %}{{ chosen.case_id }} is set aside{% elif chosen.status == 'likely_artefact' %}{{ chosen.case_id }} may be a recording fault{% else %}{{ chosen.case_id }} needs a closer look{% endif %}</h2>
+    <p class="case-support"><b>{{ chosen.size }}</b> detection{{ chosen.size|pluralize }} · <b>{{ chosen.n_sources }}</b> recording{{ chosen.n_sources|pluralize }} or camera visit{{ chosen.n_sources|pluralize }}</p>
     {% if action %}<p>{{ action.reason }}</p><p class="quiet">{{ action.get_kind_display }} {{ action.created_at|date:"j M, H:i" }}</p>
     <form method="post" action="{% url 'decide_case' data.id chosen.case_id 'undo' %}">{% csrf_token %}<button class="button">Undo</button></form>
     {% else %}
-    <p>{{ chosen.size }} detection{{ chosen.size|pluralize }} from {{ chosen.n_sources }} recording{{ chosen.n_sources|pluralize }} or camera visit{{ chosen.n_sources|pluralize }} sit{{ chosen.size|pluralize:"s," }} apart, away from every species we know.{% if chosen.nearest_known %} The closest is {{ chosen.nearest_known }}.{% endif %}</p>
+    <p>These detections cluster apart from the reference species.{% if chosen.nearest_known %} The closest is {{ chosen.nearest_known }}.{% endif %}</p>
     {% endif %}
+    {% if chosen.next_step %}<p class="case-next"><b>Next step</b> {{ chosen.next_step }}</p>{% endif %}
     <div class="thumbs">{% for u in chosen.representatives %}<a href="{% url 'unit' data.id u %}" aria-label="Example {{ forloop.counter }}"><img src="{% url 'thumb' data.id u %}" alt="" loading="lazy"></a>{% endfor %}</div>
     {% if not action %}
     {% if error %}<p class="error" role="alert">A confirmed pattern needs a name, and every decision needs a reason.</p>{% endif %}
@@ -30,10 +33,9 @@
       <button class="button main">Confirm</button>
       <button class="button" formaction="{% url 'decide_case' data.id chosen.case_id 'reject' %}">Set it aside</button>
     </form>{% endif %}
-    {% if chosen.next_step %}<p><b>Next step.</b> {{ chosen.next_step }}</p>{% endif %}
     {% endwith %}
-    {% else %}<h1>No blank patches here</h1><p>No unfamiliar detections form a pattern in this view.</p>{% endif %}
-    {% if cases %}<ol class="cases">{% for c in cases %}<li><a href="?space={{ space }}&amp;case={{ c.case_id|urlencode }}"{% if c.case_id == chosen.case_id %} aria-current="true"{% endif %}><b>{{ c.case_id }}</b><span>{% if c.action %}{{ c.action.get_kind_display }}{% else %}{{ c.size }} detection{{ c.size|pluralize }}{% endif %}<span class="square" data-case="{{ c.case_id }}"></span></span><span class="num">{{ c.priority|floatformat:2 }}</span></a></li>{% endfor %}</ol><p class="quiet">Candidate patterns, by priority score.</p>{% endif %}
+    {% else %}<h2>No candidate cases in this view</h2><p>No unfamiliar detections form a pattern in this view.</p>{% endif %}
+    {% if cases %}<section class="case-list"><h2>Review queue</h2><p class="quiet">Candidate patterns, by priority score.</p><ol class="cases">{% for c in cases %}<li><a href="?space={{ space }}&amp;case={{ c.case_id|urlencode }}"{% if c.case_id == chosen.case_id %} aria-current="true"{% endif %}><b>{{ c.case_id }}</b><span>{% if c.action %}{{ c.action.get_kind_display }}{% else %}{{ c.size }} detection{{ c.size|pluralize }}{% endif %}<span class="square" data-case="{{ c.case_id }}"></span></span><span class="num">{{ c.priority|floatformat:2 }}</span></a></li>{% endfor %}</ol></section>{% endif %}
   </aside>
 </div>
 {{ picture|json_script:"picture" }}

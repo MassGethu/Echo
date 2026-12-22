@@ -2,16 +2,16 @@
 {% block title %}Evaluation, Canopy{% endblock %}
 {% block main %}
 {% if not report %}
-<section class="lead"><h1>No measurements yet</h1><p>Every number on this page comes from one file that the evaluation stage writes. Until it exists, we claim nothing.</p></section>
+<section class="lead"><h1>No measurements yet</h1><p>Run the evaluation stage to compare Canopy with the baselines.</p></section>
 {% include "explorer/_waiting.html" with what="The evaluation has not run for this dataset." %}
 {% else %}
-<section class="lead"><h1>How well it works, measured</h1><p>Held out of training: {{ report.holdout.test_species|join:", "|default:"nothing" }}.</p></section>
+<section class="lead"><h1>Evaluation results</h1><p>Held out of training: {{ report.holdout.test_species|join:", "|default:"nothing" }}.</p></section>
 {% for e in experiments %}<section class="block experiment"><h2>{{ e.title|capfirst }}</h2><p class="quiet">{{ e.code }}</p>
 {% for t in e.tables %}<h3>{{ t.title }}{% if t.n %} <span class="quiet">{{ t.n }} tested</span>{% endif %}</h3>
-{% if t.rows %}<div class="scroll"><table><thead><tr><th scope="col">Measure</th><th scope="col">Canopy</th>{% for b in t.baselines %}<th scope="col">{{ b }}</th>{% endfor %}</tr></thead><tbody>{% for r in t.rows %}<tr><td>{{ r.name }}</td><td class="num"><b>{{ r.value }}</b></td>{% for b in r.baselines %}<td class="num">{{ b }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% if t.rows %}<div class="scroll" tabindex="0" role="region" aria-label="{{ t.title }}"><table><thead><tr><th scope="col">Measure</th><th scope="col">Canopy</th>{% for b in t.baselines %}<th scope="col">{{ b }}</th>{% endfor %}</tr></thead><tbody>{% for r in t.rows %}<tr><td>{{ r.name }}</td><td class="num">{{ r.value }}</td>{% for b in r.baselines %}<td class="num">{{ b }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
 {% else %}<p>Not measured{% if t.reason %}: {{ t.reason }}{% else %}.{% endif %}</p>{% endif %}
-{% if t.matrix %}<details><summary>What each kind was called</summary><div class="scroll"><table><thead><tr><th scope="col">Really</th>{% for c in t.matrix_labels %}<th scope="col">Called {{ c|lower }}</th>{% endfor %}</tr></thead><tbody>{% for r in t.matrix %}<tr><th scope="row">{{ r.name }}</th>{% for n in r.counts %}<td class="num">{{ n }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>{% endif %}
-{% if t.species %}<details><summary>By species</summary><div class="scroll"><table><thead><tr><th scope="col">Species</th>{% for c in t.species_columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for r in t.species %}<tr><td>{{ r.name }}</td>{% for v in r.values %}<td class="num">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>{% endif %}
+{% if t.matrix %}<details><summary>What each kind was called</summary><div class="scroll" tabindex="0" role="region" aria-label="{{ t.title }}"><table><thead><tr><th scope="col">Really</th>{% for c in t.matrix_labels %}<th scope="col">Called {{ c|lower }}</th>{% endfor %}</tr></thead><tbody>{% for r in t.matrix %}<tr><th scope="row">{{ r.name }}</th>{% for n in r.counts %}<td class="num">{{ n }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>{% endif %}
+{% if t.species %}<details><summary>By species</summary><div class="scroll" tabindex="0" role="region" aria-label="{{ t.title }}"><table><thead><tr><th scope="col">Species</th>{% for c in t.species_columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for r in t.species %}<tr><td>{{ r.name }}</td>{% for v in r.values %}<td class="num">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>{% endif %}
 {% endfor %}{% if e.notes %}<p>{{ e.notes }}</p>{% endif %}</section>{% endfor %}
 {% if report.disclosures %}<section class="block"><h2>What to keep in mind</h2><ul>{% for d in report.disclosures %}<li>{{ d }}</li>{% endfor %}</ul></section>{% endif %}
 <p class="block quiet">Written {{ report.created_at }}, code version {{ report.git_sha }}.</p>
