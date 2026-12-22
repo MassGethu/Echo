@@ -465,3 +465,17 @@ A timing run with NumPy seed 42 and 20,000 synthetic rows per space took
 photos. Held-out acceptance was 0.19525 and 0.19975, respectively.
 
 Final core verification with `.venv-core/bin/python -m pytest -q --ignore=tests/vision --ignore=tests/audio` returned `282 passed, 1 skipped, 1 warning in 73.08s`. The warning came from joblib's physical core-count lookup.
+## Audio robustness / E4, E11, degraded E3 and E8
+
+Branch `brain/robustness` from `origin/main` at `a59afb9`, after verifying the merged few-shot commit. The evaluator reads §7.13 mix-test data in memory with frozen probes and thresholds. It keeps only rows with test-side provenance and leaves all mix files untouched. No test results influenced model or threshold choices.
+
+E4 reports clip accuracy, safe outcomes and wrong-species outcomes for each target SNR. The baseline bypasses just the noise gate, and bootstrap draws resample original source recording groups. E11 compares the species accepted across windows with a single clip-level probe argmax. Its bootstrap groups are connected components of pairs sharing an original clip group. E3 lists degraded audio separately and records which kinds were present. Missing inputs produce unavailable entries with reasons.
+
+E8 averages ten reproducible support draws equally, records the range for each rate and per-class recall, and continues excluding every support group from the query. BRN-07 is started with a five-rotation plan that fixes separate output locations and points at shared encoder vectors. Rotation execution, refitting and E13–E16 reports remain pending.
+
+The synthetic mix fixture covered two target SNRs with two source groups each, and two overlap pairs linked into one component. It verified that both-source recall can exceed single-label argmax, that one dependent component receives no interval, that the evaluator leaves every mix file unchanged, and that consecutive runs write identical `eval.json` bytes. The fixture's frozen no-noise-gate baseline was also checked against the ordinary gate at the noisier level. Real Nilgiris and its coverage figures were not re-evaluated here.
+
+- `.venv-core/bin/python -m pytest -q -p no:cacheprovider tests/evaluation tests/brain/test_brain_upload.py` → `10 passed` before adding the rotation and draw-averaging tests.
+- `.venv-core/bin/python -m pytest -q --ignore tests/vision` → `239 passed in 34.69s`.
+- `.venv-core/bin/python -m canopy.pipeline.run --config configs/smoke.yaml --available` → `Available stages finished; artifacts match the contract.` `.venv-core/bin/python -m canopy.common smoke` → `artifacts/smoke: contract OK`. The local smoke dataset lacks model environments and mix artifacts, so it exercised the unavailable-report path.
+- Updated the evaluation README. No dependencies added. Review the split provenance checks, connected-pair bootstrap, and per-draw averaging first.

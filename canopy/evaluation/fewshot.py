@@ -10,6 +10,9 @@ from canopy.common import Config
 
 from .metrics import interval
 
+_N_DRAWS = 10
+_RATES = ("query_accuracy", "known_accuracy", "other_unknown_rejection")
+
 
 def episode_indices(rows: list[dict], species: str, k: int, rng: np.random.Generator):
     """Choose labelled supports and exclude their groups across the entire query set."""
@@ -42,6 +45,54 @@ def _summarise(records: list[dict], after: bool) -> dict:
             "other_unknown_rejection": _rate(rejected, other), "n_other_unknown": int(other.sum())}
 
 
+def _draw(examples, vectors, species, k, cutoff, seed, draw):
+    records = []
+    for name in species:
+        # Restart per class and k so larger support sets nest within a draw.
+        chosen = episode_indices(examples, name, k, np.random.default_rng(np.random.SeedSequence([seed, draw])))
+        if chosen is None:
+            continue
+        support, query = chosen
+        prototype = support_prototype(vectors[support], [examples[i]["group_id"] for i in support])
+        match, _ = match_prototypes(vectors[query], prototype[None, :], cutoff)
+        for index_id, neighbour in zip(query, match):
+            row = examples[index_id]
+            known = row["split"] == "test"
+            target = not known and row["label"] == name
+            category = row["category"]
+            promoted = category == "UNFAMILIAR" and neighbour >= 0
+            before = ((category == "KNOWN" and row["label"] in row["species"]) if known or target
+                      else category == "UNFAMILIAR")
+            records.append({
+                "draw": draw, "target": name, "type": "known" if known else "target" if target else "other_holdout",
+                "group_id": row["group_id"], "correct_before": before,
+                "correct_after": target if promoted else before,
+                "rejected_before": category != "KNOWN", "rejected_after": category != "KNOWN" and not promoted,
+            })
+    return records
+
+
+def _average_draws(draws: list[list[dict]], records: list[dict], after: bool) -> tuple[dict, dict]:
+    summaries = [_summarise(draw, after) for draw in draws if draw]
+    averaged = _summarise(records, after)
+    ranges = {}
+
+    def aggregate(values):
+        valid = [value for value in values if value is not None]
+        if not valid:
+            return None, None
+        return float(np.mean(valid)), [min(valid), max(valid)]
+
+    for name in _RATES:
+        averaged[name], ranges[name] = aggregate(row[name] for row in summaries)
+    ranges["per_class_recall"] = {}
+    for name, result in averaged["per_class_recall"].items():
+        result["recall"], ranges["per_class_recall"][name] = aggregate(
+            row["per_class_recall"].get(name, {}).get("recall") for row in summaries
+        )
+    return averaged, ranges
+
+
 def evaluate_fewshot(config: Config, rows: list[dict], thresholds: dict) -> dict:
     """Report k=1,3,5 support episodes by embedding space with a frozen baseline."""
     by_space = defaultdict(list)
@@ -64,45 +115,34 @@ def evaluate_fewshot(config: Config, rows: list[dict], thresholds: dict) -> dict
         species = sorted({row["label"] for row in examples if row["split"] == "holdout_test"})
         sizes = {}
         for k in (1, 3, 5):
-            records = []
-            for name in species:
-                # Restart the seeded draw per class so larger k nests the smaller supports.
-                chosen = episode_indices(examples, name, k, np.random.default_rng(seed))
-                if chosen is None:
-                    continue
-                support, query = chosen
-                prototype = support_prototype(vectors[support], [examples[i]["group_id"] for i in support])
-                match, _ = match_prototypes(vectors[query], prototype[None, :], cutoff)
-                for index_id, neighbour in zip(query, match):
-                    row = examples[index_id]
-                    known = row["split"] == "test"
-                    target = not known and row["label"] == name
-                    category = row["category"]
-                    promoted = category == "UNFAMILIAR" and neighbour >= 0
-                    before = ((category == "KNOWN" and row["label"] in row["species"]) if known or target
-                              else category == "UNFAMILIAR")
-                    records.append({
-                        "target": name, "type": "known" if known else "target" if target else "other_holdout",
-                        "group_id": row["group_id"], "correct_before": before,
-                        "correct_after": target if promoted else before,
-                        "rejected_before": category != "KNOWN", "rejected_after": category != "KNOWN" and not promoted,
-                    })
+            draws = [_draw(examples, vectors, species, k, cutoff, seed, draw) for draw in range(_N_DRAWS)]
+            records = [row for draw in draws for row in draw]
             if not records:
                 sizes[str(k)] = {"status": "unavailable", "reason": "No species has k support groups plus a query group.",
                                  "n": 0, "n_groups": 0, "metrics": {}, "baseline": {"name": "no_new_class", "metrics": {}},
                                  "interval": None}
                 continue
             groups = [row["group_id"] for row in records]
-            before, after = _summarise(records, False), _summarise(records, True)
+            before, before_ranges = _average_draws(draws, records, False)
+            after, after_ranges = _average_draws(draws, records, True)
             after["known_accuracy_change"] = (after["known_accuracy"] - before["known_accuracy"]
                                                if before["known_accuracy"] is not None else None)
             before_flags = np.array([row["correct_before"] for row in records])
             after_flags = np.array([row["correct_after"] for row in records])
+            draw_ids = np.array([row["draw"] for row in records])
+
+            def sampled_accuracy(indices, flags):
+                draw = draw_ids[indices]
+                counts = np.bincount(draw)
+                sums = np.bincount(draw, weights=flags[indices])
+                return float(np.mean(sums[counts > 0] / counts[counts > 0]))
+
             sizes[str(k)] = {
                 "status": "available", "n": len(records), "n_groups": len(set(groups)), "metrics": after,
-                "baseline": {"name": "no_new_class", "metrics": before,
-                             "interval": {"metric": "query_accuracy", **interval(groups, lambda ix: before_flags[ix].mean(), seed)}},
-                "interval": {"metric": "query_accuracy", **interval(groups, lambda ix: after_flags[ix].mean(), seed)},
+                "n_draws": sum(bool(draw) for draw in draws), "draw_range": after_ranges,
+                "baseline": {"name": "no_new_class", "metrics": before, "draw_range": before_ranges,
+                             "interval": {"metric": "query_accuracy", **interval(groups, lambda ix: sampled_accuracy(ix, before_flags), seed)}},
+                "interval": {"metric": "query_accuracy", **interval(groups, lambda ix: sampled_accuracy(ix, after_flags), seed)},
             }
         reports[f"{space.unit_type}/{space.name}"] = {"space": space.name, "unit_type": space.unit_type, "by_k": sizes}
     available = [(key, k, row) for key, space in reports.items() for k, row in space["by_k"].items()

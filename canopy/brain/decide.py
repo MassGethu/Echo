@@ -1,7 +1,7 @@
 """Fit validation-only thresholds and turn unit evidence into verdicts."""
 
 from collections import Counter, defaultdict
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 from pathlib import Path
 
@@ -51,7 +51,9 @@ def unit_evidence(config: Config, predictions: list[dict], ids: list[str] | None
                 yield kind, unit, prediction, evidence
 
 
-def decision_rows(config: Config, predictions: list[dict], thresholds: dict, *, warn=print) -> list[dict]:
+def decision_rows(
+    config: Config, predictions: list[dict], thresholds: dict, *, warn=print, ignore_audio_noise: bool = False,
+) -> list[dict]:
     """Score each unit and space with fitted thresholds and explicit missing-evidence paths."""
     rows = []
     ecology = load_ecology(config)
@@ -63,6 +65,8 @@ def decision_rows(config: Config, predictions: list[dict], thresholds: dict, *, 
                 embedded[unit_id].append(mapped.name)
     omitted = Counter()
     for kind, unit, prediction, evidence in unit_evidence(config, predictions):
+        if ignore_audio_noise and kind == "audio":
+            evidence = replace(evidence, noise_prob=None)
         if evidence.detection not in (None, "animal"):
             space = "bioclip"
             verdict = Verdict("NOISE", "No animal was detected in this image unit.", [

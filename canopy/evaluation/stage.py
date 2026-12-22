@@ -18,6 +18,7 @@ from canopy.common import Config, load_config, read_json, stage_parser, stage_ru
 
 from .metrics import auc, clustering, interval, recognition, unknown
 from .fewshot import evaluate_fewshot
+from .robustness import evaluate_mixtures
 
 
 _CATEGORIES = ["KNOWN", "UNFAMILIAR", "NOISE", "AMBIGUOUS"]
@@ -25,9 +26,11 @@ _EXPERIMENTS = {
     "E1_known_recognition": "closed_set_probe",
     "E2_unknown_detection": "max_softmax_probability",
     "E3_four_category": "msp_only",
+    "E4_noise_resilience": "no_noise_gate",
     "E7_clustering": "oracle_kmeans",
     "E8_fewshot": "no_new_class",
     "E9_prioritisation": "lowest_confidence_and_random",
+    "E11_overlap": "single_label_argmax",
 }
 
 
@@ -119,7 +122,7 @@ def _four_categories(rows, seed):
 
     report = _result(examples, metrics(gated, gated_match), "msp_only", metrics(msp_rule, probe_match), "macro_f1",
                      lambda ix: score(gated, gated_match, ix), lambda ix: score(msp_rule, probe_match, ix), seed)
-    report.update(degraded_inputs_included=False,
+    report.update(degraded_inputs_included=[],
                   notes="Degraded test inputs are not included. Category matrix and species-aware macro-F1 are reported separately.")
     return report
 
@@ -265,6 +268,9 @@ def run(config: Config) -> None:
         paths = [config.path, thresholds_path, case_path, config.artifacts / "splits_summary.json", *[
             table_path(config, name) for name in ("splits", "observations", "decisions", "predictions", "clusters")
         ], *sorted((config.artifacts / "embeddings").glob("*.npy"))]
+        mix_folder = config.artifacts.with_name(f"{config.dataset_id}_mix_test")
+        paths.extend([mix_folder / name for name in ("mixtures.parquet", "observations.parquet", "audio_windows.parquet")])
+        paths.extend(sorted((mix_folder / "embeddings").glob("*.npy")))
         report = _snapshot(config, paths)
         report["experiments"] = {
             "E1_known_recognition": _per_space(rows, lambda group: _known(group, seed), "closed_set_probe"),
@@ -276,6 +282,14 @@ def run(config: Config) -> None:
                                              "lowest_confidence_and_random"),
         } if assignments else {name: _missing("No test or holdout_test split rows.", baseline)
                                for name, baseline in _EXPERIMENTS.items()}
+        e4, e11 = evaluate_mixtures(config, assignments, thresholds, log.warn)
+        report["experiments"].update(E4_noise_resilience=e4, E11_overlap=e11)
+        e3 = report["experiments"]["E3_four_category"]
+        e3["degraded_inputs_included"] = ["audio_noise"] if e4["status"] == "available" else []
+        e3["degraded_audio"] = {"status": e4["status"], "by_snr": e4.get("by_snr", {}),
+                               **({"reason": e4["reason"]} if "reason" in e4 else {})}
+        if e3["degraded_inputs_included"]:
+            e3["notes"] = "The headline covers the ordinary four-category test set. Noisy audio appears separately by SNR under degraded_audio."
         if case_path.is_file() and not cases:
             log.warn("No discovery cases available for test-side ranking")
         write_json(config.artifacts / "eval.json", report)
