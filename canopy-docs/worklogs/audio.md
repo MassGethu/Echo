@@ -707,3 +707,64 @@ species combinations and at most three uses per clip across both
 positions. Two uses cannot cover 200 endpoints across 68 clips. This
 check covers the locally available FLAC subset. Full-corpus embedding
 and inference were outside this check.
+
+### Canopy projector UI polish
+
+TASK: Polish the Survey sheet and Sonagram pages for the demo
+
+BRANCH: audio/ui-polish from origin/main at 5c265a9
+
+STATUS: done
+
+WHAT CHANGED:
+- Explorer templates and CSS put the verdict, species, confidence and reason
+  before measurements. The audio strip and its playback controls stay together.
+- Overview leads to case review and inspection. Discovery groups the selected
+  case's support, next step and actions, with a bounded review queue.
+- Evaluation uses equally styled comparison columns and scrollable tables.
+- Ghost uses the shared header styling and a distinct dashed replay line.
+- The case undo test checks the deliberately revised case heading.
+
+HOW TO RUN:
+```sh
+.venv-core/bin/python app/make_sample.py
+.venv-core/bin/python -m tests.fixtures.ghost.make_artifacts
+.venv-core/bin/python app/manage.py migrate
+CANOPY_GHOST_DATASET=ghost_sample .venv-core/bin/python app/manage.py runserver
+.venv-core/bin/python -m pytest -q tests/app
+```
+
+OUTPUTS: The PR links 28 before and after screenshots on
+`audio/ui-polish-screenshots`. Screenshot assets are separate from the app diff.
+
+CHOICES: Preserve the Survey sheet map, Sonagram evidence and bundled fonts.
+Use text labels, borders and line patterns in addition to colour. Test in
+temporary checkouts with matching sample artifacts, a 70-case queue, an
+evaluation comparison and Ghost replay and survey-design fixtures. The browser
+upload uses a stand-in that serves sample decisions.
+
+RESULTS: Chrome checked 12 page states at 1440px, 1024px and 390px.
+No page-level horizontal overflow or page console errors were observed.
+The browser exercised file selection and submission, audio playback, the
+case queue, confirm, set aside and undo. Sample numbers are illustrative.
+
+TESTS: `.venv-core/bin/python -m pytest -q tests/app` passed 56 tests. The
+first run exposed a stale heading assertion after undo. The test now checks
+the new heading and retains its escaping and action checks.
+
+NOT TESTED: Live model inference, Safari and Firefox, and a physical projector.
+
+REVIEW FIRST: Inspector verdict on mobile, Discovery review queue, and the
+Ghost replay legend and chart.
+
+DOCS UPDATED: This worklog entry and the PR screenshot index.
+
+CONTRACT: Compliant. Existing values, baselines and feature endpoints are
+preserved. No view changes requested.
+
+DEPENDENCIES ADDED: none.
+
+KNOWN ISSUES / RISKS: Screenshots of the working upload flow use a stand-in
+model and made-up results, as marked in the interface.
+
+TIME SPENT: About seven minutes.

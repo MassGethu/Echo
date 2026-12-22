@@ -148,3 +148,24 @@
   .ghost-lead { padding-top: 24px; }
   .ghost-page .waiting { margin-inline: 16px; }
 }
+
+.ghost-subnav { border-bottom: 1px solid var(--line); }
+.ghost-subnav nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 0 var(--gutter);
+}
+.ghost-subnav a { padding: 9px 0 7px; text-decoration: none; border-bottom: 3px solid transparent; }
+.ghost-subnav a:hover { border-color: var(--line); }
+.ghost-subnav a[aria-current] { border-color: var(--grid); font-weight: 700; }
+.ghost-nav .dataset-tag, .ghost-kicker, .ghost-disclosure, .chart-key { font-size: 16px; }
+.ghost-disclosure { padding-inline: var(--gutter); }
+.ghost-lead h1, .ghost-lead p { max-width: 62ch; }
+.replay-legend { font-weight: 700; color: #60366e; }
+.replay-key { border-bottom: 3px dashed #60366e; }
+.chart-replay { stroke: #60366e; stroke-width: 3.2; stroke-dasharray: 8 4; }
+.chart-dot-replay { fill: #60366e; stroke: var(--paper); stroke-width: 1; paint-order: stroke; }
+.region-chart, .region-summary > *, .ghost-block { min-width: 0; }

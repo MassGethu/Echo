@@ -65,7 +65,7 @@ def test_confirm_then_undo(client):
     assert "Valley &lt;b&gt;bark is on the map" in page and "Valley <b>bark" not in page
     assert CaseAction.objects.get().unit_ids
     client.post("/demo/cases/C-01/undo/")
-    assert "C-01 is still blank" in client.get("/demo/map/?space=perch").content.decode()
+    assert "C-01 needs a closer look" in client.get("/demo/map/?space=perch").content.decode()
     assert CaseAction.objects.get().undone_at  # kept as history
 
 
